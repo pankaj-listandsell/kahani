@@ -35,7 +35,7 @@ class FacebookController extends Controller
 
         return view('admin.facebook.index', [
             'settings'   => $settings,
-            'stories'    => $storiesQuery->get(),
+            'stories'    => $storiesQuery->get()->filter(fn (Story $s) => $s->targetsPlatform('facebook'))->values(), // sirf Facebook wale (YouTube Shorts ke frames nahi)
             'configured' => $this->facebook->isConfigured(),
         ]);
     }

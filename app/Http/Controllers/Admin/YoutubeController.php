@@ -45,7 +45,7 @@ class YoutubeController extends Controller
 
         return view('admin.youtube.index', [
             'settings'      => $settings,
-            'stories'       => $storiesQuery->get(),
+            'stories'       => $storiesQuery->get()->filter(fn (Story $s) => $s->targetsPlatform('youtube'))->values(), // sirf IG/FB wale (jaise 12 rashi cards) yahan nahi
             'configured'    => $this->youtube->isConfigured(),
             'appConfigured' => $this->youtube->appConfigured(),
             'diag'          => $this->autoPostDiagnosis(),

@@ -121,7 +121,8 @@ class InstagramController extends Controller
             $storiesQuery->where('user_id', auth()->id());
         }
 
-        $stories = $storiesQuery->get();
+        // Sirf Instagram wali stories (YouTube Shorts / Saptahik video ke frames nahi)
+        $stories = $storiesQuery->get()->filter(fn (Story $s) => $s->targetsPlatform('instagram'))->values();
 
         return view('admin.instagram.index', [
             'settings'   => $settings,
