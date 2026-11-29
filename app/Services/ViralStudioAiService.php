@@ -449,6 +449,58 @@ PROMPT;
         return $this->callGeminiJson($prompt, 90);
     }
 
+    /** Janm mahine (1-12) ke English naam — AI prompt ke liye. */
+    public const MONTHS_EN = [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    /**
+     * 📅 JANM MAHINA: "December me janme log kaise hote hain" — har chune hue mahine ka ek card.
+     * Positive, relatable, thoda mazedaar (ek halki kami bhi) — log khud ko pehchaan kar share karein.
+     *
+     * @param  int[]  $months  1-12
+     */
+    public function generateJanmMahina(array $months, string $language = 'gujarati'): array
+    {
+        $langPrompt = $this->langPrompt($language);
+        $months = array_values(array_unique(array_filter(array_map('intval', $months), fn ($m) => $m >= 1 && $m <= 12)));
+        $plan = collect($months)->map(fn ($m, $i) => 'Card ' . ($i + 1) . ": month {$m} = " . self::MONTHS_EN[$m])->implode("\n");
+        $count = count($months);
+
+        $prompt = <<<PROMPT
+You write viral, highly shareable "people born in <month> are like this" personality cards for Instagram/Facebook in {$langPrompt}.
+Generate exactly {$count} cards, one per line of this plan, in the same order:
+{$plan}
+
+Rules:
+- Warm, positive and relatable — readers should feel "this is so me!" and want to share it with friends born in that month. Include ONE light, funny weakness (e.g. stubborn, overthinks, late sleeper) so it feels real, never insulting.
+- Specific little everyday details, not generic horoscope lines. Different traits for every month — never repeat the same trait across cards.
+- This is fun/entertainment, not a prediction: no claims about health, death, accidents, money guarantees or bad luck. No fear.
+- `month`: the month number from the plan (integer 1-12), exactly.
+- `month_name`: the month name in the target language/script (e.g. "ડિસેમ્બર", "दिसंबर", "December").
+- `hook`: the headline, 5-10 words, e.g. "ડિસેમ્બરમાં જન્મેલા લોકો આવા હોય છે" / "दिसंबर में जन्मे लोग ऐसे होते हैं". No emoji.
+- `traits`: exactly 5 personality traits, each 6-14 words, the 5th one is the light funny weakness.
+- `love`: one line about them in love/relationships, 8-16 words.
+- `career`: one line about their work style / strengths, 8-16 words.
+- `lucky_color`: one colour (1-2 words), `lucky_number`: one number 1-9, `lucky_day`: one weekday — in the target language.
+- `caption`: 2-3 short lines with emojis, ending with a genuine question like "Aapka janm kis mahine hua? Kitna sach laga?" — do NOT ask people to tag, share, like or "comment YES" (Meta penalises engagement bait).
+- `hashtags`: 8-12 relevant hashtags in one string (month name, personality, birthday, language-specific).
+
+Return ONLY a raw JSON array of objects with keys: `month`, `month_name`, `hook`, `traits`, `love`, `career`, `lucky_color`, `lucky_number`, `lucky_day`, `caption`, `hashtags`.
+PROMPT;
+
+        $items = $this->callGeminiJson($prompt, 120);
+
+        // Design mahine ke number se chalta hai — AI galat/khaali de to plan wala mahina lagao
+        foreach ($items as $i => &$item) {
+            $m = (int) ($item['month'] ?? 0);
+            if ($m < 1 || $m > 12) {
+                $item['month'] = $months[$i] ?? 1;
+            }
+        }
+        unset($item);
+
+        return $items;
+    }
+
     /**
      * 💌 Prem Patra ki love themes (key → AI ke liye matlab). Card ka design (rang/emoji)
      * view me isi key se chunta hai — key badlo to patra/index.blade.php ka THEMES bhi.

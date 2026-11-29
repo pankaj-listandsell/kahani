@@ -38,7 +38,7 @@ class AnalyticsController extends Controller
 
         return view('admin.analytics.index', [
             'counts'      => $counts,
-            'totals'      => ['ig' => $this->totals($platform('ig')), 'yt' => $this->totals($platform('yt'))],
+            'totals'      => ['ig' => $this->totals($platform('ig')), 'yt' => $this->totals($platform('yt')), 'fb' => $this->totals($platform('fb'))],
             'byType'      => $this->groupStats($metrics, fn (CardMetric $m) => $m->card->part->story->type ?: 'story'),
             'byLanguage'  => $this->groupStats($metrics, fn (CardMetric $m) => $m->card->part->story->language ?: 'hindi'),
             'bestHours'   => $this->bestHours($platform('ig')),

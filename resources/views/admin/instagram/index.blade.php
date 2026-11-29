@@ -97,12 +97,23 @@
                     <label class="block text-sm font-medium mb-1">Access Token</label>
                     <textarea name="ig_access_token" rows="3"
                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-rose-400 focus:outline-none"
-                              placeholder="IGAA... or EAA...">{{ old('ig_access_token', $settings['ig_access_token']) }}</textarea>
+                              placeholder="{{ $settings['ig_access_token'] ? 'Saved: ' . $settings['ig_access_token'] . ' — badalna ho to naya token paste karein' : 'IGAA... or EAA...' }}"></textarea>
+                    @if ($settings['ig_access_token'])
+                        <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 mt-1">
+                            <input type="checkbox" name="ig_access_token_remove" value="1"> Token hatao (disconnect)
+                        </label>
+                    @endif
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Instagram Account ID <span class="text-slate-400">(only for old EAA tokens)</span></label>
                     <input type="text" name="ig_user_id" value="{{ old('ig_user_id', $settings['ig_user_id']) }}"
                            class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-rose-400 focus:outline-none" placeholder="(optional)">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Public Base URL <span class="text-slate-400">(optional — 2-tunnel.bat wala https URL)</span></label>
+                    <input type="url" name="public_base_url" value="{{ old('public_base_url', $settings['public_base_url'] ?? '') }}"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-rose-400 focus:outline-none" placeholder="https://xxxx.trycloudflare.com">
+                    <p class="text-xs text-slate-500 mt-1">Set ho to Instagram/Facebook media isi URL se lete hain. Khaali = catbox jaise temporary hosts. Tunnel restart par URL badalta hai — yahan update karein.</p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Default Caption Suffix (hashtags — optional)</label>
@@ -280,6 +291,8 @@
                     <select name="ig_post_type" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="image" @selected($settings['ig_post_type'] === 'image')>Post (image)</option>
                         <option value="reel" @selected($settings['ig_post_type'] === 'reel')>Reel (video)</option>
+                        <option value="mix70" @selected($settings['ig_post_type'] === 'mix70')>Mix — 70% Reel, 30% Post (recommended)</option>
+                        <option value="mix50" @selected($settings['ig_post_type'] === 'mix50')>Mix — 50% Reel, 50% Post</option>
                     </select>
                 </div>
 

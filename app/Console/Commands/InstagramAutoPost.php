@@ -42,7 +42,7 @@ class InstagramAutoPost extends Command
         }
 
         foreach (User::whereIn('id', $userIds)->get() as $user) {
-            $this->runForUser($instagram, $user, $now, $force);
+            $this->runIsolated($user->id, 'ig', fn () => $this->runForUser($instagram, $user, $now, $force));
         }
 
         return self::SUCCESS;
@@ -100,7 +100,7 @@ class InstagramAutoPost extends Command
             return; // is user ki saari cards post ho chuki
         }
 
-        $type = Setting::getFor($uid, 'ig_post_type', 'image') === 'reel' ? 'reel' : 'image';
+        $type = $this->pickPostType($uid, 'ig'); // photo / reel / mix ratio
 
         try {
             $id = $type === 'reel' ? $instagram->postReel($card) : $instagram->postCard($card);
@@ -215,7 +215,7 @@ class InstagramAutoPost extends Command
                         if ($series->contains(fn ($c) => $c->ig_status !== null)) {
                             return $next;
                         }
-                        $randomPool[] = $next;
+                        $randomPool[] = [$next, $story->type];
                     }
                     continue;
                 }
@@ -225,7 +225,7 @@ class InstagramAutoPost extends Command
                         continue;
                     }
                     if ($isCollection) {
-                        $randomPool[] = $card; // baad me random se ek chunenge
+                        $randomPool[] = [$card, $story->type]; // baad me random se ek chunenge
                     } else {
                         return $card; // story: sequence (line-by-line) me
                     }
@@ -234,6 +234,6 @@ class InstagramAutoPost extends Command
         }
 
         // Story cards khatam — collection (shayari/joke/quote/quiz) se RANDOM ek
-        return $randomPool ? $randomPool[array_rand($randomPool)] : null;
+        return $this->pickSmart($userId, "ig", $randomPool); // type-wise, performance-weighted pick
     }
 }

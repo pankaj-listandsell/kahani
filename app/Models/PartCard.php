@@ -61,6 +61,28 @@ class PartCard extends Model
     public const POSTING_STALE_MINUTES = 30;
 
     /**
+     * Auto-post ke liye: card 'posting' me $minutes se zyada atka ho (process crash / PC sleep) to
+     * use DOBARA upload mat karo — ho sakta hai upload poora ho chuka ho aur sirf status save na hua ho
+     * (dobara bhejne se duplicate video). 'failed' + samjhane wala error, user khud check karke bheje.
+     *
+     * @return bool true = card atka tha aur ab 'failed' kar diya
+     */
+    public function failIfStuck(string $statusCol, int $minutes = self::POSTING_STALE_MINUTES): bool
+    {
+        if ($this->{$statusCol} !== 'posting' || ! $this->updated_at?->lt(now()->subMinutes($minutes))) {
+            return false;
+        }
+
+        $errorCol = str_replace('_status', '_error', $statusCol);
+        $this->update([
+            $statusCol => 'failed',
+            $errorCol  => 'Upload beech me ruk gaya (process band / PC sleep). Pehle channel/page par check karein — post nahi hua ho to dobara bhejein.',
+        ]);
+
+        return true;
+    }
+
+    /**
      * Card ko kisi platform (ig/yt/fb) par post karne ke liye atomically "claim" karo:
      * status → 'posting'. Agar koi aur (button ya cron) abhi isi card ko post kar
      * raha hai to CardBusyException — isse double-post nahi hota.

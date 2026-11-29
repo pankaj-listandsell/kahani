@@ -7,6 +7,7 @@
         'status' => '📱 Status', 'fact' => '🤯 Facts', 'ukhana' => '🧩 Ukhana', 'quiz' => '🎯 Quiz',
         'yoga' => '🧘 Yoga', 'puzzle' => '🔍 Puzzle', 'mind_reader' => '🔮 Mind Reader',
         'this_or_that' => '⚖️ This or That', 'name_secret' => '🔤 Name Secrets',
+        'janm_mahina' => '🎂 Janm Mahina',
     ];
     $n = fn ($v) => number_format((int) $v);
 @endphp
@@ -51,22 +52,22 @@
             <div class="flex items-center justify-between text-slate-500 mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider">Views</span><span class="text-lg">👁️</span>
             </div>
-            <p class="text-3xl font-extrabold text-indigo-600">{{ $n($totals['ig']['views'] + $totals['yt']['views']) }}</p>
-            <p class="text-xs text-slate-400 mt-1">IG {{ $n($totals['ig']['views']) }} • YT {{ $n($totals['yt']['views']) }}</p>
+            <p class="text-3xl font-extrabold text-indigo-600">{{ $n($totals['ig']['views'] + $totals['yt']['views'] + $totals['fb']['views']) }}</p>
+            <p class="text-xs text-slate-400 mt-1">IG {{ $n($totals['ig']['views']) }} • YT {{ $n($totals['yt']['views']) }} • FB {{ $n($totals['fb']['views']) }}</p>
         </div>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between text-slate-500 mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider">Likes</span><span class="text-lg">❤️</span>
             </div>
-            <p class="text-3xl font-extrabold text-rose-600">{{ $n($totals['ig']['likes'] + $totals['yt']['likes']) }}</p>
-            <p class="text-xs text-slate-400 mt-1">IG {{ $n($totals['ig']['likes']) }} • YT {{ $n($totals['yt']['likes']) }}</p>
+            <p class="text-3xl font-extrabold text-rose-600">{{ $n($totals['ig']['likes'] + $totals['yt']['likes'] + $totals['fb']['likes']) }}</p>
+            <p class="text-xs text-slate-400 mt-1">IG {{ $n($totals['ig']['likes']) }} • YT {{ $n($totals['yt']['likes']) }} • FB {{ $n($totals['fb']['likes']) }}</p>
         </div>
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between text-slate-500 mb-2">
                 <span class="text-xs font-bold uppercase tracking-wider">Comments / Saves / Shares</span><span class="text-lg">💬</span>
             </div>
-            <p class="text-3xl font-extrabold text-amber-600">{{ $n($totals['ig']['comments'] + $totals['yt']['comments']) }}</p>
-            <p class="text-xs text-slate-400 mt-1">IG saves {{ $n($totals['ig']['saves']) }} • shares {{ $n($totals['ig']['shares']) }}</p>
+            <p class="text-3xl font-extrabold text-amber-600">{{ $n($totals['ig']['comments'] + $totals['yt']['comments'] + $totals['fb']['comments']) }}</p>
+            <p class="text-xs text-slate-400 mt-1">IG saves {{ $n($totals['ig']['saves']) }} • shares {{ $n($totals['ig']['shares'] + $totals['fb']['shares']) }}</p>
         </div>
     </div>
 
@@ -152,7 +153,7 @@
                             @php $story = $m->card->part->story; @endphp
                             <tr class="hover:bg-slate-50">
                                 <td class="py-2.5 font-semibold text-slate-800 max-w-[220px] truncate">
-                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $m->platform === 'yt' ? 'bg-red-100 text-red-700' : 'bg-pink-100 text-pink-700' }}">{{ strtoupper($m->platform) }}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $m->platform === 'yt' ? 'bg-red-100 text-red-700' : ($m->platform === 'fb' ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700') }}">{{ strtoupper($m->platform) }}</span>
                                     {{ $story->title }}
                                 </td>
                                 <td class="py-2.5 text-slate-500">{{ $typeLabels[$story->type] ?? ucfirst((string) $story->type) }}</td>

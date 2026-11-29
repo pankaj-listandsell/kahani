@@ -1,6 +1,6 @@
 {{-- Reel & auto-post settings for a story/collection. Needs $story. --}}
 @php($sel = $story->platforms ?? [])
-@php($isAll = empty($sel))
+@php($isAll = $story->platforms === null)
 @php($mode = $story->tts_mode)
 @php($voices = ['Kore'=>'Kore (female, firm)','Aoede'=>'Aoede (female, breezy)','Leda'=>'Leda (female, youthful)','Zephyr'=>'Zephyr (female, bright)','Puck'=>'Puck (male, upbeat)','Charon'=>'Charon (male, informative)','Fenrir'=>'Fenrir (male, lively)','Orus'=>'Orus (male, firm)'])
 
@@ -77,7 +77,8 @@
 
         async function savePlat() {
             const checked = plats.filter(c => c.checked).map(c => c.value);
-            const platforms = (all.checked || checked.length === plats.length) ? [] : checked;
+            // null = All (aage aane wale naye platforms bhi), [] = koi nahi (auto-post band)
+            const platforms = (all.checked || checked.length === plats.length) ? null : checked;
             saved.textContent = '…';
             try {
                 const r = await fetch(box.dataset.url, {

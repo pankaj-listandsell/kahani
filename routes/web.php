@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CardController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FacebookController;
 use App\Http\Controllers\Admin\InstagramController;
+use App\Http\Controllers\Admin\JanmMahinaController;
 use App\Http\Controllers\Admin\NuskhaController;
 use App\Http\Controllers\Admin\PremPatraController;
 use App\Http\Controllers\Admin\PartController;
@@ -39,7 +40,8 @@ Route::get('/', function () {
 |--------------------------------------------------------------------------
 */
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+Route::post('/login', [AuthController::class, 'login'])->name('login.attempt')
+    ->middleware('throttle:5,1'); // 1 minute me max 5 login try (password guessing rokne ke liye)
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/privacy-policy', function () {
@@ -170,6 +172,13 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('nuskha/save', [NuskhaController::class, 'save'])->name('nuskha.save');
     Route::get('nuskha/{story}', [NuskhaController::class, 'show'])->name('nuskha.show');
     Route::delete('nuskha/{story}', [NuskhaController::class, 'destroy'])->name('nuskha.destroy');
+
+    // 🎂 Janm Mahina Studio — "December me janme log kaise hote hain"
+    Route::get('janm-mahina', [JanmMahinaController::class, 'index'])->name('janm_mahina.index');
+    Route::post('janm-mahina/generate', [JanmMahinaController::class, 'generate'])->name('janm_mahina.generate');
+    Route::post('janm-mahina/save', [JanmMahinaController::class, 'save'])->name('janm_mahina.save');
+    Route::get('janm-mahina/{story}', [JanmMahinaController::class, 'show'])->name('janm_mahina.show');
+    Route::delete('janm-mahina/{story}', [JanmMahinaController::class, 'destroy'])->name('janm_mahina.destroy');
 
     // 💌 Prem Patra (love letters — har card alag love theme)
     Route::get('patra', [PremPatraController::class, 'index'])->name('patra.index');

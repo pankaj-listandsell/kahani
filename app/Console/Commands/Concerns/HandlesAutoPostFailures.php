@@ -25,6 +25,112 @@ trait HandlesAutoPostFailures
 {
     protected int $maxConsecutiveFailures = 3;
 
+    /**
+     * Ek user ka kaam chalao — uska koi bhi unexpected error (DB, kharab setting…) baaki users
+     * ki posting na roke. Error log hota hai aur loop agle user par chala jaata hai.
+     */
+    protected function runIsolated(int $uid, string $prefix, callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("{$prefix} auto-post: user #{$uid} fail", [
+                'error' => $e->getMessage(),
+                'at'    => $e->getFile() . ':' . $e->getLine(),
+            ]);
+            $this->error("User #{$uid}: {$prefix} auto-post error — {$e->getMessage()}");
+        }
+    }
+
+    /**
+     * Is slot me card photo jaaye ya reel: '{prefix}_post_type' setting —
+     * 'image' | 'reel' | 'mix70' (70% reel) | 'mix50' (50% reel).
+     * Mix isliye ki sirf photos se reach kam aur sirf reels se variety kam — Reels monetisation me zyada ginte hain.
+     */
+    protected function pickPostType(int $uid, string $prefix): string
+    {
+        $setting = (string) Setting::getFor($uid, "{$prefix}_post_type", 'image');
+
+        if (preg_match('/^mix(\d{1,3})$/', $setting, $m)) {
+            return random_int(1, 100) <= min(100, (int) $m[1]) ? 'reel' : 'image';
+        }
+
+        return $setting === 'reel' ? 'reel' : 'image';
+    }
+
+    /**
+     * 🧠 Smart pick: random pool me se agla card.
+     * Pehle TYPE chuno (shayari / joke / quiz…) — har type ka barabar mauka, phir jo type is platform
+     * par achha chal raha hai (card_metrics: views + interactions) uska weight zyada (max 3x), kamzor
+     * ka kam (min 0.4x). Jis type ka abhi data nahi, wo neutral (1x) — naye formats ko bhi mauka mile.
+     * Phir us type ke cards me se random. (Pehle seedha random card tha — jis type ke cards zyada, wahi chhaa jaata.)
+     *
+     * @param  array<int, array{0: PartCard, 1: ?string}>  $pool  [card, story type]
+     */
+    protected function pickSmart(int $uid, string $prefix, array $pool): ?PartCard
+    {
+        if (! $pool) {
+            return null;
+        }
+
+        $byType = [];
+        foreach ($pool as [$card, $type]) {
+            $byType[$type ?: 'story'][] = $card;
+        }
+
+        $perf = $this->typeWeights($uid, $prefix);
+        $weights = [];
+        foreach (array_keys($byType) as $type) {
+            $weights[$type] = $perf[$type] ?? 1.0;
+        }
+
+        $r = mt_rand() / mt_getrandmax() * array_sum($weights);
+        foreach ($weights as $type => $w) {
+            $r -= $w;
+            if ($r <= 0) {
+                break;
+            }
+        }
+
+        $cards = $byType[$type];
+
+        return $cards[array_rand($cards)];
+    }
+
+    /**
+     * Har type ka performance weight (is user + platform, pichhle 60 din). Kam se kam 3 posts wale types hi.
+     *
+     * @return array<string, float>
+     */
+    protected function typeWeights(int $uid, string $prefix): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember("smartpick.{$uid}.{$prefix}", now()->addHour(), function () use ($uid, $prefix) {
+            $rows = \App\Models\CardMetric::query()
+                ->join('part_cards', 'part_cards.id', '=', 'card_metrics.part_card_id')
+                ->join('parts', 'parts.id', '=', 'part_cards.part_id')
+                ->join('stories', 'stories.id', '=', 'parts.story_id')
+                ->where('stories.user_id', $uid)
+                ->where('card_metrics.platform', $prefix)
+                ->where("part_cards.{$prefix}_posted_at", '>=', now()->subDays(60))
+                ->groupBy('stories.type')
+                ->havingRaw('COUNT(*) >= 3')
+                ->selectRaw("COALESCE(stories.type, 'story') as type, COUNT(*) as posts,
+                    AVG(COALESCE(card_metrics.views, 0)) as views,
+                    AVG(COALESCE(card_metrics.likes, 0) + COALESCE(card_metrics.comments, 0) + COALESCE(card_metrics.saves, 0) + COALESCE(card_metrics.shares, 0)) as inter")
+                ->get();
+
+            if ($rows->count() < 2) {
+                return []; // compare karne ko kam se kam 2 types chahiye
+            }
+
+            // Ek interaction ≈ 20 views jitna keemti (FB par views na milein to sirf interactions se bhi chale)
+            $scores = $rows->mapWithKeys(fn ($r) => [$r->type => (float) $r->views + 20 * (float) $r->inter]);
+            $mean = max(1.0, $scores->avg());
+
+            return $scores->map(fn ($s) => round(min(3.0, max(0.4, ($s + $mean * 0.2) / ($mean * 1.2))), 2))->all();
+        });
+    }
+
     /** Cooldown chal raha ho to uska end-time, warna null. */
     protected function cooldownUntil(int $uid, string $prefix, Carbon $now): ?string
     {
@@ -53,6 +159,20 @@ trait HandlesAutoPostFailures
             $card->update(["{$prefix}_status" => null, "{$prefix}_error" => null]);
             $reset = $now->copy()->setTimezone('America/Los_Angeles')->addDay()->startOfDay()->addMinutes(5)->setTimezone($now->getTimezone());
             $this->startCooldown($uid, $prefix, $reset->max($now->copy()->addHours(3)), 'roz ki upload limit poori: ' . $e->getMessage());
+            Setting::putFor($uid, "{$prefix}_auto_fail_count", '0');
+
+            return;
+        }
+
+        if ($this->isAmbiguousTimeout($e)) {
+            // Request bhej di gayi thi par jawab nahi aaya — ho sakta hai platform par post LIVE ho chuka ho.
+            // Wapas pending kiya to agle slot me DOBARA post hota (double post). Isliye 'failed' rakho:
+            // page par check karein, post nahi hua ho to card manually dobara bhejein.
+            $card->update([
+                "{$prefix}_status" => 'failed',
+                "{$prefix}_error"  => mb_substr('Timeout — post shayad ho chuka hai, platform par check karein; nahi hua ho to dobara bhejein. (' . $e->getMessage() . ')', 0, 480),
+            ]);
+            $this->startCooldown($uid, $prefix, $now->copy()->addHour(), 'network timeout: ' . $e->getMessage());
             Setting::putFor($uid, "{$prefix}_auto_fail_count", '0');
 
             return;
@@ -91,6 +211,15 @@ trait HandlesAutoPostFailures
             '/exceeded the number of videos|uploadLimitExceeded|quotaExceeded|exceeded your quota|dailyLimitExceeded/i',
             $e->getMessage()
         );
+    }
+
+    /**
+     * cURL "Operation timed out" = connection ban chuka tha aur request chali gayi thi, jawab nahi aaya.
+     * (Connect / DNS timeout alag messages dete hain — tab request pahunchi hi nahi, retry safe hai.)
+     */
+    protected function isAmbiguousTimeout(\Throwable $e): bool
+    {
+        return (bool) preg_match('/Operation timed out/i', $e->getMessage());
     }
 
     /** Token / quota / permission / hosting jaisi problem — card nahi, account ya setup kharab hai. */

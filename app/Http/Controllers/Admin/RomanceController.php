@@ -14,4 +14,9 @@ class RomanceController extends SalahController
     protected string $view = 'admin.romance';
     protected string $label = 'Adult Kahani';
     protected ?string $forcedStyle = 'kahani';
+    /**
+     * Adult content Facebook Page (monetisation) par default NAHI jaata — Meta ise
+     * monetisation ke liye ineligible maanta hai. Story page par Facebook tick karke bhej sakte ho.
+     */
+    protected ?array $defaultPlatforms = ['instagram', 'youtube'];
 }

@@ -44,7 +44,7 @@ class FacebookAutoPost extends Command
         }
 
         foreach (User::whereIn('id', $userIds)->get() as $user) {
-            $this->runForUser($facebook, $user, $now, $force);
+            $this->runIsolated($user->id, 'fb', fn () => $this->runForUser($facebook, $user, $now, $force));
         }
 
         return self::SUCCESS;
@@ -153,7 +153,7 @@ class FacebookAutoPost extends Command
 
     protected function cardJob(int $uid, PartCard $card, FacebookService $facebook): array
     {
-        $type = Setting::getFor($uid, 'fb_post_type', 'image') === 'reel' ? 'reel' : 'image';
+        $type = $this->pickPostType($uid, 'fb'); // photo / reel / mix ratio
 
         return ["{$type} card #{$card->id}", $card, fn () => $type === 'reel' ? $facebook->postReel($card) : $facebook->postPhoto($card)];
     }
@@ -266,7 +266,7 @@ class FacebookAutoPost extends Command
                         if ($series->contains(fn ($c) => $c->fb_status !== null)) {
                             return $next;
                         }
-                        $randomPool[] = $next;
+                        $randomPool[] = [$next, $story->type];
                     }
                     continue;
                 }
@@ -275,7 +275,7 @@ class FacebookAutoPost extends Command
                         continue;
                     }
                     if ($isCollection) {
-                        $randomPool[] = $card;
+                        $randomPool[] = [$card, $story->type];
                     } else {
                         return $card; // story: sequence me
                     }
@@ -284,6 +284,6 @@ class FacebookAutoPost extends Command
         }
 
         // Story cards khatam — collection se RANDOM ek
-        return $randomPool ? $randomPool[array_rand($randomPool)] : null;
+        return $this->pickSmart($userId, "fb", $randomPool); // type-wise, performance-weighted pick
     }
 }

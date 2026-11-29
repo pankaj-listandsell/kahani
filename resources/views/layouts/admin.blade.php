@@ -30,6 +30,7 @@
         ['route' => 'admin.dharmik.index',     'active' => 'admin.dharmik.*',      'icon' => '🙏', 'label' => 'Dharmik Card'],
         ['route' => 'admin.panchang.index',   'active' => 'admin.panchang.*',     'icon' => '📅', 'label' => 'Aaj nu Panchang'],
         ['route' => 'admin.nuskha.index',      'active' => 'admin.nuskha.*',       'icon' => '🌿', 'label' => 'Nuskhe & Recipe'],
+        ['route' => 'admin.janm_mahina.index', 'active' => 'admin.janm_mahina.*',  'icon' => '🎂', 'label' => 'Janm Mahina Swabhav'],
         ['route' => 'admin.patra.index',       'active' => 'admin.patra.*',        'icon' => '💌', 'label' => 'Prem Patra'],
         ['route' => 'admin.instagram.index','active' => 'admin.instagram.*', 'icon' => '📸', 'label' => 'Instagram'],
         ['route' => 'admin.youtube.index',  'active' => 'admin.youtube.*',   'icon' => '▶️', 'label' => 'YouTube'],

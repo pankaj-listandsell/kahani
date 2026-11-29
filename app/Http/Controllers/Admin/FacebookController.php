@@ -21,11 +21,14 @@ class FacebookController extends Controller
     {
         $settings = [
             'fb_page_id'         => Setting::get('fb_page_id'),
-            'fb_page_token'      => Setting::get('fb_page_token'),
+            // Poora token page par kabhi nahi — sirf pehchaan ke liye masked
+            'fb_page_token'      => Setting::mask(Setting::get('fb_page_token')),
             'fb_caption_suffix'  => Setting::get('fb_caption_suffix'),
             'fb_auto_enabled'    => Setting::get('fb_auto_enabled', '0'),
             'fb_post_type'       => Setting::get('fb_post_type', 'image'),
             'fb_auto_windows'    => json_decode((string) Setting::get('fb_auto_windows', '[]'), true) ?: [],
+            'fb_auto_reply_enabled' => Setting::get('fb_auto_reply_enabled', '0'),
+            'fb_auto_reply_status'  => \Illuminate\Support\Facades\Cache::get('fb_auto_reply_status.' . auth()->id()),
         ];
 
         $storiesQuery = Story::with(['parts.cards'])->latest();
@@ -51,8 +54,20 @@ class FacebookController extends Controller
         $clean = fn ($v) => $v !== null ? trim($v) : null;
 
         Setting::put('fb_page_id', $clean($data['fb_page_id'] ?? null));
-        Setting::put('fb_page_token', $clean($data['fb_page_token'] ?? null));
+        // Khaali chhoda = purana token rakho (page par token dikhta nahi); "hatao" tick = disconnect
+        if ($request->boolean('fb_page_token_remove')) {
+            Setting::put('fb_page_token', null);
+        } elseif (filled($token = $clean($data['fb_page_token'] ?? null))) {
+            Setting::put('fb_page_token', $token);
+        }
         Setting::put('fb_caption_suffix', $data['fb_caption_suffix'] ?? null);
+
+        // Comment auto-reply: OFF→ON par "since" = abhi (purane comments par dher saare reply na jaayein)
+        $replyOn = $request->boolean('fb_auto_reply_enabled');
+        if ($replyOn && Setting::get('fb_auto_reply_enabled', '0') !== '1') {
+            Setting::put('fb_auto_reply_since', now()->toIso8601String());
+        }
+        Setting::put('fb_auto_reply_enabled', $replyOn ? '1' : '0');
 
         return back()->with('success', 'Facebook settings saved.');
     }
@@ -60,7 +75,7 @@ class FacebookController extends Controller
     public function saveAutoPost(Request $request)
     {
         $data = $request->validate([
-            'fb_post_type'          => ['nullable', 'in:image,reel'],
+            'fb_post_type'          => ['nullable', 'in:image,reel,mix70,mix50'],
             'windows'               => ['nullable', 'array'],
             'windows.*.start'       => ['required', 'date_format:H:i'],
             'windows.*.end'         => ['required', 'date_format:H:i'],

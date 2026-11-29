@@ -587,47 +587,20 @@ class FacebookService
      */
     protected function publicUrl(string $storageRelativePath): ?string
     {
-        $url = Storage::disk('public')->url($storageRelativePath);
-
-        if (! Str::startsWith($url, 'https://') || Str::contains($url, ['localhost', '127.0.0.1'])) {
-            return null;
-        }
-
-        if (! $this->instagram->servesMedia($url)) {
-            Log::warning('FB: apna public URL media nahi de raha (storage:link missing?)', ['url' => $url]);
-
-            return null;
-        }
-
-        return $url;
+        // Same logic (Public Base URL / tunnel + media-serve check) — InstagramService me ek jagah
+        return $this->instagram->publicMediaUrl($storageRelativePath);
     }
 
     /**
-     * Caption: Instagram wali (ig_caption) reuse, warna default.
+     * Caption: card ki Instagram wali caption (saved/AI/fallback, BINA ig suffix) + Facebook suffix.
+     * Suffix sirf joda jaata hai — poori caption replace nahi karta (har post ka text alag rahe).
      */
     public function buildCaption(PartCard $card): string
     {
-        // 1. Agar Facebook Default Caption Suffix dala hua hai, to caption me hamesha vahi jana chahiye
-        $suffix = $this->setting('fb_caption_suffix');
-        if (filled($suffix)) {
-            return $suffix;
-        }
-
-        // 2. Agar suffix nahi hai, to Instagram ki custom/AI caption use karein
-        $igCaption = $this->instagram->buildCaption($card);
-        if (filled($igCaption)) {
-            return $igCaption;
-        }
-
-        // Fallback agar dono na milein
-        $part  = $card->part;
-        $story = $part->story;
-        $total = $part->cards()->count();
-
-        $lines = [$story->title];
-        $lines[] = 'Part ' . $part->sort_order . ' (' . $card->sort_order . '/' . $total . ')';
-
-        return implode("\n", $lines);
+        return InstagramService::appendSuffix(
+            $this->instagram->baseCaption($card),
+            (string) $this->setting('fb_caption_suffix')
+        );
     }
 
     protected function markPosted(PartCard $card, string $postId): void

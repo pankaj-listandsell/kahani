@@ -1,6 +1,7 @@
 @echo off
 title Kahani - Laravel Server
-cd /d D:\xampp\htdocs\story
+rem Jis folder me ye .bat hai wahi project folder (shortcut / Task Scheduler se bhi chale)
+cd /d "%~dp0"
 echo ==========================================
 echo   Kahani app chal rahi hai
 echo   Admin:  http://127.0.0.1:8000

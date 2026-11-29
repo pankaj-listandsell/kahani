@@ -1,6 +1,7 @@
 @echo off
 title Kahani - Auto Post Scheduler
-cd /d D:\xampp\htdocs\story
+rem Jis folder me ye .bat hai wahi project folder (shortcut / Task Scheduler se bhi chale)
+cd /d "%~dp0"
 echo ==========================================
 echo   Auto-Post scheduler chal raha hai.
 echo   Ye tabhi post karega jab:

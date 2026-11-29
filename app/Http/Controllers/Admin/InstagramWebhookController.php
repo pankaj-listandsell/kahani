@@ -372,7 +372,7 @@ class InstagramWebhookController extends Controller
     {
         $matches = [];
 
-        foreach (preg_split('/\R/', $rules) as $line) {
+        foreach (preg_split('/\R/u', $rules) as $line) {
             if (! str_contains($line, '=')) {
                 continue;
             }
@@ -404,9 +404,9 @@ class InstagramWebhookController extends Controller
     /** Textbox ki non-empty lines; khaali ho to default ki lines. */
     protected function lines(?string $text, string $default): array
     {
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $text)), 'strlen'));
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $text)), 'strlen'));
 
-        return $lines ?: array_values(array_filter(array_map('trim', preg_split('/\R/', $default)), 'strlen'));
+        return $lines ?: array_values(array_filter(array_map('trim', preg_split('/\R/u', $default)), 'strlen'));
     }
 
     /**
@@ -530,6 +530,29 @@ class InstagramWebhookController extends Controller
             Cache::forget($key);
             Log::error('Instagram rashi DM failed', ['comment_id' => $commentId, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Doosre platform (Facebook) ke comment ke liye reply text — Instagram wale hi templates/settings:
+     * rashi comment → rashi reply (link ke saath, FB link wale comment nahi chhupata),
+     * warna quiz A/B/C/D (sahi/galat) ya general reply. null = is comment par reply nahi banta.
+     */
+    public function replyTextFor(int $userId, string $text, ?string $answer, bool $isRashifalPost): ?string
+    {
+        if (Setting::getFor($userId, 'ig_rashi_reply_enabled', '0') === '1') {
+            $found = $this->rashiInText($text);
+            $words = preg_split('/\s+/u', trim(preg_replace('/[^\p{L}\p{M}\p{N}\s]/u', ' ', $text)), -1, PREG_SPLIT_NO_EMPTY);
+            $rashi = $isRashifalPost ? ($found ?? '') : ($found !== null && count($words) <= 3 ? $found : null);
+
+            if ($rashi !== null) {
+                $url   = trim((string) Setting::getFor($userId, 'ig_rashi_url')) ?: self::DEFAULT_RASHI_URL;
+                $lines = $this->lines(Setting::getFor($userId, 'ig_rashi_reply_template'), self::DEFAULT_RASHI_REPLIES);
+
+                return str_replace(['{rashi}', '{url}'], [$rashi !== '' ? $rashi : 'Aapki', $url], $lines[array_rand($lines)]);
+            }
+        }
+
+        return $this->pickReply($userId, $text, $answer);
     }
 
     /** Comment ka public reply (Graph API). */

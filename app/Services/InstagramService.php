@@ -642,10 +642,30 @@ class InstagramService
      */
     public function clearReelCache(): void
     {
-        $disk = Storage::disk('public');
-        foreach ($disk->files('reels') as $file) {
-            $disk->delete($file);
+        // Sirf ISI user ke cards ki cached reels — pehle 'reels/' ka poora folder (sab users ki,
+        // aur abhi upload ho rahi reels bhi) delete ho jaata tha.
+        $userId = $this->settingsUserId ?? auth()->id();
+        if (! $userId) {
+            return;
         }
+
+        $disk = Storage::disk('public');
+
+        PartCard::query()
+            ->whereHas('part.story', fn ($q) => $q->where('user_id', $userId))
+            ->select(['id', 'image_path', 'ig_status', 'fb_status', 'yt_status'])
+            ->chunkById(500, function ($cards) use ($disk) {
+                foreach ($cards as $card) {
+                    // Abhi post ho rahi reel ko mat chhedo (upload beech me toot jaata)
+                    if (in_array('posting', [$card->ig_status, $card->fb_status, $card->yt_status], true)) {
+                        continue;
+                    }
+                    if ($card->image_path) {
+                        $disk->delete(preg_replace('/\.[a-z0-9]+$/i', '.mp4', str_replace('cards/', 'reels/', $card->image_path)));
+                    }
+                    $disk->delete('reels/quiz-' . $card->id . '.mp4');
+                }
+            });
     }
 
     /**
@@ -842,9 +862,9 @@ class InstagramService
      * `storage:link` missing hai to /storage/... par Laravel ka 404 HTML page
      * milta hai, jise Meta reject kar deta hai. Aise case me null → temp host.
      */
-    protected function publicMediaUrl(string $storageRelativePath): ?string
+    public function publicMediaUrl(string $storageRelativePath): ?string
     {
-        $url = Storage::disk('public')->url($storageRelativePath);
+        $url = $this->storageUrl($storageRelativePath);
 
         // Instagram sirf public HTTPS URL fetch kar sakta hai
         if (! Str::startsWith($url, 'https://') || Str::contains($url, ['localhost', '127.0.0.1'])) {
@@ -858,6 +878,24 @@ class InstagramService
         }
 
         return $url;
+    }
+
+    /**
+     * Storage file ka URL. "Public Base URL" (Cloudflare tunnel / apna domain, https) set ho to
+     * usi se — taaki media hamare server se hi jaaye, catbox / 0x0 jaise third-party hosts par nahi.
+     * Warna APP_URL wala normal URL (localhost ho to publicMediaUrl null deta hai → temp host).
+     */
+    protected function storageUrl(string $storageRelativePath): string
+    {
+        $base = rtrim(trim((string) $this->setting('public_base_url')), '/');
+
+        if (Str::startsWith($base, 'https://')) {
+            $path = implode('/', array_map('rawurlencode', explode('/', ltrim($storageRelativePath, '/'))));
+
+            return $base . '/storage/' . $path;
+        }
+
+        return Storage::disk('public')->url($storageRelativePath);
     }
 
     /**
@@ -1006,23 +1044,40 @@ class InstagramService
     }
 
     /**
-     * Caption: agar card par saved (AI/manual) caption hai to wahi, warna
-     * default (story title + part/card info + optional suffix).
+     * Caption = card ki apni caption (saved/AI/fallback) + optional Default Suffix (hashtags).
+     * Suffix sirf JODA jaata hai — pehle ye poori caption replace kar deta tha, jisse har post
+     * ka text ek jaisa ho jaata tha (Meta ise repetitive/unoriginal maanta hai).
      */
     public function buildCaption(PartCard $card): string
     {
-        // 1. Agar Default Caption Suffix dala hua hai, to caption me hamesha vahi jana chahiye
-        $suffix = $this->setting('ig_caption_suffix');
-        if (filled($suffix)) {
-            return $suffix;
+        return self::appendSuffix($this->baseCaption($card), (string) $this->setting('ig_caption_suffix'));
+    }
+
+    /** Caption ke neeche suffix jodo (agar pehle se usme na ho). */
+    public static function appendSuffix(string $caption, string $suffix): string
+    {
+        $caption = trim($caption);
+        $suffix  = trim($suffix);
+
+        if ($suffix === '' || str_contains($caption, $suffix)) {
+            return $caption;
         }
 
-        // 2. Agar card par manually saved ya already generated caption hai to use karein
+        return $caption === '' ? $suffix : $caption . "\n\n" . $suffix;
+    }
+
+    /**
+     * Card ki apni caption, bina suffix ke: saved (manual/AI) → nayi AI caption → title + part info.
+     * Facebook bhi yahi reuse karta hai (apna fb suffix jod kar).
+     */
+    public function baseCaption(PartCard $card): string
+    {
+        // 1. Card par manually saved ya already generated caption
         if (filled($card->ig_caption)) {
             return $card->ig_caption;
         }
 
-        // 3. Agar suffix nahi dala hai, to AI se create kar ke jaye
+        // 2. AI se nayi caption
         try {
             $caption = app(AiCaptionService::class)->forCard($card);
             if (filled($caption)) {
@@ -1033,7 +1088,7 @@ class InstagramService
             Log::warning('AI caption generation failed during Instagram post', ['error' => $e->getMessage()]);
         }
 
-        // Fallback agar AI fail ho jaye aur suffix na ho
+        // 3. Fallback agar AI fail ho jaye
         $part  = $card->part;
         $story = $part->story;
         $total = $part->cards()->count();

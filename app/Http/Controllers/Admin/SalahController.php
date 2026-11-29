@@ -23,6 +23,8 @@ class SalahController extends Controller
     protected string $label = 'Salah';
     /** Set ho to request ka style ignore karke hamesha yahi style (e.g. 'kahani'). */
     protected ?string $forcedStyle = null;
+    /** Naye stories ke default auto-post platforms (null = sab). Subclass badal sakti hai. */
+    protected ?array $defaultPlatforms = null;
 
     public function index()
     {
@@ -138,6 +140,7 @@ class SalahController extends Controller
                 'language' => $data['language'] ?? 'gujarati',
                 'status'   => 'published',
                 'tts_mode' => 'music', // naye cards: Reel Audio pehle se "Music only" (page par badal sakte ho)
+                'platforms' => $this->defaultPlatforms,
             ]);
             // Group ho to har kahani = alag part (body "series:N") — auto-post uske bhaag kram me bhejta hai.
             // Warna purana tareeka: sab cards ek part me (random order).

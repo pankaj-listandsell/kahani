@@ -72,9 +72,11 @@ class InstagramController extends Controller
     {
         $settings = [
             'ig_user_id'        => Setting::get('ig_user_id'),
-            'ig_access_token'   => Setting::get('ig_access_token'),
+            // Poora token page par kabhi nahi — sirf pehchaan ke liye masked
+            'ig_access_token'   => Setting::mask(Setting::get('ig_access_token')),
             'ig_caption_suffix' => Setting::get('ig_caption_suffix'),
             'ig_collaborators'  => Setting::get('ig_collaborators'),
+            'public_base_url'   => Setting::get('public_base_url'),
             'ig_auto_enabled'   => Setting::get('ig_auto_enabled', '0'),
             'ig_post_type'      => Setting::get('ig_post_type', 'image'),
             'ig_also_story'          => Setting::get('ig_also_story', '0'),
@@ -107,7 +109,7 @@ class InstagramController extends Controller
         // Link OFF hai aur saved reply ki saari lines me link hai → wo skip hongi; box me
         // wahi dikhao jo asal me jaayega (bina link wale default)
         if ($settings['ig_rashi_reply_link'] !== '1') {
-            $noLink = array_filter(preg_split('/\R/', (string) $settings['ig_rashi_reply_template']),
+            $noLink = array_filter(preg_split('/\R/u', (string) $settings['ig_rashi_reply_template']),
                 fn ($l) => trim($l) !== '' && ! str_contains($l, '{url}') && ! preg_match('#https?://#i', $l));
             if (! $noLink) {
                 $settings['ig_rashi_reply_template'] = InstagramWebhookController::DEFAULT_RASHI_REPLIES_NO_LINK;
@@ -138,6 +140,7 @@ class InstagramController extends Controller
             'ig_access_token'        => ['nullable', 'string', 'max:1000'],
             'ig_caption_suffix'      => ['nullable', 'string', 'max:1000'],
             'ig_collaborators'       => ['nullable', 'string', 'max:255'],
+            'public_base_url'        => ['nullable', 'url:https', 'max:255'],
             'ig_auto_reply_enabled'  => ['nullable', 'boolean'],
             'ig_auto_reply_option_template' => ['nullable', 'string', 'max:2000'],
             'ig_auto_reply_template'        => ['nullable', 'string', 'max:2000'],
@@ -162,9 +165,16 @@ class InstagramController extends Controller
         $clean = fn ($v) => $v !== null ? trim($v) : null;
 
         Setting::put('ig_user_id', $clean($data['ig_user_id'] ?? null));
-        Setting::put('ig_access_token', $clean($data['ig_access_token'] ?? null));
+        // Khaali chhoda = purana token rakho (page par token dikhta nahi); "hatao" tick = disconnect
+        if ($request->boolean('ig_access_token_remove')) {
+            Setting::put('ig_access_token', null);
+        } elseif (filled($token = $clean($data['ig_access_token'] ?? null))) {
+            Setting::put('ig_access_token', $token);
+        }
         Setting::put('ig_caption_suffix', $data['ig_caption_suffix'] ?? null);
         Setting::put('ig_collaborators', $clean($data['ig_collaborators'] ?? null));
+        // Tunnel / apna domain (https) — media yahin se jaaye, third-party temp hosts par nahi (FB bhi yahi use karta hai)
+        Setting::put('public_base_url', ($u = $clean($data['public_base_url'] ?? null)) ? rtrim($u, '/') : null);
         Setting::put('ig_auto_reply_enabled', $request->boolean('ig_auto_reply_enabled') ? '1' : '0');
         // Khaali chhoda to default messages hi jaate hain (webhook khud fallback karta hai)
         Setting::put('ig_auto_reply_option_template', $clean($data['ig_auto_reply_option_template'] ?? null));
@@ -200,7 +210,7 @@ class InstagramController extends Controller
     public function saveAutoPost(Request $request)
     {
         $data = $request->validate([
-            'ig_post_type'          => ['nullable', 'in:image,reel'],
+            'ig_post_type'          => ['nullable', 'in:image,reel,mix70,mix50'],
             'tts_audio_mode'        => ['nullable', 'in:music,voice,voice_music'],
             'tts_voice'             => ['nullable', 'string', 'max:50'],
             'windows'               => ['nullable', 'array'],

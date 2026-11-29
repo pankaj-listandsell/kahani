@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\CardMetric;
 use App\Models\PartCard;
 use App\Models\Setting;
+use App\Services\FacebookService;
 use App\Services\InstagramService;
 use App\Services\YoutubeService;
 use Illuminate\Console\Command;
@@ -17,33 +18,67 @@ use Illuminate\Support\Facades\Http;
  * Har user ke posted cards ke asli numbers laao aur `card_metrics` me save karo.
  *  - Instagram: likes, comments + insights (views, reach, saved, shares)
  *  - YouTube:   views, likes, comments
+ *  - Facebook:  reactions, comments, shares + insights (token me read_insights ho to views/reach)
  * Sirf pichhle N din ke posts (purane posts ke numbers kam badalte hain, API calls bachti hain).
  */
 class FetchAnalytics extends Command
 {
     protected $signature = 'analytics:fetch {--user= : Sirf is user id ke liye} {--days=60 : Itne din purane posts tak}';
 
-    protected $description = 'Instagram / YouTube se har post ke views, likes, comments laakar save karo';
+    protected $description = 'Instagram / YouTube / Facebook se har post ke views, likes, comments laakar save karo';
 
     /** Insights me pehle ye metrics maango; koi metric media type par na chale to chhota set. */
     private const IG_METRICS = ['views,reach,saved,shares', 'reach,saved,shares', 'reach'];
 
-    public function handle(InstagramService $instagram, YoutubeService $youtube): int
+    /** FB post insights — Meta metrics ke naam badalte rehte hain, isliye fallback list (pehla jo chale). */
+    private const FB_POST_METRICS = ['post_media_view,post_total_media_view_unique', 'post_impressions,post_impressions_unique', 'post_impressions_unique'];
+
+    /** FB video / reel insights. */
+    private const FB_VIDEO_METRICS = ['blue_reels_play_count,post_impressions_unique', 'total_video_views,total_video_impressions_unique', 'total_video_views'];
+
+    public function handle(InstagramService $instagram, YoutubeService $youtube, FacebookService $facebook): int
     {
         $since = now()->subDays(max(1, (int) $this->option('days')));
 
         foreach ($this->userIds() as $uid) {
-            $this->fetchInstagram($instagram->forUser($uid), $uid, $since);
-            $this->fetchYoutube($youtube->forUser($uid), $uid, $since);
+            // Ek platform ka error baaki platforms / users ko na roke
+            foreach ([
+                'Instagram' => fn () => $this->fetchInstagram($instagram->forUser($uid), $uid, $since),
+                'YouTube'   => fn () => $this->fetchYoutube($youtube->forUser($uid), $uid, $since),
+                'Facebook'  => fn () => $this->fetchFacebook($facebook->forUser($uid), $uid, $since),
+            ] as $name => $fn) {
+                try {
+                    $fn();
+                } catch (\Throwable $e) {
+                    $this->warn("User #{$uid}: {$name} analytics fail — " . $e->getMessage());
+                }
+            }
         }
 
         return self::SUCCESS;
     }
 
-    /** Jin users ka IG token ya YT refresh token hai. */
+    /**
+     * Ek hi post (video id) kai cards par likha ho sakta hai — jaise YouTube Short / FB video jo
+     * poore part (3-13 cards) se banta hai. Metric sirf PEHLE card par rakho, warna views N guna gine jaate.
+     * Baaki cards ke purane (duplicate) metrics hata do.
+     */
+    private function onePerPost(Collection $cards, string $idColumn, string $platform): Collection
+    {
+        $groups = $cards->groupBy($idColumn);
+
+        $dupeIds = $groups->flatMap(fn (Collection $g) => $g->sortBy('id')->slice(1)->pluck('id'))->all();
+        if ($dupeIds) {
+            CardMetric::whereIn('part_card_id', $dupeIds)->where('platform', $platform)->delete();
+        }
+
+        return $groups->map(fn (Collection $g) => $g->sortBy('id')->first())->values();
+    }
+
+    /** Jin users ka IG token, YT refresh token ya FB page token hai. */
     private function userIds(): Collection
     {
-        $ids = Setting::whereIn('key', ['ig_access_token', 'yt_refresh_token'])
+        $ids = Setting::whereIn('key', ['ig_access_token', 'yt_refresh_token', 'fb_page_token'])
             ->whereNotNull('value')->where('value', '!=', '')
             ->pluck('user_id')->unique();
 
@@ -146,7 +181,7 @@ class FetchAnalytics extends Command
             return;
         }
 
-        $cards = $this->cardsFor($uid, 'yt', 'yt_video_id', $since);
+        $cards = $this->onePerPost($this->cardsFor($uid, 'yt', 'yt_video_id', $since), 'yt_video_id', 'yt');
         if ($cards->isEmpty()) {
             return;
         }
@@ -179,5 +214,92 @@ class FetchAnalytics extends Command
         }
 
         $this->info("User #{$uid}: YouTube {$saved}/{$cards->count()} videos updated");
+    }
+
+    /**
+     * Facebook Page posts: reactions, comments, shares + insights (views / reach).
+     * fb_post_id me "PAGEID_POSTID" = photo/feed post; sirf number = video / reel id.
+     */
+    private function fetchFacebook(FacebookService $fb, int $uid, $since): void
+    {
+        if (! $fb->isConfigured()) {
+            return;
+        }
+
+        $cards = $this->onePerPost($this->cardsFor($uid, 'fb', 'fb_post_id', $since), 'fb_post_id', 'fb');
+        $base = $fb->apiBase();
+        $token = (string) $fb->token();
+        $saved = 0;
+
+        foreach ($cards as $c) {
+            $id = (string) $c->fb_post_id;
+            $isVideo = ! str_contains($id, '_');
+
+            try {
+                $res = Http::timeout(20)->get("{$base}/{$id}", [
+                    'fields'       => $isVideo
+                        ? 'permalink_url,likes.summary(true).limit(0),comments.summary(true).limit(0)'
+                        : 'permalink_url,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)',
+                    'access_token' => $token,
+                ]);
+            } catch (\Throwable $e) {
+                continue; // network — agli baar
+            }
+            if (! $res->successful()) {
+                continue; // post delete / permission
+            }
+
+            $insights = $this->fbInsights($base, $token, $id, $isVideo);
+            $permalink = (string) $res->json('permalink_url');
+
+            $attrs = [
+                'likes'      => $res->json($isVideo ? 'likes.summary.total_count' : 'reactions.summary.total_count'),
+                'comments'   => $res->json('comments.summary.total_count'),
+                'shares'     => $res->json('shares.count'),
+                'permalink'  => $permalink !== '' ? (str_starts_with($permalink, 'http') ? $permalink : 'https://www.facebook.com' . $permalink) : null,
+                'fetched_at' => now(),
+            ];
+            if ($insights) {
+                $attrs += [
+                    'views' => $insights['blue_reels_play_count'] ?? $insights['total_video_views'] ?? $insights['post_media_view'] ?? $insights['post_impressions'] ?? null,
+                    'reach' => $insights['post_impressions_unique'] ?? $insights['post_total_media_view_unique'] ?? $insights['total_video_impressions_unique'] ?? null,
+                ];
+            }
+
+            CardMetric::updateOrCreate(['part_card_id' => $c->id, 'platform' => 'fb'], $attrs);
+            $saved++;
+        }
+
+        $this->info("User #{$uid}: Facebook {$saved}/{$cards->count()} posts updated");
+    }
+
+    /** @return array<string,int> metric name → value */
+    private function fbInsights(string $base, string $token, string $id, bool $isVideo): array
+    {
+        $edge = $isVideo ? 'video_insights' : 'insights';
+
+        foreach ($isVideo ? self::FB_VIDEO_METRICS : self::FB_POST_METRICS as $metric) {
+            try {
+                $res = Http::timeout(20)->get("{$base}/{$id}/{$edge}", ['metric' => $metric, 'access_token' => $token]);
+            } catch (\Throwable $e) {
+                return [];
+            }
+            if (! $res->successful()) {
+                continue; // metric naam purana / is post type par nahi — agla set
+            }
+
+            $out = [];
+            foreach ($res->json('data', []) as $m) {
+                $value = $m['values'][0]['value'] ?? $m['total_value']['value'] ?? null;
+                if (is_numeric($value)) {
+                    $out[$m['name']] = (int) $value;
+                }
+            }
+            if ($out) {
+                return $out;
+            }
+        }
+
+        return [];
     }
 }

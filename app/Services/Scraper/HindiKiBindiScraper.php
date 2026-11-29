@@ -21,7 +21,20 @@ class HindiKiBindiScraper implements SourceScraper
 
     public function supports(string $url): bool
     {
-        return str_contains(strtolower((string) parse_url($url, PHP_URL_HOST)), self::HOST);
+        return self::isAllowedUrl($url);
+    }
+
+    /**
+     * Sirf http(s)://hindikibindi.com ya uska subdomain. (Pehle str_contains tha — tab
+     * "hindikibindi.com.attacker.tld" ya page par diya koi bhi internal link bhi fetch ho jaata — SSRF.)
+     */
+    public static function isAllowedUrl(string $url): bool
+    {
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        $host   = strtolower(rtrim((string) parse_url($url, PHP_URL_HOST), '.'));
+
+        return in_array($scheme, ['http', 'https'], true)
+            && ($host === self::HOST || str_ends_with($host, '.' . self::HOST));
     }
 
     public function isStoryUrl(string $url): bool
@@ -41,7 +54,10 @@ class HindiKiBindiScraper implements SourceScraper
             $href = trim($a->getAttribute('href'));
             // Sirf story links: artifact=N (index/nav/footer links chhod do)
             if (preg_match('/artifact=\d+/', $href)) {
-                $urls[$this->absolute($href, $indexUrl)] = true; // key se dedup
+                $abs = $this->absolute($href, $indexUrl);
+                if (self::isAllowedUrl($abs)) { // page par kisi aur host ka link — skip
+                    $urls[$abs] = true; // key se dedup
+                }
             }
         }
 
@@ -117,7 +133,21 @@ class HindiKiBindiScraper implements SourceScraper
     /** URL fetch karo (UTF-8 HTML). */
     private function fetch(string $url): string
     {
+        if (! self::isAllowedUrl($url)) {
+            throw new \RuntimeException("Ye URL allowed nahi (sirf hindikibindi.com): {$url}");
+        }
+
         $res = Http::withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; KahaniImporter/1.0)'])
+            ->withOptions(['allow_redirects' => [
+                'max'         => 3,
+                'protocols'   => ['http', 'https'],
+                // Redirect bhi sirf hindikibindi.com ke andar
+                'on_redirect' => function ($request, $response, $uri) {
+                    if (! self::isAllowedUrl((string) $uri)) {
+                        throw new \RuntimeException('Redirect allowed host ke bahar: ' . $uri);
+                    }
+                },
+            ]])
             ->timeout(30)
             ->retry(2, 500)
             ->get($url);

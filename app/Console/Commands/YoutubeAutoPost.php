@@ -48,7 +48,7 @@ class YoutubeAutoPost extends Command
         }
 
         foreach (User::whereIn('id', $userIds)->get() as $user) {
-            $this->runForUser($youtube, $user, $now, $force);
+            $this->runIsolated($user->id, 'yt', fn () => $this->runForUser($youtube, $user, $now, $force));
         }
 
         return self::SUCCESS;
@@ -266,19 +266,19 @@ class YoutubeAutoPost extends Command
                         if ($series->contains(fn ($c) => $c->yt_status !== null)) {
                             return $next;
                         }
-                        $randomPool[] = $next;
+                        $randomPool[] = [$next, $story->type];
                     }
                     continue;
                 }
                 foreach ($part->cards as $card) {
-                    // 'posting' 30+ min purana = pichhla upload beech me kill hua — dobara try karo
-                    $stuck = $card->yt_status === 'posting'
-                        && $card->updated_at?->lt(now()->subMinutes(PartCard::POSTING_STALE_MINUTES));
-                    if ($card->yt_status !== null && ! $stuck) {
+                    // 'posting' 30+ min purana = pichhla upload beech me kill hua — dobara NAHI (duplicate ka khatra),
+                    // 'failed' karke chhod do; user channel check karke khud bheje
+                    $card->failIfStuck('yt_status');
+                    if ($card->yt_status !== null) {
                         continue;
                     }
                     if ($isCollection) {
-                        $randomPool[] = $card;
+                        $randomPool[] = [$card, $story->type];
                     } else {
                         return $card; // story: sequence me
                     }
@@ -287,7 +287,7 @@ class YoutubeAutoPost extends Command
         }
 
         // Story cards khatam — collection se RANDOM ek
-        return $randomPool ? $randomPool[array_rand($randomPool)] : null;
+        return $this->pickSmart($userId, "yt", $randomPool); // type-wise, performance-weighted pick
     }
 
     protected function publishedStories(int $userId)

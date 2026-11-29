@@ -241,19 +241,19 @@ class StoryController extends Controller
 
     /**
      * Is story/collection ko kaunse platforms par auto-post karna hai
-     * (instagram / youtube / facebook). Khaali = sab platforms (default).
+     * (instagram / youtube / facebook). null = sab platforms ("All"), [] = kisi par nahi.
      */
     public function platforms(Request $request, Story $story)
     {
         $this->authorize('update', $story);
 
-        $data = $request->validate([
+        $request->validate([
             'platforms'   => ['nullable', 'array'],
             'platforms.*' => ['in:instagram,youtube,facebook'],
         ]);
 
-        $list = array_values(array_unique($data['platforms'] ?? []));
-        $story->update(['platforms' => $list ?: null]);
+        $raw = $request->input('platforms');
+        $story->update(['platforms' => $raw === null ? null : array_values(array_unique($raw))]);
 
         return response()->json(['ok' => true]);
     }

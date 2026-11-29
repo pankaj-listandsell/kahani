@@ -24,9 +24,9 @@
 
             <div>
                 <label class="block text-sm font-medium mb-1">Password</label>
-                <input type="password" name="password" required minlength="6"
+                <input type="password" name="password" required minlength="8"
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-rose-400 focus:outline-none">
-                <p class="text-xs text-slate-500 mt-1">Kam se kam 6 characters.</p>
+                <p class="text-xs text-slate-500 mt-1">Kam se kam 8 characters.</p>
             </div>
 
             <div>

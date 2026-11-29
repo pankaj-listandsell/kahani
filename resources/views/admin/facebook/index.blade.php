@@ -58,7 +58,12 @@
                     <label class="block text-sm font-medium mb-1">Page Access Token</label>
                     <textarea name="fb_page_token" rows="3"
                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-blue-400 focus:outline-none"
-                              placeholder="EAA...">{{ old('fb_page_token', $settings['fb_page_token']) }}</textarea>
+                              placeholder="{{ $settings['fb_page_token'] ? 'Saved: ' . $settings['fb_page_token'] . ' — badalna ho to naya token paste karein' : 'EAA...' }}"></textarea>
+                    @if ($settings['fb_page_token'])
+                        <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 mt-1">
+                            <input type="checkbox" name="fb_page_token_remove" value="1"> Token hatao (disconnect)
+                        </label>
+                    @endif
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Default Caption Suffix (hashtags — optional)</label>
@@ -66,6 +71,19 @@
                               class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-blue-400 focus:outline-none"
                               placeholder="#hindistory #kahani">{{ old('fb_caption_suffix', $settings['fb_caption_suffix']) }}</textarea>
                     <p class="text-xs text-slate-500 mt-1">Caption Instagram wali (per-card) hi reuse hoti hai — yahan sirf default hashtags.</p>
+                </div>
+                <div class="border-t pt-4">
+                    <label class="inline-flex items-center gap-2 text-sm font-medium">
+                        <input type="checkbox" name="fb_auto_reply_enabled" value="1" @checked($settings['fb_auto_reply_enabled'] === '1')>
+                        💬 Comments par auto-reply
+                    </label>
+                    <p class="text-xs text-slate-500 mt-1">Har 10 min pichhle 3 din ke posts ke naye comments par reply — Instagram wale templates (quiz sahi/galat, rashi, general). Token me <code>pages_manage_engagement</code> permission chahiye.</p>
+                    @if ($settings['fb_auto_reply_status'])
+                        @php($st = $settings['fb_auto_reply_status'])
+                        <p class="text-xs mt-1 {{ $st['error'] ? 'text-red-600' : 'text-green-700' }}">
+                            Last run {{ \Illuminate\Support\Carbon::parse($st['at'])->diffForHumans() }}: {{ $st['sent'] }} reply bheje{{ $st['error'] ? ' — ⚠ ' . $st['error'] : '' }}
+                        </p>
+                    @endif
                 </div>
                 <button class="bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-5 py-2.5">Save Settings</button>
             </form>
@@ -100,6 +118,8 @@
                     <select name="fb_post_type" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="image" @selected($settings['fb_post_type'] === 'image')>Photo (image)</option>
                         <option value="reel" @selected($settings['fb_post_type'] === 'reel')>Reel (video)</option>
+                        <option value="mix70" @selected($settings['fb_post_type'] === 'mix70')>Mix — 70% Reel, 30% Photo (recommended)</option>
+                        <option value="mix50" @selected($settings['fb_post_type'] === 'mix50')>Mix — 50% Reel, 50% Photo</option>
                     </select>
                 </div>
 

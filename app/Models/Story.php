@@ -38,6 +38,7 @@ class Story extends Model
     public const COLLECTION_TYPES = [
         'shayari', 'joke', 'quote', 'quiz', 'status', 'fact', 'yoga', 'ukhana',
         'puzzle', 'mind_reader', 'this_or_that', 'name_secret', 'salah', 'nuskha', 'prem_patra', 'romance', 'dharmik',
+        'janm_mahina',
     ];
 
     /**
@@ -98,10 +99,10 @@ class Story extends Model
         foreach ($stories as $story) {
             foreach ($story->parts as $part) {
                 $first = $part->cards->first();
-                // Lamba video banne + upload me der lagti hai — 'posting' 60 min tak atka maano
-                $stuck = $first?->{$statusCol} === 'posting'
-                    && $first->updated_at?->lt(now()->subMinutes(max(60, PartCard::POSTING_STALE_MINUTES)));
-                if ($first && ($first->{$statusCol} === null || $stuck)) {
+                // Lamba video banne + upload me der lagti hai — 60 min se zyada 'posting' = atka;
+                // dobara upload nahi (duplicate ka khatra), 'failed' kar do
+                $first?->failIfStuck($statusCol, max(60, PartCard::POSTING_STALE_MINUTES));
+                if ($first && $first->{$statusCol} === null) {
                     return $part;
                 }
             }
@@ -137,9 +138,8 @@ class Story extends Model
                     continue; // 12 Rashi Short band — YouTube par sirf Top 3
                 }
                 $first = $part->cards->first();
-                $stuck = $first?->{$statusCol} === 'posting'
-                    && $first->updated_at?->lt(now()->subMinutes(PartCard::POSTING_STALE_MINUTES));
-                if ($first && ($first->{$statusCol} === null || $stuck)) {
+                $first?->failIfStuck($statusCol); // atka upload dobara nahi (duplicate ka khatra)
+                if ($first && $first->{$statusCol} === null) {
                     return $part;
                 }
             }
@@ -191,13 +191,17 @@ class Story extends Model
 
     /**
      * Kya is story ko diye gaye platform par auto-post karna hai?
-     * null/empty platforms = sab platforms (default).
+     * null = sab platforms (default); [] = kisi par nahi (sab untick); warna sirf list wale.
      */
     public function targetsPlatform(string $platform): bool
     {
         $list = $this->platforms;
 
-        return empty($list) || in_array($platform, $list, true);
+        if ($list === null) {
+            return true;
+        }
+
+        return is_array($list) && in_array($platform, $list, true);
     }
 
     /**
