@@ -392,7 +392,8 @@ class YoutubeService
         $this->withAudioMode($card->part?->story?->tts_mode);
         $this->withVoice($card->part?->story?->tts_voice);
 
-        $seconds = $seconds ?: max(2, (int) $this->setting('yt_card_seconds', 6));
+        // Ek card wala Short: padhne ke hisaab se 15–30 sec (voice ho to voice jitna, par kam se kam 15)
+        $seconds = $seconds ?: $card->readingSeconds();
 
         $disk = Storage::disk('public');
         $src  = $card->image_path;
@@ -404,9 +405,11 @@ class YoutubeService
         $mp4 = 'yt/card-' . $card->id . '.mp4';
 
         // Cover intro (agar on hai) + card (voice-aware)
+        $cardSeg = $this->cardSegment($card, $seconds);
+        $cardSeg['dur'] = max($cardSeg['dur'], (float) PartCard::REEL_MIN_SECONDS);
         $segments = array_merge(
             $this->coverSegments($card->part),
-            [$this->cardSegment($card, $seconds)],
+            [$cardSeg],
             $this->outroSegments($card),
         );
 

@@ -671,8 +671,10 @@ class InstagramService
     /**
      * Card image se ek 1080x1920 reel MP4 banao (ffmpeg). Cache ho jaata hai.
      */
-    public function mp4PathFor(PartCard $card, int $seconds = 6): string
+    public function mp4PathFor(PartCard $card, ?int $seconds = null): string
     {
+        // Music/silent: padhne ke hisaab se 15–30 sec. Voice: voice jitni, par kam se kam 15.
+        $seconds ??= $card->readingSeconds();
         // Quiz card jiske paas answer image hai → question + countdown + answer
         // wali ek hi reel (viral quiz format). Baaki sab pehle jaisa.
         $quiz = app(QuizReelService::class);
@@ -703,7 +705,7 @@ class InstagramService
         // TV/limited range me badlo, warna output yuvj420p ban jaata hai jise
         // Instagram reject karta hai. Motion ON ho to halka Ken Burns zoom bhi.
         $motion  = ReelMotion::enabled($card->part?->story?->user_id);
-        $motDur  = $voice ? max(3.0, $voice['seconds'] + 0.6) : (float) $seconds;
+        $motDur  = $voice ? max((float) PartCard::REEL_MIN_SECONDS, $voice['seconds'] + 0.6) : (float) $seconds;
         $vfilter = '[0:v]' . ReelMotion::chain(720, 1280, $motDur, (int) $card->id, $motion) . '[v]';
 
         // Instagram Reels spec: H.264 High profile, closed GOP, yuv420p, AAC 44.1k stereo.
@@ -720,7 +722,7 @@ class InstagramService
 
         if ($voice) {
             // Reel kam se kam 3 sec (IG chhote reels reject karta hai)
-            $dur = $this->fnum(max(3.0, $voice['seconds'] + 0.6));
+            $dur = $this->fnum($motDur);
             $cmd = [$ffmpeg, '-y', '-loop', '1', '-i', $in, '-i', $disk->path($voice['path'])];
 
             $music     = $this->ttsMode() === 'voice_music' ? ReelMusic::path($this->settingsUserId, 'ig_reel_music') : null;

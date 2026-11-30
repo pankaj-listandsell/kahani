@@ -42,6 +42,19 @@ class PartCard extends Model
         return $this->belongsTo(Part::class);
     }
 
+    /** Ek card wali reel / Short me card kitni der dikhe (seconds) — chhota ho ya bada, 15–30. */
+    public const REEL_MIN_SECONDS = 15;
+
+    public const REEL_MAX_SECONDS = 30;
+
+    /** Padhne ka time: ~3 shabd/second, 15 se 30 ke beech. */
+    public function readingSeconds(): int
+    {
+        $words = count(preg_split('/\s+/u', trim((string) $this->text), -1, PREG_SPLIT_NO_EMPTY));
+
+        return (int) min(self::REEL_MAX_SECONDS, max(self::REEL_MIN_SECONDS, ceil($words / 3)));
+    }
+
     public function isPosted(): bool
     {
         return $this->ig_status === 'posted';
