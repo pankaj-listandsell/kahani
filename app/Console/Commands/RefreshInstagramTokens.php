@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\Log;
  */
 class RefreshInstagramTokens extends Command
 {
-    protected $signature = 'instagram:refresh-tokens {--user= : Sirf is user id ke liye}';
+    protected $signature = 'instagram:refresh-tokens {--user= : Sirf is user id ke liye} {--force : 2 din wala gap ignore karo}';
+
+    /** Itne ghante me ek baar refresh kaafi hai (token 60 din chalta hai). */
+    private const MIN_HOURS_BETWEEN = 48;
 
     protected $description = 'Instagram Login (IGAA) access tokens refresh karo — 60 din ka expiry aage badhao';
 
@@ -35,6 +38,13 @@ class RefreshInstagramTokens extends Command
 
             if (! str_starts_with($token, 'IG')) {
                 continue; // Facebook Graph token — refresh ka ye tareeka nahi
+            }
+
+            // Ye har ghante schedule hota hai (PC/scheduler band rehne par bhi agli baar pakad le) —
+            // haal hi me refresh hua hai to API ko dobara mat chhedo
+            $last = Setting::getFor($uid, 'ig_token_refreshed_at');
+            if (! $this->option('force') && $last && now()->diffInHours($last, true) < self::MIN_HOURS_BETWEEN) {
+                continue;
             }
 
             try {

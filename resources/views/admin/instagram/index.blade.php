@@ -102,6 +102,37 @@
                         <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 mt-1">
                             <input type="checkbox" name="ig_access_token_remove" value="1"> Token hatao (disconnect)
                         </label>
+
+                        {{-- Token auto-refresh ki halat — scheduler band ho to token 60 din me expire ho jaata hai --}}
+                        @php
+                            $refAt = $settings['ig_token_refreshed_at'] ? \Illuminate\Support\Carbon::parse($settings['ig_token_refreshed_at']) : null;
+                            $schedOk = $settings['scheduler_last_run'] && \Illuminate\Support\Carbon::parse($settings['scheduler_last_run'])->gt(now()->subMinutes(10));
+                        @endphp
+                        <p class="text-xs mt-1 {{ $refAt && $refAt->gt(now()->subDays(45)) ? 'text-slate-500' : 'text-amber-700' }}">
+                            🔄 Token last refresh: {{ $refAt ? $refAt->diffForHumans() . ' (' . $refAt->copy()->addDays(60)->format('d M Y') . ' tak valid)' : 'kabhi nahi' }}
+                        </p>
+                        @unless ($schedOk)
+                            <p class="text-xs mt-1 text-amber-700">⚠ Scheduler band hai — <code>3-autopost.bat</code> chalu rakhein, warna token apne-aap refresh nahi hoga aur 60 din me expire ho jayega.</p>
+                        @endunless
+
+                        {{-- Pura token dekhna / copy karna — login password se confirm (inputs me "name" nahi, taaki Save form ke saath na jaaye) --}}
+                        <div id="tokReveal" class="mt-2 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="password" id="tokPass" autocomplete="current-password" placeholder="Apna login password"
+                                       class="flex-1 min-w-[180px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-rose-400 focus:outline-none">
+                                <button type="button" id="tokShow"
+                                        class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-sm hover:bg-slate-700">👁 Show token</button>
+                            </div>
+                            <p id="tokMsg" class="text-xs mt-1 hidden"></p>
+                            <div id="tokBox" class="hidden mt-2">
+                                <textarea id="tokValue" rows="3" readonly
+                                          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono bg-white"></textarea>
+                                <div class="flex gap-2 mt-1">
+                                    <button type="button" id="tokCopy" class="px-3 py-1 rounded-lg border border-slate-300 text-xs hover:bg-white">📋 Copy</button>
+                                    <button type="button" id="tokHide" class="px-3 py-1 rounded-lg border border-slate-300 text-xs hover:bg-white">🙈 Hide</button>
+                                </div>
+                            </div>
+                        </div>
                     @endif
                 </div>
                 <div>
@@ -621,6 +652,61 @@
         const btn = form.querySelector('button');
         if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
     }));
+
+    // ---------- Access token: password se pura dikhao / copy ----------
+    (function () {
+        const btn = document.getElementById('tokShow');
+        if (!btn) return;
+        const pass = document.getElementById('tokPass');
+        const msg  = document.getElementById('tokMsg');
+        const box  = document.getElementById('tokBox');
+        const val  = document.getElementById('tokValue');
+        const csrf = document.querySelector('meta[name=csrf-token]')?.content;
+
+        const say = (text, ok) => {
+            msg.textContent = text;
+            msg.className = 'text-xs mt-1 ' + (ok ? 'text-emerald-600' : 'text-red-600');
+        };
+        const hide = () => { val.value = ''; box.classList.add('hidden'); };
+
+        async function reveal() {
+            if (!pass.value) { say('Pehle password daalein.', false); pass.focus(); return; }
+            btn.disabled = true;
+            try {
+                const res = await fetch(@json(route('admin.instagram.token.reveal')), {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pass.value }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.ok) {
+                    val.value = data.token;
+                    box.classList.remove('hidden');
+                    pass.value = '';
+                    say('Token neeche hai — kisi ke saath share na karein. 2 minute baad apne-aap chhup jayega.', true);
+                    setTimeout(hide, 120000);
+                } else if (res.status === 429) {
+                    say('Bahut zyada try — 1 minute baad dobara karein.', false);
+                } else {
+                    say(data.error || data.message || 'Token nahi mila.', false);
+                }
+            } catch (e) {
+                say('Network error: ' + e.message, false);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        btn.addEventListener('click', reveal);
+        // Enter dabane par Save form submit na ho — token dikhao
+        pass.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reveal(); } });
+        document.getElementById('tokHide').addEventListener('click', hide);
+        document.getElementById('tokCopy').addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(val.value); }
+            catch { val.select(); document.execCommand('copy'); }
+            say('Copy ho gaya ✅', true);
+        });
+    })();
 
     // ---------- AI Caption modal ----------
     (function () {

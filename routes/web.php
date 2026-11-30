@@ -72,7 +72,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     // Instagram
     Route::get('instagram', [InstagramController::class, 'index'])->name('instagram.index');
     Route::put('instagram/settings', [InstagramController::class, 'saveSettings'])->name('instagram.settings');
-    Route::put('instagram/auto-post', [InstagramController::class, 'saveAutoPost'])->name('instagram.autopost');
+    // Pura token dikhana — password se confirm, 1 minute me max 5 try
+    Route::post('instagram/token/reveal', [InstagramController::class, 'revealToken'])
+        ->middleware('throttle:5,1')->name('instagram.token.reveal');
+    Route::put('instagram/auto-post',[InstagramController::class, 'saveAutoPost'])->name('instagram.autopost');
     Route::post('instagram/test', [InstagramController::class, 'test'])->name('instagram.test');
     Route::get('instagram/limit', [InstagramController::class, 'limit'])->name('instagram.limit');
     Route::post('instagram/music', [InstagramController::class, 'saveReelMusic'])->name('instagram.music');

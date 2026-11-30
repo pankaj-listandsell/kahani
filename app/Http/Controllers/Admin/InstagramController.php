@@ -11,6 +11,7 @@ use App\Models\Story;
 use App\Services\AiCaptionService;
 use App\Services\InstagramService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 class InstagramController extends Controller
@@ -74,6 +75,8 @@ class InstagramController extends Controller
             'ig_user_id'        => Setting::get('ig_user_id'),
             // Poora token page par kabhi nahi — sirf pehchaan ke liye masked
             'ig_access_token'   => Setting::mask(Setting::get('ig_access_token')),
+            'ig_token_refreshed_at' => Setting::get('ig_token_refreshed_at'),
+            'scheduler_last_run'    => \Illuminate\Support\Facades\Cache::get('scheduler:last_run'),
             'ig_caption_suffix' => Setting::get('ig_caption_suffix'),
             'ig_collaborators'  => Setting::get('ig_collaborators'),
             'public_base_url'   => Setting::get('public_base_url'),
@@ -133,6 +136,27 @@ class InstagramController extends Controller
         ]);
     }
 
+    /**
+     * Saved access token pura dikhao (copy karne ke liye) — sirf login password sahi hone par.
+     * Token page ke HTML me kabhi nahi aata; yahin se JSON me aata hai.
+     */
+    public function revealToken(Request $request)
+    {
+        $request->validate(['password' => ['required', 'string']]);
+
+        if (! Hash::check($request->input('password'), (string) $request->user()->password)) {
+            return response()->json(['ok' => false, 'error' => 'Password galat hai.'], 422);
+        }
+
+        $token = Setting::get('ig_access_token');
+        if (! filled($token)) {
+            return response()->json(['ok' => false, 'error' => 'Koi token saved nahi hai.'], 404);
+        }
+
+        return response()->json(['ok' => true, 'token' => $token])
+            ->header('Cache-Control', 'no-store');
+    }
+
     public function saveSettings(Request $request)
     {
         $data = $request->validate([
@@ -170,6 +194,8 @@ class InstagramController extends Controller
             Setting::put('ig_access_token', null);
         } elseif (filled($token = $clean($data['ig_access_token'] ?? null))) {
             Setting::put('ig_access_token', $token);
+            // Naya token = abhi-abhi bana (60 din); refresh 48 ghante baad se shuru (IG 24h se purana token hi refresh karta hai)
+            Setting::put('ig_token_refreshed_at', now()->toIso8601String());
         }
         Setting::put('ig_caption_suffix', $data['ig_caption_suffix'] ?? null);
         Setting::put('ig_collaborators', $clean($data['ig_collaborators'] ?? null));

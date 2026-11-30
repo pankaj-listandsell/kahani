@@ -37,10 +37,10 @@ Schedule::command('media:prune')->dailyAt('03:30')->withoutOverlapping(30);
 // Facebook Page comments par auto-reply (Instagram wale templates) — webhook ki jagah har 10 min polling
 Schedule::command('facebook:auto-reply')->everyTenMinutes()->withoutOverlapping(15)->runInBackground();
 
-// Instagram Login (IGAA) token 60 din me expire hota hai — roz refresh (naya 60 din).
-// Roz isliye ki PC kuch din band rahe to bhi expiry se pehle kabhi na kabhi chal jaaye.
-// (Token kam se kam 24 ghante purana hona chahiye — isliye din me ek hi baar, dopahar jab PC aksar on ho.)
-Schedule::command('instagram:refresh-tokens')->dailyAt('13:00')->withoutOverlapping(30);
+// Instagram Login (IGAA) token 60 din me expire hota hai — refresh karne par naya 60 din.
+// Har ghante check hota hai, par command khud sirf 48 ghante me ek baar API call karta hai.
+// Pehle ye fix 13:00 baje tha — us waqt scheduler band ho to refresh chhoot jaata tha.
+Schedule::command('instagram:refresh-tokens')->hourly()->withoutOverlapping(30);
 
 // Followers ki ginti har ghante — Dashboard ka "aaj kitne follow aaye"
 Schedule::command('followers:fetch')->hourly()->withoutOverlapping(30)->runInBackground();
