@@ -83,7 +83,17 @@
                         <p class="text-xs mt-1 {{ $st['error'] ? 'text-red-600' : 'text-green-700' }}">
                             Last run {{ \Illuminate\Support\Carbon::parse($st['at'])->diffForHumans() }}: {{ $st['sent'] }} reply bheje{{ $st['error'] ? ' — ⚠ ' . $st['error'] : '' }}
                         </p>
+                        @isset($st['posts'])
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                {{ $st['posts'] }} post check (pichhle 3 din, app se post hue) · {{ $st['comments'] }} comment mile ·
+                                {{ $st['new'] }} naye ({{ \Illuminate\Support\Carbon::parse($st['since'])->format('d M H:i') }} ke baad)
+                                @if ($st['no_text'] > 0)
+                                    · <span class="text-red-600">⚠ {{ $st['no_text'] }} comment ka text khaali — token me <code>pages_read_user_content</code> permission do</span>
+                                @endif
+                            </p>
+                        @endisset
                     @endif
+                    @include('admin.partials._type_replies')
                 </div>
                 <button class="bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg px-5 py-2.5">Save Settings</button>
             </form>

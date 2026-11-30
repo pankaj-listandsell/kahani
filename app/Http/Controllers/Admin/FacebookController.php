@@ -68,6 +68,8 @@ class FacebookController extends Controller
             Setting::put('fb_auto_reply_since', now()->toIso8601String());
         }
         Setting::put('fb_auto_reply_enabled', $replyOn ? '1' : '0');
+        // 📂 Post type wise reply (Instagram ke saath shared)
+        InstagramWebhookController::saveTypeReplies($request);
 
         return back()->with('success', 'Facebook settings saved.');
     }

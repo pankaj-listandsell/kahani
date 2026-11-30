@@ -43,6 +43,75 @@ class InstagramWebhookController extends Controller
     public const DEFAULT_REPLIES = '✅ Aapka jawab note ho gaya hai! Sahi jawab janne ke liye reel ko end tak dekhein 🎯';
 
     /**
+     * 📂 Post ke type ke hisaab se general reply (Instagram + Facebook dono, har account ka alag).
+     * group => [label, story types, default replies]. Setting key: "reply_tpl_{group}".
+     * Jis type ka group na ho (quiz, shayari…) → upar wala general reply.
+     */
+    public const TYPE_REPLIES = [
+        'salah' => ['💡 Salah', ['salah'],
+            "🙏 Aapke vichar ke liye dhanyavaad! Aisi hi kaam ki salah roz milegi ❤️\n"
+            . "💯 Bilkul sahi kaha aapne! Apna khayal rakhiye 🙏\n"
+            . '❤️ Aapki baat dil ko chhoo gayi! Aise hi judein rahiye 🙏'],
+        'kahani' => ['📖 Kahani / Prem Patra', ['romance', 'prem_patra', 'story'],
+            "❤️ Kahani pasand aane ke liye shukriya! Aisi aur kahaniyan jald aayengi ✨\n"
+            . "🥰 Aapka pyaar hi hamari taakat hai! Agli kahani bhi zaroor padhiyega 📖\n"
+            . '✨ Dhanyavaad! Aapko kahani ka kaunsa hissa sabse achha laga? ❤️'],
+        'nuskha' => ['🌿 Nuskha', ['nuskha'],
+            "🌿 Dhanyavaad! Koi bhi nuskha apnane se pehle apne doctor se salah zaroor lein 🙏\n"
+            . "💚 Aapka swasthya hi sabse bada dhan hai! Aise aur gharelu nuskhe jald aayenge 🌿\n"
+            . '🙏 Shukriya! Swasth rahiye, khush rahiye 💚'],
+        'dharmik' => ['🛕 Dharmik / Panchang', ['dharmik', 'panchang'],
+            "🙏 Jai Shri Krishna! Bhagwan aapki har manokamna poori karein 🌸\n"
+            . "🌸 Har Har Mahadev! Aapka din mangalmay ho 🙏\n"
+            . '🙏 Jai Mata Di! Aapke parivar par sada kripa bani rahe ✨'],
+        'janm_mahina' => ['🎂 Janm Mahina', ['janm_mahina'],
+            "🎂 Dhanyavaad! Aapke mahine ke log sach me khaas hote hain ✨\n"
+            . "😊 Kitna sahi laga aapko? Aapka swabhav aisa hi hai na? 💫\n"
+            . '✨ Shukriya! Aapka aane wala samay shubh ho 🙏'],
+        'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
+            "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
+            . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"
+            . '🙏 Shukriya! Apni rashi comment me likhein, aapke liye khaas jawab aayega 🔮'],
+    ];
+
+    /** Settings page ke liye: group => current text (khaali = default dikhao). Logged-in user ka. */
+    public static function typeReplySettings(): array
+    {
+        $out = [];
+        foreach (self::TYPE_REPLIES as $group => [$label, , $default]) {
+            $out[$group] = ['label' => $label, 'value' => Setting::get("reply_tpl_{$group}") ?: $default];
+        }
+
+        return $out;
+    }
+
+    /** Instagram / Facebook dono settings form se save (same keys — dono jagah ek hi reply). */
+    public static function saveTypeReplies(Request $request): void
+    {
+        foreach (array_keys(self::TYPE_REPLIES) as $group) {
+            if (! $request->has("reply_tpl_{$group}")) {
+                continue;
+            }
+            $v = trim((string) $request->input("reply_tpl_{$group}"));
+            // Default jaisa hi hai to save mat karo — baad me default sudhre to sabko mile
+            $same = $v === '' || preg_replace('/\R/u', "\n", $v) === self::TYPE_REPLIES[$group][2];
+            Setting::put("reply_tpl_{$group}", $same ? null : mb_substr($v, 0, 2000));
+        }
+    }
+
+    /** Story type → TYPE_REPLIES ka group (na mile to null = general reply). */
+    public static function replyGroupFor(?string $storyType): ?string
+    {
+        foreach (self::TYPE_REPLIES as $group => [, $types]) {
+            if (in_array($storyType, $types, true)) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Comment karne wale ko DM me sahi jawab — {answer} ki jagah card ka answer
      * (alag paragraph me) aata hai. Har line = ek message.
      */
@@ -175,7 +244,7 @@ class InstagramWebhookController extends Controller
                 $answer  = $this->answerForMedia($userId, $mediaId);
 
                 if ($replyOn) {
-                    $this->replyToComment($instagram, $userId, $commentId, $text, $answer);
+                    $this->replyToComment($instagram, $userId, $commentId, $text, $answer, $this->storyTypeForMedia($userId, $mediaId));
                 }
 
                 if ($dmOn) {
@@ -228,8 +297,15 @@ class InstagramWebhookController extends Controller
      * messages, warna general messages. Har textbox me kai lines ho sakti hain — har baar
      * random ek line, taaki har comment par bilkul same reply na jaaye (Instagram spam maanta hai).
      */
-    protected function pickReply(int $userId, string $userText, ?string $answer = null): string
+    protected function pickReply(int $userId, string $userText, ?string $answer = null, ?string $storyType = null): string
     {
+        // Salah / Kahani / Nuskha… post → us type ka reply (quiz wala "jawab note ho gaya" nahi)
+        if ($group = self::replyGroupFor($storyType)) {
+            $lines = $this->lines(Setting::getFor($userId, "reply_tpl_{$group}"), self::TYPE_REPLIES[$group][2]);
+
+            return $lines[array_rand($lines)];
+        }
+
         if (preg_match('/^\s*(?:option\s*)?([a-d])\s*[.)!:]*\s*$/i', $userText, $m)) {
             $option = strtoupper($m[1]);
 
@@ -445,6 +521,18 @@ class InstagramWebhookController extends Controller
         return null;
     }
 
+    /** Is media (IG) wale card ki story ka type — sirf isi user ka card. */
+    protected function storyTypeForMedia(int $userId, string $mediaId): ?string
+    {
+        if (! ctype_digit($mediaId)) {
+            return null;
+        }
+
+        $story = PartCard::with('part.story')->where('ig_media_id', $mediaId)->first()?->part?->story;
+
+        return $story && (int) $story->user_id === $userId ? $story->type : null;
+    }
+
     /** Ye media id admin panel se post hua Rashifal card hai? */
     protected function isRashifalMedia(int $userId, string $mediaId): bool
     {
@@ -537,7 +625,7 @@ class InstagramWebhookController extends Controller
      * rashi comment → rashi reply (link ke saath, FB link wale comment nahi chhupata),
      * warna quiz A/B/C/D (sahi/galat) ya general reply. null = is comment par reply nahi banta.
      */
-    public function replyTextFor(int $userId, string $text, ?string $answer, bool $isRashifalPost): ?string
+    public function replyTextFor(int $userId, string $text, ?string $answer, bool $isRashifalPost, ?string $storyType = null): ?string
     {
         if (Setting::getFor($userId, 'ig_rashi_reply_enabled', '0') === '1') {
             $found = $this->rashiInText($text);
@@ -552,7 +640,7 @@ class InstagramWebhookController extends Controller
             }
         }
 
-        return $this->pickReply($userId, $text, $answer);
+        return $this->pickReply($userId, $text, $answer, $storyType);
     }
 
     /** Comment ka public reply (Graph API). */
@@ -567,14 +655,14 @@ class InstagramWebhookController extends Controller
     /**
      * Post reply to user comment.
      */
-    protected function replyToComment(InstagramService $instagram, int $userId, string $commentId, string $userText, ?string $answer): void
+    protected function replyToComment(InstagramService $instagram, int $userId, string $commentId, string $userText, ?string $answer, ?string $storyType = null): void
     {
         $token = $instagram->token();
         if (! $token) {
             return;
         }
 
-        $replyText = $this->pickReply($userId, $userText, $answer);
+        $replyText = $this->pickReply($userId, $userText, $answer, $storyType);
 
         try {
             $res = Http::asForm()->timeout(20)->post($instagram->apiBase() . "/{$commentId}/replies", [

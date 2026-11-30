@@ -166,6 +166,8 @@
                               placeholder="✅ Aapka jawab note ho gaya hai! Sahi jawab janne ke liye reel ko end tak dekhein 🎯">{{ old('ig_auto_reply_template', $settings['ig_auto_reply_template']) }}</textarea>
                     <p class="text-[11px] text-slate-400 mt-1">Koi textbox khaali chhoda to default message jayega.</p>
 
+                    @include('admin.partials._type_replies')
+
                     {{-- 🔮 Rashi comment → reply + DM me rashifal link --}}
                     <div class="mt-4 p-3 rounded-lg border border-amber-300 bg-amber-50/60">
                         <label class="flex items-center gap-2 cursor-pointer mb-1">

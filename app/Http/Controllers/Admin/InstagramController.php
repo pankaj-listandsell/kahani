@@ -201,6 +201,9 @@ class InstagramController extends Controller
         Setting::put('ig_rashi_reply_template', $clean($data['ig_rashi_reply_template'] ?? null));
         Setting::put('ig_rashi_dm_template', $clean($data['ig_rashi_dm_template'] ?? null));
 
+        // 📂 Post type wise reply (Facebook ke saath shared)
+        InstagramWebhookController::saveTypeReplies($request);
+
         return back()->with('success', 'Instagram settings saved.');
     }
 

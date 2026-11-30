@@ -70,6 +70,8 @@ class FacebookAutoReply extends Command
         $token = (string) $fb->token();
         $sent = 0;
         $lastError = null;
+        // Status me dikhane ke liye — 0 reply ho to pata chale kyun
+        $stats = ['posts' => $cards->count(), 'comments' => 0, 'new' => 0, 'no_text' => 0];
 
         foreach ($cards as $card) {
             if ($sent >= self::MAX_REPLIES_PER_RUN) {
@@ -96,17 +98,20 @@ class FacebookAutoReply extends Command
                 $commentId = (string) ($c['id'] ?? '');
                 $text = trim((string) ($c['message'] ?? ''));
 
-                if (! preg_match('/^[0-9_]+$/', $commentId) || $text === '') {
-                    continue;
-                }
+                $stats['comments']++;
                 if (Carbon::parse($c['created_time'] ?? 'now')->lt($since)) {
                     break; // naye se purane — iske aage sab purane
+                }
+                $stats['new']++;
+                if (! preg_match('/^[0-9_]+$/', $commentId) || $text === '') {
+                    $stats['no_text']++; // token me pages_read_user_content na ho to message khaali aata hai
+                    continue;
                 }
                 if (Cache::has("fb_reply.{$commentId}")) {
                     continue; // is comment ko reply ho chuka
                 }
 
-                $message = $replies->replyTextFor($uid, $text, $answer, $isRashifal);
+                $message = $replies->replyTextFor($uid, $text, $answer, $isRashifal, $card->part?->story?->type);
                 if (! filled($message)) {
                     continue;
                 }
@@ -136,7 +141,8 @@ class FacebookAutoReply extends Command
             'at'    => now()->toIso8601String(),
             'sent'  => $sent,
             'error' => $lastError,
-        ]);
+            'since' => $since->toIso8601String(),
+        ] + $stats);
 
         $this->info("User #{$uid}: FB auto-reply {$sent} sent" . ($lastError ? " (error: {$lastError})" : ''));
     }
