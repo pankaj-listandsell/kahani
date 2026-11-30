@@ -80,7 +80,14 @@
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
             </div>
         </div>
-        <div class="grid sm:grid-cols-4 gap-4">
+        <div class="grid sm:grid-cols-5 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎨 Card Design</label>
+                <select id="design" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
+                    <option value="pink" selected>💗 Gulabi Prem Patra</option>
+                    <option value="classic">📜 Classic (bhasha mujab)</option>
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">📄 1 Kahani = Ketla Card</label>
                 <select id="parts" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
@@ -188,11 +195,14 @@
 
     const I18N = {
         gujarati: { q: 'પ્રશ્ન:', a: 'જવાબ:', s: 'સમાધાન:', brand: 'દિલની વાત', digits: '૦૧૨૩૪૫૬૭૮૯',
-            part: 'ભાગ', next: '👉 આગળ વાંચવા માટે ફોલો કરો', nextSub: 'ભાગ {n} જલ્દી આવશે…', end: '❤️ આવી વધુ કહાનીઓ માટે ફોલો કરો', endSub: 'કહાની ગમી હોય તો શેર કરો' },
+            part: 'ભાગ', next: '👉 આગળ વાંચવા માટે ફોલો કરો', nextSub: 'ભાગ {n} જલ્દી આવશે…', end: '❤️ આવી વધુ કહાનીઓ માટે ફોલો કરો', endSub: 'કહાની ગમી હોય તો શેર કરો',
+            note: 'આ કહાની સંપૂર્ણ કાલ્પનિક છે. કોઈ વ્યક્તિ કે ઘટના સાથે સામ્યતા માત્ર સંયોગ છે.' },
         hindi:    { q: 'प्रश्न:', a: 'जवाब:', s: 'समाधान:', brand: 'दिल की बात', digits: '०१२३४५६७८९',
-            part: 'भाग', next: '👉 आगे पढ़ने के लिए फॉलो करें', nextSub: 'भाग {n} जल्द आएगा…', end: '❤️ ऐसी और कहानियों के लिए फॉलो करें', endSub: 'कहानी पसंद आई हो तो शेयर करें' },
+            part: 'भाग', next: '👉 आगे पढ़ने के लिए फॉलो करें', nextSub: 'भाग {n} जल्द आएगा…', end: '❤️ ऐसी और कहानियों के लिए फॉलो करें', endSub: 'कहानी पसंद आई हो तो शेयर करें',
+            note: 'यह कहानी पूरी तरह काल्पनिक है। किसी व्यक्ति या घटना से समानता मात्र संयोग है।' },
         hinglish: { q: 'Sawaal:', a: 'Jawab:', s: 'Samadhan:', brand: 'Dil Ki Baat', digits: '0123456789',
-            part: 'Part', next: '👉 Aage padhne ke liye Follow karo', nextSub: 'Part {n} jald aayega…', end: '❤️ Aisi aur kahaniyon ke liye Follow karo', endSub: 'Kahani pasand aayi ho to Share karo' },
+            part: 'Part', next: '👉 Aage padhne ke liye Follow karo', nextSub: 'Part {n} jald aayega…', end: '❤️ Aisi aur kahaniyon ke liye Follow karo', endSub: 'Kahani pasand aayi ho to Share karo',
+            note: 'Yeh kahani poori tarah kalpanik hai. Kisi vyakti ya ghatna se samanta sirf sanyog hai.' },
     };
     const tr = () => I18N[itemsLang] || I18N.gujarati;
     /** "ભાગ ૧/૩" */
@@ -204,6 +214,13 @@
     try { el('brand').value = localStorage.getItem('romanceBrand') || ''; } catch (e) {}
     el('brand').addEventListener('input', () => {
         try { localStorage.setItem('romanceBrand', el('brand').value); } catch (e) {}
+        if (items.length) renderAllPreviews();
+    });
+
+    // Card design yaad rakho (sirf is browser me)
+    try { const d = localStorage.getItem('romanceDesign'); if (d) el('design').value = d; } catch (e) {}
+    el('design').addEventListener('change', () => {
+        try { localStorage.setItem('romanceDesign', el('design').value); } catch (e) {}
         if (items.length) renderAllPreviews();
     });
 
@@ -444,7 +461,126 @@
         return top + r.lines.length * r.lh;
     }
 
+    // ---------- 💗 Gulabi Prem Patra design (kahani) ----------
+    const INK = '#2b0a0f';
+
+    function heartPath(ctx, cx, cy, s) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + s * 0.9);
+        ctx.bezierCurveTo(cx - s * 1.5, cy - s * 0.1, cx - s * 0.7, cy - s * 1.1, cx, cy - s * 0.45);
+        ctx.bezierCurveTo(cx + s * 0.7, cy - s * 1.1, cx + s * 1.5, cy - s * 0.1, cx, cy + s * 0.9);
+        ctx.closePath();
+    }
+
+    /** Laal-gulabi pill, gehri border, safed akshar + patli gehri lakeer. */
+    function drawRedPill(ctx, lines, cx, y, maxW, h, size) {
+        ctx.save();
+        ctx.font = K.font(size);
+        const textW = Math.max(...lines.map(l => ctx.measureText(l).width));
+        const w = Math.min(maxW, textW + 110);
+        const g = ctx.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, '#fb7185'); g.addColorStop(1, '#e11d48');
+        ctx.fillStyle = g; ctx.strokeStyle = INK; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.roundRect(cx - w / 2, y, w, h, Math.min(h / 2, 46)); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        const lh = h / lines.length;
+        lines.forEach((l, i) => {
+            const s = K.fitOneLine(ctx, l, w - 70, size, 22);
+            const ty = y + lh * (i + 0.5) + 3;
+            ctx.strokeStyle = INK; ctx.lineWidth = Math.max(4, s * 0.14); ctx.strokeText(l, cx, ty);
+            ctx.fillStyle = '#ffffff'; ctx.fillText(l, cx, ty);
+        });
+        ctx.restore();
+        return w;
+    }
+
+    function drawPinkCard(c, item) {
+        const ctx = c.getContext('2d');
+        const L = tr();
+        K.reset(ctx);
+        const series = item.total > 1, last = !series || item.part >= item.total;
+
+        // Bahar ka kaagaz: halka off-white + bikhre halke dil
+        ctx.fillStyle = '#f8f1f1'; ctx.fillRect(0, 0, W, H);
+        const r = rng(31 + (item.group || 1) * 7);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(190, 18, 60, 0.07)'; ctx.lineWidth = 3;
+        for (let i = 0; i < 40; i++) { heartPath(ctx, r() * W, r() * H, 14 + r() * 18); ctx.stroke(); }
+        ctx.restore();
+
+        // Sabse upar: kahani ka title — gehra gulabi-maroon, halki safed chamak (moti outline se Gujarati akshar dhundhle hote)
+        ctx.save();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const tf = K.fit(ctx, String(item.title || '').trim(), { maxW: W - 100, maxH: 260, size: 92, minSize: 52, lineHeight: 1.25 });
+        tf.lines.forEach((line, i) => {
+            const y = 45 + tf.lh * (i + 0.5);
+            const tg = ctx.createLinearGradient(0, y - tf.size / 2, 0, y + tf.size / 2);
+            tg.addColorStop(0, '#e11d48'); tg.addColorStop(1, '#881337');
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.95)'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 3;
+            ctx.fillStyle = tg;
+            ctx.fillText(line, W / 2, y);
+        });
+        ctx.shadowColor = 'transparent'; ctx.shadowOffsetY = 0;
+        // Neeche: lakeer — dil — lakeer
+        const dy = 45 + tf.lines.length * tf.lh + 22;
+        [-1, 1].forEach(d => {
+            const lg = ctx.createLinearGradient(W / 2, 0, W / 2 + d * 300, 0);
+            lg.addColorStop(0, 'rgba(190, 18, 60, 0.9)'); lg.addColorStop(1, 'rgba(190, 18, 60, 0)');
+            ctx.fillStyle = lg;
+            ctx.fillRect(d < 0 ? W / 2 - 330 : W / 2 + 30, dy - 2, 300, 4);
+        });
+        ctx.fillStyle = '#e11d48';
+        heartPath(ctx, W / 2, dy - 4, 16); ctx.fill();
+        ctx.restore();
+
+        // Andar ka gulabi panel (title ke theek neeche)
+        const px = 20, py = dy + (series ? 70 : 36), pw = W - 40, pb = H - 148;
+        ctx.save();
+        const pg = ctx.createLinearGradient(0, py, 0, pb);
+        pg.addColorStop(0, '#fff1f4'); pg.addColorStop(0.5, '#fde2e8'); pg.addColorStop(1, '#fbcfd9');
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, pb - py, 36); ctx.fill();
+        ctx.clip();
+        // Kaagaz ke daag
+        for (let i = 0; i < 1800; i++) {
+            ctx.fillStyle = r() < 0.5 ? 'rgba(190,18,60,0.035)' : 'rgba(255,255,255,0.25)';
+            ctx.fillRect(px + r() * pw, py + r() * (pb - py), 1 + r() * 3, 1 + r() * 3);
+        }
+        // Neeche-right bada dhundhla dil
+        const hg = ctx.createRadialGradient(W - 230, pb - 230, 20, W - 230, pb - 230, 260);
+        hg.addColorStop(0, 'rgba(244, 63, 94, 0.30)'); hg.addColorStop(1, 'rgba(244, 63, 94, 0.08)');
+        ctx.fillStyle = hg;
+        ctx.save(); ctx.translate(W - 230, pb - 230); ctx.rotate(0.25);
+        heartPath(ctx, 0, 0, 160); ctx.fill();
+        ctx.restore();
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = INK; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, pb - py, 36); ctx.stroke();
+        ctx.restore();
+
+        // Series ho to panel ke upar beech me "ભાગ ૧/૩"
+        if (series) drawRedPill(ctx, [partLabel(item)], W / 2, py - 44, 500, 88, 50);
+
+        // Kahani — sabse mota font jo fit ho
+        const paras = K.str(item.story).split(/\n\s*\n|\n/).map(p => p.trim()).filter(Boolean).map(p => [{ t: p, b: true }]);
+        const bodyTop = py + (series ? 48 : 22), bodyBottom = pb - 20;
+        ctx.fillStyle = INK;
+        const layout = fillRich(ctx, paras, pw - 48, bodyBottom - bodyTop, 74, { lineHeight: 1.24, paraGap: 0.25 });
+        K.drawRich(ctx, layout, px + 24, bodyTop);
+
+        // Neeche: follow pill + chhoti note
+        drawRedPill(ctx, [last ? L.end : L.next], W / 2, H - 134, W - 160, 88, 42);
+        ctx.save();
+        ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const note = last ? L.note : L.nextSub.replace('{n}', num(item.part + 1));
+        K.fitOneLine(ctx, note, W - 100, 26, 16, '400');
+        ctx.fillText(note, W / 2, H - 22);
+        ctx.restore();
+    }
+
     function drawSalah(c, item) {
+        if (item.style === 'kahani' && el('design').value === 'pink') return drawPinkCard(c, item);
         if (item.style === 'kahani' && item.total > 1) return drawSeriesCard(c, item); // 2-3 card wali kahani ka alag design
         const ctx = c.getContext('2d');
         const L = tr();
@@ -602,10 +738,10 @@
      * Kahani ke liye: 52px se neeche tak — pehla font jisme poori kahani aa jaaye.
      * Phir bachi jagah: pehle line-height (thoda), phir paragraph ke beech — taaki neeche khaali na rahe.
      */
-    function fillRich(ctx, paras, maxW, maxH, maxSize = 52) {
+    function fillRich(ctx, paras, maxW, maxH, maxSize = 52, opts = {}) {
         let layout;
         for (let s = maxSize; s >= 26; s--) {
-            layout = K.layoutRich(ctx, paras, maxW, s);
+            layout = K.layoutRich(ctx, paras, maxW, s, opts);
             if (layout.height <= maxH) break;
         }
         let extra = maxH - layout.height;
