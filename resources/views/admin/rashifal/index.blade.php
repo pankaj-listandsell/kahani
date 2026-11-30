@@ -59,6 +59,12 @@
             <span class="font-semibold text-slate-700">📺 YouTube Shorts pan banavo</span>
             <span class="text-xs text-slate-500">(roj 3 Shorts, 13 themes ma thi — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
         </label>
+        <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
+            <textarea id="ctaText" rows="3" maxlength="1600"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+            <p class="text-[11px] text-amber-700 mt-1">⚠️ "Like karjo / Share karjo" jevu na lakho — Meta tene engagement bait gane che ane reach ghatade che. Comment ma sachcho sawal (jem ke kuldevi nu naam) chale.</p>
+        </div>
         <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-1 border-t border-slate-100">
             <button id="weekBtn" class="shrink-0 bg-gradient-to-r from-fuchsia-600 to-purple-700 hover:from-fuchsia-700 hover:to-purple-800 text-white font-bold py-2 px-4 rounded-lg shadow transition disabled:opacity-50">
                 📅 Agle 7 din banao
@@ -259,6 +265,23 @@
         if (items.length) renderShortPreviews(); // jhalak turant dikhao / chhupao
     });
 
+    // 🙏 Card ke neeche ka message — browser me yaad; khaali = language ka default (kuldevi wala)
+    // Box me: khaali = vaar pramane default; 1 line = roj wahi; kai lines = vaar pramane ghoomti (7 = Ravivar→Shanivar)
+    const ctaMessage = () => {
+        const wd = itemsDate ? new Date(itemsDate + 'T00:00:00').getDay() : new Date().getDay();
+        const lines = (el('ctaText')?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+        if (lines.length) return lines[wd % lines.length];
+        const d = ct().ctaDays || [];
+        return d[wd] || d[5] || '';
+    };
+    try { if (el('ctaText')) el('ctaText').value = localStorage.getItem('rashifal.ctaText') || ''; } catch (e) {}
+    let ctaTimer = null;
+    el('ctaText')?.addEventListener('input', () => {
+        try { localStorage.setItem('rashifal.ctaText', el('ctaText').value); } catch (e) {}
+        clearTimeout(ctaTimer);
+        ctaTimer = setTimeout(() => { if (items.length) renderAllPreviews(); }, 400);
+    });
+
     const KEYS = ['mesh', 'vrishabh', 'mithun', 'kark', 'simha', 'kanya', 'tula', 'vrishchik', 'dhanu', 'makar', 'kumbh', 'meen'];
     const SYMBOLS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
     const I18N = {
@@ -308,6 +331,18 @@
             samay: 'શુભ સમય', rahu: 'રાહુ કાળ',
             moonIn: '🌙 આજે ચંદ્ર તમારી રાશિમાં', moon8: '🌙 આઠમો ચંદ્ર — આજે ધીરજ રાખો',
             dmTop: 'આખું રાશિફળ જોઈએ છે?', dmBottom: '💬 કોમેન્ટમાં લખો “RASHI” 👉 DM માં મોકલીશું 📩',
+            // 🙏 Card ke neeche ka message — vaar pramane (0 = Ravivar … 6 = Shanivar)
+            ctaDays: [
+                "☀️ આજે રવિવાર — સૂર્યદેવને જળ અર્પણ કરીને દિવસ શરૂ કરો. સૂર્યદેવના ભક્ત હો તો કોમેન્ટમાં \"જય સૂર્યદેવ\" લખો 🙏",
+                "🙏 જો તમે મહાદેવના સાચા ભક્ત છો તો કોમેન્ટમાં \"હર હર મહાદેવ\" લખો. આજે સોમવારે ભોળાનાથ સૌનું કલ્યાણ કરે 🔱",
+                "🙏 આજે મંગળવાર — હનુમાનજીના ભક્ત હો તો કોમેન્ટમાં \"જય શ્રી રામ\" લખો. બજરંગબલી સૌનાં સંકટ દૂર કરે 🚩",
+                "🙏 આજે બુધવાર — ગણપતિ બાપ્પાના આશીર્વાદ સાથે દિવસ શરૂ કરો. કોમેન્ટમાં \"ગણપતિ બાપ્પા મોરયા\" લખો 🌺",
+                "🙏 આજે ગુરુવાર — ભગવાન વિષ્ણુ અને ગુરુદેવની કૃપા સૌ પર રહે. કોમેન્ટમાં \"જય શ્રી કૃષ્ણ\" લખો 🦚",
+                "🙏 જો તમે તમારી કુળદેવીમાં શ્રદ્ધા રાખો છો, તો કોમેન્ટમાં તમારી કુળદેવીનું નામ અવશ્ય લખો. જય માતાજી 🙏",
+                "🙏 આજે શનિવાર — શનિદેવ અને હનુમાનજીની કૃપા સૌ પર રહે. ભક્ત હો તો કોમેન્ટમાં \"જય શનિદેવ\" લખો 🪔",
+            ],
+            follow: 'રોજના રાશિફળ માટે ફોલો કરો',
+            note: 'આ રાશિફળ માત્ર જ્યોતિષીય માન્યતાઓ પર આધારિત સામાન્ય અનુમાન છે. તેને ચોક્કસ ભવિષ્યવાણી ન માનવી.',
             chog: { amrit: 'અમૃત', labh: 'લાભ', shubh: 'શુભ' },
             mantras: ['ૐ અં અંગારકાય નમઃ', 'ૐ શું શુક્રાય નમઃ', 'ૐ બું બુધાય નમઃ', 'ૐ સોં સોમાય નમઃ', 'ૐ ઘૃણિ સૂર્યાય નમઃ', 'ૐ બૃં બૃહસ્પતયે નમઃ', 'ૐ શં શનૈશ્ચરાય નમઃ'],
         },
@@ -317,6 +352,18 @@
             samay: 'शुभ समय', rahu: 'राहु काल',
             moonIn: '🌙 आज चंद्र आपकी राशि में', moon8: '🌙 आठवाँ चंद्र — आज धैर्य रखें',
             dmTop: 'पूरा राशिफल चाहिए?', dmBottom: '💬 कमेंट में लिखें “RASHI” 👉 DM में भेजेंगे 📩',
+            // 🙏 Card ke neeche ka message — vaar pramane (0 = Ravivar … 6 = Shanivar)
+            ctaDays: [
+                "☀️ आज रविवार — सूर्यदेव को जल अर्पित करके दिन शुरू करें। सूर्यदेव के भक्त हैं तो कमेंट में \"जय सूर्यदेव\" लिखें 🙏",
+                "🙏 अगर आप महादेव के सच्चे भक्त हैं तो कमेंट में \"हर हर महादेव\" लिखें। आज सोमवार को भोलेनाथ सबका कल्याण करें 🔱",
+                "🙏 आज मंगलवार — हनुमान जी के भक्त हैं तो कमेंट में \"जय श्री राम\" लिखें। बजरंगबली सबके संकट दूर करें 🚩",
+                "🙏 आज बुधवार — गणपति बप्पा के आशीर्वाद से दिन शुरू करें। कमेंट में \"गणपति बप्पा मोरया\" लिखें 🌺",
+                "🙏 आज गुरुवार — भगवान विष्णु और गुरुदेव की कृपा सब पर बनी रहे। कमेंट में \"जय श्री हरि\" लिखें 🦚",
+                "🙏 अगर आप अपनी कुलदेवी में श्रद्धा रखते हैं, तो कमेंट में अपनी कुलदेवी का नाम ज़रूर लिखें। जय माता दी 🙏",
+                "🙏 आज शनिवार — शनिदेव और हनुमान जी की कृपा सब पर बनी रहे। भक्त हैं तो कमेंट में \"जय शनिदेव\" लिखें 🪔",
+            ],
+            follow: 'रोज़ के राशिफल के लिए फ़ॉलो करें',
+            note: 'यह राशिफल केवल ज्योतिषीय मान्यताओं पर आधारित सामान्य अनुमान है। इसे निश्चित भविष्यवाणी न मानें।',
             chog: { amrit: 'अमृत', labh: 'लाभ', shubh: 'शुभ' },
             mantras: ['ॐ अं अंगारकाय नमः', 'ॐ शुं शुक्राय नमः', 'ॐ बुं बुधाय नमः', 'ॐ सों सोमाय नमः', 'ॐ घृणि सूर्याय नमः', 'ॐ बृं बृहस्पतये नमः', 'ॐ शं शनैश्चराय नमः'],
         },
@@ -326,6 +373,18 @@
             samay: 'Shubh Samay', rahu: 'Rahu Kaal',
             moonIn: '🌙 Aaj Chandra aapki rashi me', moon8: '🌙 8th Chandra — aaj dhairya rakho',
             dmTop: 'Pura rashifal chahiye?', dmBottom: '💬 Comment karo “RASHI” 👉 DM me bhejenge 📩',
+            // 🙏 Card ke neeche ka message — vaar pramane (0 = Ravivar … 6 = Shanivar)
+            ctaDays: [
+                "☀️ Aaj Ravivar — Suryadev ko jal arpit karke din shuru karein. Suryadev ke bhakt hain to comment mein \"Jai Suryadev\" likhein 🙏",
+                "🙏 Agar aap Mahadev ke sachche bhakt hain to comment mein \"Har Har Mahadev\" likhein. Aaj Somvar ko Bholenath sabka kalyan karein 🔱",
+                "🙏 Aaj Mangalvar — Hanuman ji ke bhakt hain to comment mein \"Jai Shri Ram\" likhein. Bajrangbali sabke sankat door karein 🚩",
+                "🙏 Aaj Budhvar — Ganpati Bappa ke aashirwad se din shuru karein. Comment mein \"Ganpati Bappa Morya\" likhein 🌺",
+                "🙏 Aaj Guruvar — Bhagwan Vishnu aur Gurudev ki kripa sab par bani rahe. Comment mein \"Jai Shri Hari\" likhein 🦚",
+                "🙏 Agar aap apni Kuldevi mein shraddha rakhte hain, to comment mein apni Kuldevi ka naam zaroor likhein. Jai Mata Di 🙏",
+                "🙏 Aaj Shanivar — Shanidev aur Hanuman ji ki kripa sab par bani rahe. Bhakt hain to comment mein \"Jai Shanidev\" likhein 🪔",
+            ],
+            follow: 'Roz ke Rashifal ke liye Follow karein',
+            note: 'Ye rashifal sirf jyotishiya manyataon par aadharit samanya anumaan hai. Ise nishchit bhavishyavani na maanein.',
             chog: { amrit: 'Amrit', labh: 'Labh', shubh: 'Shubh' },
             mantras: ['Om Angarakaya Namah', 'Om Shukraya Namah', 'Om Budhaya Namah', 'Om Somaya Namah', 'Om Ghrini Suryaya Namah', 'Om Brihaspataye Namah', 'Om Shanaishcharaya Namah'],
         },
@@ -842,19 +901,19 @@
         ctx.restore();
 
         // (3) Bhavishya — baayein kesariya patti wala panel
-        let y = hy + 200;
-        const px = 60, pw = W - 120, pa = 240;
+        let y = hy + 192;
+        const px = 60, pw = W - 120, pa = 195;
         glass(ctx, px, y, pw, pa);
         ctx.fillStyle = D.accent;
         ctx.beginPath(); ctx.roundRect(px + 14, y + 22, 10, pa - 44, 5); ctx.fill();
         ctx.fillStyle = '#ffffff';
         const la = K.fitRich(ctx, [[{ t: K.str(item.prediction), b: false }]], pw - 90, pa - 40, 44, 24);
         K.drawRich(ctx, la, px + 50, y + (pa - la.height) / 2);
-        y += pa + 22;
+        y += pa + 18;
 
         // (4) 3 gol meter
         const meters = [['❤️', L.love, 'love', '#f472b6'], ['💼', L.career, 'career', D.accent], ['🩺', L.health, 'health', '#4ade80']];
-        const gw = (pw - 2 * 18) / 3, gh = 310;
+        const gw = (pw - 2 * 18) / 3, gh = 285;
         meters.forEach(([ico, label, key, color], k) => {
             const gx = px + k * (gw + 18), gcx = gx + gw / 2, gcy = y + 102, R = 68;
             glass(ctx, gx, y, gw, gh);
@@ -871,16 +930,16 @@
             const lbl = ico + ' ' + String(label).replace(/[:：]\s*$/, '');
             ctx.fillStyle = D.soft;
             K.fitOneLine(ctx, lbl, gw - 30, 34, 22);
-            ctx.fillText(lbl, gcx, y + 206);
+            ctx.fillText(lbl, gcx, y + 196);
             const hint = K.str(item[key]).trim();
             if (hint) {
                 ctx.fillStyle = 'rgba(255,255,255,0.9)';
-                const hf = K.fit(ctx, hint, { maxW: gw - 34, maxH: 70, size: 26, minSize: 18, lineHeight: 1.25, weight: '400' });
-                K.drawLines(ctx, hf.lines, gcx, y + 262, hf.lh);
+                const hf = K.fit(ctx, hint, { maxW: gw - 34, maxH: 58, size: 25, minSize: 18, lineHeight: 1.22, weight: '400' });
+                K.drawLines(ctx, hf.lines, gcx, y + 246, hf.lh);
             }
             ctx.restore();
         });
-        y += gh + 22;
+        y += gh + 18;
 
         // (5) 4 dabbe: karo / na karo / upay / mantra
         const tiles = [
@@ -889,7 +948,7 @@
             [C.upay, K.str(item.upay), D.accent],
             [C.mantra, C.mantras[LORD[i]], D.soft],
         ];
-        const tw = (pw - 18) / 2, th2 = 160;
+        const tw = (pw - 18) / 2, th2 = 150;
         tiles.forEach(([label, text, color], k) => {
             const tx = px + (k % 2) * (tw + 18), ty = y + Math.floor(k / 2) * (th2 + 16);
             glass(ctx, tx, ty, tw, th2);
@@ -900,15 +959,15 @@
             K.fitOneLine(ctx, label, tw - 50, 32, 22);
             ctx.fillText(label, tx + 28, ty + 38);
             ctx.fillStyle = '#ffffff';
-            const tf = K.fit(ctx, text || '—', { maxW: tw - 50, maxH: 96, size: 32, minSize: 18, lineHeight: 1.28, weight: '400' });
-            K.drawLines(ctx, tf.lines, tx + 28, ty + 108, tf.lh);
+            const tf = K.fit(ctx, text || '—', { maxW: tw - 50, maxH: 88, size: 31, minSize: 18, lineHeight: 1.26, weight: '400' });
+            K.drawLines(ctx, tf.lines, tx + 28, ty + 101, tf.lh);
             ctx.restore();
         });
-        y += 2 * th2 + 16 + 24;
+        y += 2 * th2 + 16 + 20;
 
         // (6) Shubh ank / rang / disha + samay
         drawLuckyChips(ctx, item, y + 38);
-        y += 92;
+        y += 88;
         const tline = timeLine();
         if (tline) {
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
@@ -916,7 +975,7 @@
             ctx.fillText(tline, W / 2, y + 18);
         }
 
-        drawDmBanner(ctx, f);
+        drawBottomCta(ctx, f); // 🙏 message + Follow pill + disclaimer
         drawFestDeco(ctx, false);
     }
 
@@ -982,12 +1041,12 @@
         const px = 60, pw = W - 120;
 
         // (A) Bhavishya
-        const pa = 210;
+        const pa = 185;
         glass(ctx, px, y, pw, pa);
         ctx.fillStyle = '#ffffff';
         const la = K.fitRich(ctx, [[{ t: K.str(item.prediction), b: false }]], pw - 70, pa - 40, 44, 24);
         K.drawRich(ctx, la, px + 35, y + (pa - la.height) / 2);
-        y += pa + 16;
+        y += pa + 12;
 
         // (B) Meters — ❤️ Prem / 💼 Kaam / 🩺 Swasthya: patti + % + ek line
         const meters = [
@@ -995,10 +1054,10 @@
             ['💼 ', L.career, 'career', dz().accent],
             ['🩺 ', L.health, 'health', '#4ade80'],
         ];
-        const rowH = 86, pb = 30 + rowH * meters.length;
+        const rowH = 76, pb = 24 + rowH * meters.length;
         glass(ctx, px, y, pw, pb);
         meters.forEach(([ico, label, key, color], k) => {
-            const ry = y + 22 + k * rowH;
+            const ry = y + 18 + k * rowH;
             const pct = scorePct(item, key + '_score');
             const lbl = ico + String(label).replace(/[:：]\s*$/, '');
             ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -1023,15 +1082,15 @@
             if (hint) {
                 ctx.textAlign = 'left';
                 ctx.fillStyle = 'rgba(255,255,255,0.88)';
-                K.fitOneLine(ctx, hint, pw - 70, 30, 18, '400');
-                ctx.fillText(hint, px + 35, ry + 60);
+                K.fitOneLine(ctx, hint, pw - 70, 28, 18, '400');
+                ctx.fillText(hint, px + 35, ry + 55);
             }
         });
         ctx.textAlign = 'center';
-        y += pb + 16;
+        y += pb + 12;
 
         // (C) Karo / Na karo / Upay / Mantra
-        const pc = 230;
+        const pc = 205;
         glass(ctx, px, y, pw, pc);
         const paras = [
             [{ t: C.doL, b: true, c: '#86efac' }, { t: K.str(item.do), b: false }],
@@ -1042,11 +1101,11 @@
         ctx.fillStyle = '#ffffff';
         const lc = K.fitRich(ctx, paras, pw - 70, pc - 40, 36, 20, { paraGap: 0.3 });
         K.drawRich(ctx, lc, px + 35, y + (pc - lc.height) / 2);
-        y += pc + 18;
+        y += pc + 14;
 
         // Shubh ank / rang / disha
         drawLuckyChips(ctx, item, y + 38);
-        y += 94;
+        y += 86;
 
         // ⏰ Shubh samay • ⚠️ Rahu kaal
         const tline = timeLine();
@@ -1054,43 +1113,70 @@
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = '#ffffff';
             K.fitOneLine(ctx, tline, W - 100, 32, 20);
-            ctx.fillText(tline, W / 2, y + 22);
-            y += 50;
+            ctx.fillText(tline, W / 2, y + 20);
+            y += 44;
         }
 
         // 📩 Neeche banner: "comment me RASHI likho → DM" (Instagram rashi auto-reply + DM isi se chalta hai)
-        drawDmBanner(ctx, f);
+        drawBottomCta(ctx, f); // 🙏 message + Follow pill + disclaimer
 
         drawFestDeco(ctx, false); // toran upar; neeche diyon ki jagah banner (banner ke kono par diye)
     }
 
-    /** Card ke bilkul neeche sunehra banner — 2 line: sawaal + "comment RASHI → DM". */
-    function drawDmBanner(ctx, festive) {
+    /** Card ke neeche ka block kahan se shuru hota hai — upar ka content isse pehle khatam ho. */
+    const BOTTOM_TOP = 1664;
+
+    /**
+     * Card ke bilkul neeche (reference design jaisa):
+     *  1) 🙏 message box (kuldevi wala / jo user likhe) — sunehri border, 1-3 line
+     *  2) "Roj na rashifal mate Follow karo" — sunehri pill
+     *  3) chhota disclaimer
+     */
+    function drawBottomCta(ctx, festive) {
         const C = ct();
-        const bw = W - 100, bh = 104, bx = 50, by = H - 30 - bh;
+        const pillH = 70, pillY = H - 40 - pillH;           // 1810
+        const boxBottom = pillY - 14, boxX = 50, boxW = W - 100;
+
         ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 22;
-        const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+        // (1) Message box — text ke hisaab se uchai (max 3 line)
+        const msg = ctaMessage();
+        const mf = K.fit(ctx, msg, { maxW: boxW - 70, maxH: 104, size: 31, minSize: 20, lineHeight: 1.32 });
+        const boxH = Math.max(76, mf.lines.length * mf.lh + 30);
+        const boxY = Math.max(BOTTOM_TOP, boxBottom - boxH);
+        ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18;
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath(); ctx.roundRect(boxX, boxY, boxW, boxBottom - boxY, 24); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = dz().banner[1]; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        K.drawLines(ctx, mf.lines, W / 2, (boxY + boxBottom) / 2 + 2, mf.lh);
+
+        // (2) Follow pill
+        ctx.font = K.font(36);
+        const side = festive ? 70 : 0; // tyohar par pill ke kono par diye
+        const pw = Math.min(W - 120, ctx.measureText(C.follow).width + 110 + side * 2), px = W / 2 - pw / 2;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 20;
+        const g = ctx.createLinearGradient(px, 0, px + pw, 0);
         g.addColorStop(0, dz().banner[0]); g.addColorStop(0.5, dz().banner[1]); g.addColorStop(1, dz().banner[0]);
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 26); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(px, pillY, pw, pillH, pillH / 2); ctx.fill();
         ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
-
-        const side = festive ? 70 : 0; // tyohar par kono par diye
         if (festive) {
-            ctx.font = `46px ${EMOJI}`;
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('🪔', bx + 42, by + bh / 2 + 2);
-            ctx.fillText('🪔', bx + bw - 42, by + bh / 2 + 2);
+            ctx.font = `40px ${EMOJI}`;
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🪔', px + 44, pillY + pillH / 2 + 2);
+            ctx.fillText('🪔', px + pw - 44, pillY + pillH / 2 + 2);
         }
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = dz().bannerTop;
-        K.fitOneLine(ctx, C.dmTop, bw - 60 - side * 2, 28, 18, '400');
-        ctx.fillText(C.dmTop, W / 2, by + 30);
         ctx.fillStyle = dz().ink;
-        K.fitOneLine(ctx, C.dmBottom, bw - 50 - side * 2, 36, 20);
-        ctx.fillText(C.dmBottom, W / 2, by + 70);
+        K.fitOneLine(ctx, C.follow, pw - 60 - side * 2, 36, 24);
+        ctx.fillText(C.follow, W / 2, pillY + pillH / 2 + 2);
+
+        // (3) Disclaimer
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        K.fitOneLine(ctx, C.note, W - 80, 19, 14, '400');
+        ctx.fillText(C.note, W / 2, H - 18);
         ctx.restore();
     }
 

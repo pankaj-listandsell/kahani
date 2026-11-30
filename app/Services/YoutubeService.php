@@ -870,13 +870,13 @@ class YoutubeService
 
         // 1. YouTube caption set hai to wahi as-is
         if (filled($card?->yt_caption)) {
-            return $this->ensureShorts(trim($card->yt_caption));
+            return $this->ensureShorts($this->withSubscribeCta(trim($card->yt_caption), $story?->language));
         }
 
         // 2. Agar YouTube Default Caption Suffix (yt_title_suffix) set hai, to wahi jana chahiye
         $suffix = $this->setting('yt_title_suffix');
         if (filled($suffix)) {
-            return $this->ensureShorts(trim($suffix));
+            return $this->ensureShorts($this->withSubscribeCta(trim($suffix), $story?->language));
         }
 
         // 3. Agar nahi dala hai, to AI se create kar ke jaye
@@ -893,7 +893,7 @@ class YoutubeService
             }
 
             if (filled($card->ig_caption)) {
-                return $this->ensureShorts(trim($card->ig_caption));
+                return $this->ensureShorts($this->withSubscribeCta(trim($card->ig_caption), $story?->language));
             }
         }
 
@@ -904,7 +904,37 @@ class YoutubeService
             $lines[] = 'Part ' . $part->sort_order;
         }
 
-        return $this->ensureShorts(trim(implode("\n", array_filter($lines))));
+        return $this->ensureShorts($this->withSubscribeCta(trim(implode("\n", array_filter($lines))), $story?->language));
+    }
+
+    /** Subscribe ki WAJAH ke saath CTA (sirf "subscribe karo" se kam log karte hain). */
+    public const SUBSCRIBE_CTA = [
+        'gujarati' => '🔔 રોજ સવારે તમારું રાશિફળ અને નવી વાતો — ચેનલ Subscribe કરો, જેથી કાલનું ચૂકી ન જાઓ 🙏',
+        'hindi'    => '🔔 रोज़ सुबह आपका राशिफल और नई बातें — चैनल Subscribe करें, ताकि कल का मिस न हो 🙏',
+        'hinglish' => '🔔 Roz subah aapka rashifal aur nayi baatein — channel Subscribe karein, taaki kal ka miss na ho 🙏',
+    ];
+
+    /**
+     * Description me subscribe CTA (agar pehle se "subscribe" na likha ho). Setting `yt_subscribe_cta`:
+     * khaali = language ka default, "off" = band, kuch aur = wahi line.
+     */
+    protected function withSubscribeCta(string $description, ?string $language): string
+    {
+        $custom = trim((string) $this->setting('yt_subscribe_cta'));
+        if (strtolower($custom) === 'off' || preg_match('/subscribe|સબ્સ્ક્રાઇબ|सब्सक्राइब/iu', $description)) {
+            return $description;
+        }
+
+        $cta = $custom !== '' ? $custom : (self::SUBSCRIBE_CTA[$language ?? ''] ?? self::SUBSCRIBE_CTA['gujarati']);
+
+        // Hashtag wali aakhri line(s) se pehle — taaki hashtags neeche hi rahein
+        $lines = preg_split('/\R/u', rtrim($description));
+        $tail = [];
+        while ($lines && preg_match('/^\s*#/u', (string) end($lines))) {
+            array_unshift($tail, array_pop($lines));
+        }
+
+        return trim(implode("\n", $lines) . "\n\n" . $cta . ($tail ? "\n\n" . implode("\n", $tail) : ''));
     }
 
     /** #Shorts na ho to add kar do (YouTube ise Short maane iske liye zaroori). */
@@ -954,6 +984,8 @@ class YoutubeService
             foreach ($cards as $card) {
                 $this->markCardPosted($card, $id);
             }
+
+            $this->trySetCover($id, $first);
 
             return $id;
         } catch (\Throwable $e) {
@@ -1378,6 +1410,26 @@ class YoutubeService
             throw $e;
         } finally {
             $lock->release();
+        }
+    }
+
+    /**
+     * Short ka cover = pehla (intro / title) card. Bina iske YouTube beech ka koi frame cover bana
+     * deta hai (jaise "#3 મેષ" wala card) — title wala intro dikhe to click zyada aate hain.
+     * Upload ho chuka hai, isliye fail hone par (channel verified nahi / Shorts par API ignore) sirf log.
+     */
+    protected function trySetCover(string $videoId, PartCard $coverCard): void
+    {
+        if (! $coverCard->image_path || ! Storage::disk('public')->exists($coverCard->image_path)) {
+            return;
+        }
+
+        try {
+            // Thumbnail sirf JPG/PNG leta hai — card webp ho sakta hai
+            $jpeg = app(InstagramService::class)->jpegPathFor($coverCard);
+            $this->setThumbnail($videoId, Storage::disk('public')->path($jpeg));
+        } catch (\Throwable $e) {
+            Log::warning('YT Short cover set nahi hua', ['video' => $videoId, 'error' => $e->getMessage()]);
         }
     }
 
