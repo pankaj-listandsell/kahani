@@ -817,6 +817,9 @@ class YoutubeService
         }
 
         @set_time_limit(900);
+        // Token pehle hi check — expire/revoke ho to minute bhar video banane (aur Gemini voice quota
+        // kharch karne) ke baad upload par fail hone se pehle yahin ruk jao
+        $this->accessToken();
 
         // Koi aur (button/cron) isi card ko abhi upload kar raha ho to yahin ruk jao
         $card->claimFor('yt');
@@ -970,6 +973,10 @@ class YoutubeService
         }
 
         @set_time_limit(900);
+        // Token pehle hi check — expire/revoke ho to minute bhar video banane (aur Gemini voice quota
+        // kharch karne) ke baad upload par fail hone se pehle yahin ruk jao
+        $this->accessToken();
+
         $first->claimFor('yt');
 
         try {
@@ -1359,6 +1366,9 @@ class YoutubeService
         }
 
         @set_time_limit(1800);
+        // Token pehle hi check — expire/revoke ho to minute bhar video banane (aur Gemini voice quota
+        // kharch karne) ke baad upload par fail hone se pehle yahin ruk jao
+        $this->accessToken();
 
         // Preview / doosra upload abhi bana raha ho to card ko 'failed' kiye bina ruk jao
         $lock = \Illuminate\Support\Facades\Cache::lock('yt-week-build-' . $part->id, 1800);

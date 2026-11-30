@@ -354,21 +354,20 @@ class FacebookService
     {
         $lang = $story?->language ?: 'gujarati';
         $date = $story?->category ? Carbon::parse($story->category)->format('d-m-Y') : now()->format('d-m-Y');
-        [$head, $ask] = match ($lang) {
-            'hindi'    => ['🔯 आज का राशिफल', '👇 अपनी राशि कमेंट में लिखें और परिवार के साथ शेयर करें 🙏'],
-            'hinglish' => ['🔯 Aaj ka Rashifal', '👇 Apni rashi comment me likho aur family ke saath share karo 🙏'],
-            default    => ['🔯 આજનું રાશિફળ', '👇 તમારી રાશિ કૉમેન્ટમાં લખો અને પરિવાર સાથે શેર કરો 🙏'],
+        [$head, $ask, $albumTags] = match ($lang) {
+            // Sirf asli sawaal — "share karo" Meta ke liye share-bait hai (reach ghatati hai)
+            'hindi'    => ['🔯 आज का राशिफल', '👇 आपकी राशि कौन-सी है? कमेंट में लिखें 🙏', '#राशिफल #aajkarashifal #rashifal #hindirashifal'],
+            'hinglish' => ['🔯 Aaj ka Rashifal', '👇 Aapki rashi kaunsi hai? Comment mein likhein 🙏', '#aajkarashifal #rashifal #horoscope'],
+            default    => ['🔯 આજનું રાશિફળ', '👇 તમારી રાશિ કઈ છે? કૉમેન્ટમાં લખો 🙏', '#રાશિફળ #aajnurashifal #gujaratirashifal #rashifal'],
         };
 
         $lines = [];
-        $tags = '';
         foreach ($cards as $card) {
             $rows = collect(preg_split('/\R/u', (string) $card->ig_caption))->map(fn ($l) => trim($l))->filter();
             $text = $rows->first(fn ($l) => ! Str::startsWith($l, '#'));
             if ($text) {
                 $lines[] = Str::limit($text, 160);
             }
-            $tags = $tags ?: (string) $rows->first(fn ($l) => Str::startsWith($l, '#'));
         }
 
         $suffix = trim((string) $this->setting('fb_caption_suffix'));
@@ -377,7 +376,7 @@ class FacebookService
             "{$head} — {$date}",
             implode("\n", $lines),
             $ask,
-            $suffix !== '' ? $suffix : $tags,
+            $suffix !== '' ? $suffix : $albumTags, // pehle card (Mesh) ke tags nahi — poore album ke
         ])));
     }
 

@@ -136,8 +136,8 @@ Fields (all text in {$langPrompt}):
 - `solutions`: {$solutionsRule}
 - `takeaway`: One closing line of wisdom, 15-25 words.
 - `cta_question`: One question asking viewers to share their opinion in comments, 12-25 words.
-- `caption`: Instagram caption, 2-4 short lines with a few emojis, asks people to comment / share with someone who needs it.
-- `hashtags`: 8-12 relevant hashtags in one string.
+- `caption`: Instagram/Facebook caption, 2-4 short lines, max 3 emojis. LINE 1 = the topic said plainly with a hook (the situation in 6-12 words) so Facebook understands what the post is about. Middle: 1 line of empathy. LAST line = a genuine question for the comments (like `cta_question`). Never ask people to like, share, tag, follow or "comment YES" (Meta treats that as engagement bait and cuts reach).
+- `hashtags`: 3-5 specific, relevant hashtags in one string (the topic + the language, e.g. #relationshipadvice #gujaratistory) — no generic tags like #viral #trending #fyp.
 
 Keep total text per card under ~{$limit} words so it fits on one 9:16 card.
 
@@ -210,8 +210,8 @@ Fields (all text in {$langPrompt}):
 - `asker`: "— first name, city" style signature of the narrator or the couple.
 - `takeaway`: one closing line (12-22 words) — a feeling, lesson or twist.
 - `cta_question`: question for comments, 10-20 words.
-- `caption`: 2-4 short lines with a few emojis, ends with "(Kaalpanik kahani)" in the output language.
-- `hashtags`: 8-12 relevant hashtags in one string.
+- `caption`: 2-4 short lines, max 3 emojis. LINE 1 = what the story is about in plain words with a hook (6-12 words) so Facebook understands the topic. Then a genuine question for the comments. Last line: "(Kaalpanik kahani)" in the output language. Never ask people to like, share, tag, follow or "comment YES" (Meta treats that as engagement bait and cuts reach).
+- `hashtags`: 3-5 specific, relevant hashtags in one string (the topic + the language, e.g. #relationshipadvice #gujaratistory) — no generic tags like #viral #trending #fyp.
 
 Return ONLY a raw JSON array of objects with keys: `title`, `story`, `asker`, `takeaway`, `cta_question`, `caption`, `hashtags`.
 PROMPT;
@@ -277,8 +277,8 @@ Fields (all text in {$langPrompt}):
 - `asker`: "— first name, city" style signature of the narrator or the couple.
 - `takeaway`: one closing line (12-22 words) — a feeling, lesson or twist.
 - `cta_question`: question for comments, 10-20 words.
-- `caption`: 2-4 short lines with a few emojis, ends with "(Kaalpanik kahani)" in the output language.
-- `hashtags`: 8-12 relevant hashtags in one string.
+- `caption`: 2-4 short lines, max 3 emojis. LINE 1 = what the story is about in plain words with a hook (6-12 words) so Facebook understands the topic. Then a genuine question for the comments. Last line: "(Kaalpanik kahani)" in the output language. Never ask people to like, share, tag, follow or "comment YES" (Meta treats that as engagement bait and cuts reach).
+- `hashtags`: 3-5 specific, relevant hashtags in one string (the topic + the language, e.g. #relationshipadvice #gujaratistory) — no generic tags like #viral #trending #fyp.
 
 Return ONLY a raw JSON array of objects with keys: `title`, `parts`, `asker`, `takeaway`, `cta_question`, `caption`, `hashtags`.
 PROMPT;
@@ -357,8 +357,8 @@ Rules:
 - `prediction`: 35-50 words — overall day, one opportunity and one thing to be careful about.
 - `love`, `career`, `health`: 8-15 words each.
 - `lucky_number`: one number 1-9 (as string). `lucky_color`: one colour name in {$langPrompt}.
-- `caption`: 1-2 short lines with emojis asking followers to share with someone of this rashi.
-- `hashtags`: 6-10 hashtags (include the rashi name and #rashifal).
+- `caption`: 1-2 short lines, max 2 emojis. LINE 1 = "<rashi name in the output language> rashi — today's rashifal" plus the day's main theme in a few words (so Facebook understands the topic). Line 2 (optional) = a genuine question for the comments about their day. Never ask people to like, share, tag, follow or "comment YES" (Meta treats that as engagement bait and cuts reach).
+- `hashtags`: 3-5 hashtags: the rashi name, #rashifal and one language tag (e.g. #gujaratirashifal / #aajkarashifal) — no #viral/#trending.
 - `short`: ONE punchy line for a YouTube Short, 8-14 words, the day's main message (no emoji).
 - `rating`: how good the day is, integer 1-5. Vary it honestly across signs: exactly 3 signs get 5, the rest 2-4 (never 1).
 - `love_score`, `career_score`, `health_score`: integers 3-10, matching the tone of `love`/`career`/`health` and the rating (shown as % meters).

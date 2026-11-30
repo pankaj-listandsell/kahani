@@ -790,10 +790,16 @@
     }
 
     /** Meter ka score 1-10 → % (AI na de to din ki rating se). */
+    /** AI se score 1-10 chahiye, par kabhi percent (85) de deta hai — 10 se upar = percent maano. */
+    function norm10(v) {
+        v = parseInt(v, 10);
+        if (!v) return 0;
+        if (v > 10 && v <= 100) v = Math.round(v / 10);
+        return Math.max(1, Math.min(10, v));
+    }
+
     function scorePct(item, key) {
-        let v = parseInt(item[key], 10);
-        if (!v) v = ratingOf(item) * 2;
-        return Math.max(1, Math.min(10, v)) * 10;
+        return (norm10(item[key]) || ratingOf(item) * 2) * 10;
     }
 
     /** "13:30" → "1:30" (bhasha ke ank me). */
@@ -902,14 +908,20 @@
 
         // (3) Bhavishya — baayein kesariya patti wala panel
         let y = hy + 192;
-        const px = 60, pw = W - 120, pa = 195;
+        // ↕️ Bachi jagah barabar baanto (Gujarati layout jaisa): 40% panels, 60% paanch gaps
+        const tline = timeLine();
+        const baseH = (195 + 18) + (285 + 18) + (2 * 150 + 16 + 20) + 88 + (tline ? 38 : 0);
+        const slack = Math.max(0, Math.min(300, ctaLayout(ctx).boxY - 18 - y - baseH));
+        const gap = slack * 0.6 / 5, grow = slack * 0.4;
+        y += gap;
+        const px = 60, pw = W - 120, pa = 195 + grow * 0.6;
         glass(ctx, px, y, pw, pa);
         ctx.fillStyle = D.accent;
         ctx.beginPath(); ctx.roundRect(px + 14, y + 22, 10, pa - 44, 5); ctx.fill();
         ctx.fillStyle = '#ffffff';
         const la = K.fitRich(ctx, [[{ t: K.str(item.prediction), b: false }]], pw - 90, pa - 40, 44, 24);
         K.drawRich(ctx, la, px + 50, y + (pa - la.height) / 2);
-        y += pa + 18;
+        y += pa + 18 + gap;
 
         // (4) 3 gol meter
         const meters = [['❤️', L.love, 'love', '#f472b6'], ['💼', L.career, 'career', D.accent], ['🩺', L.health, 'health', '#4ade80']];
@@ -939,7 +951,7 @@
             }
             ctx.restore();
         });
-        y += gh + 18;
+        y += gh + 18 + gap;
 
         // (5) 4 dabbe: karo / na karo / upay / mantra
         const tiles = [
@@ -948,7 +960,7 @@
             [C.upay, K.str(item.upay), D.accent],
             [C.mantra, C.mantras[LORD[i]], D.soft],
         ];
-        const tw = (pw - 18) / 2, th2 = 150;
+        const tw = (pw - 18) / 2, th2 = 150 + grow * 0.2;
         tiles.forEach(([label, text, color], k) => {
             const tx = px + (k % 2) * (tw + 18), ty = y + Math.floor(k / 2) * (th2 + 16);
             glass(ctx, tx, ty, tw, th2);
@@ -959,16 +971,15 @@
             K.fitOneLine(ctx, label, tw - 50, 32, 22);
             ctx.fillText(label, tx + 28, ty + 38);
             ctx.fillStyle = '#ffffff';
-            const tf = K.fit(ctx, text || '—', { maxW: tw - 50, maxH: 88, size: 31, minSize: 18, lineHeight: 1.26, weight: '400' });
-            K.drawLines(ctx, tf.lines, tx + 28, ty + 101, tf.lh);
+            const tf = K.fit(ctx, text || '—', { maxW: tw - 50, maxH: th2 - 62, size: 31, minSize: 18, lineHeight: 1.26, weight: '400' });
+            K.drawLines(ctx, tf.lines, tx + 28, ty + 38 + (th2 - 38) / 2 + 7, tf.lh);
             ctx.restore();
         });
-        y += 2 * th2 + 16 + 20;
+        y += 2 * th2 + 16 + 20 + gap;
 
         // (6) Shubh ank / rang / disha + samay
         drawLuckyChips(ctx, item, y + 38);
-        y += 88;
-        const tline = timeLine();
+        y += 88 + gap;
         if (tline) {
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
             K.fitOneLine(ctx, tline, W - 100, 30, 20);
@@ -1040,13 +1051,21 @@
 
         const px = 60, pw = W - 120;
 
+        // ↕️ Upar ke content aur neeche ke message box ke beech jo jagah bache, use barabar baanto:
+        // 40% panels ko bada karne me, 60% paanch gaps me (har gap barabar) — beech me khaali patti na rahe
+        const tline = timeLine();
+        const baseH = (185 + 12) + (24 + 76 * 3 + 12) + (205 + 14) + 86 + (tline ? 44 : 0);
+        const slack = Math.max(0, Math.min(300, ctaLayout(ctx).boxY - 18 - y - baseH));
+        const gap = slack * 0.6 / 5, grow = slack * 0.4;
+        y += gap;
+
         // (A) Bhavishya
-        const pa = 185;
+        const pa = 185 + grow * 0.45;
         glass(ctx, px, y, pw, pa);
         ctx.fillStyle = '#ffffff';
         const la = K.fitRich(ctx, [[{ t: K.str(item.prediction), b: false }]], pw - 70, pa - 40, 44, 24);
         K.drawRich(ctx, la, px + 35, y + (pa - la.height) / 2);
-        y += pa + 12;
+        y += pa + 12 + gap;
 
         // (B) Meters — ❤️ Prem / 💼 Kaam / 🩺 Swasthya: patti + % + ek line
         const meters = [
@@ -1054,7 +1073,7 @@
             ['💼 ', L.career, 'career', dz().accent],
             ['🩺 ', L.health, 'health', '#4ade80'],
         ];
-        const rowH = 76, pb = 24 + rowH * meters.length;
+        const rowH = 76 + grow * 0.2 / 3, pb = 24 + rowH * meters.length;
         glass(ctx, px, y, pw, pb);
         meters.forEach(([ico, label, key, color], k) => {
             const ry = y + 18 + k * rowH;
@@ -1087,10 +1106,10 @@
             }
         });
         ctx.textAlign = 'center';
-        y += pb + 12;
+        y += pb + 12 + gap;
 
         // (C) Karo / Na karo / Upay / Mantra
-        const pc = 205;
+        const pc = 205 + grow * 0.35;
         glass(ctx, px, y, pw, pc);
         const paras = [
             [{ t: C.doL, b: true, c: '#86efac' }, { t: K.str(item.do), b: false }],
@@ -1101,14 +1120,13 @@
         ctx.fillStyle = '#ffffff';
         const lc = K.fitRich(ctx, paras, pw - 70, pc - 40, 36, 20, { paraGap: 0.3 });
         K.drawRich(ctx, lc, px + 35, y + (pc - lc.height) / 2);
-        y += pc + 14;
+        y += pc + 14 + gap;
 
         // Shubh ank / rang / disha
         drawLuckyChips(ctx, item, y + 38);
-        y += 86;
+        y += 86 + gap;
 
-        // ⏰ Shubh samay • ⚠️ Rahu kaal
-        const tline = timeLine();
+        // ⏰ Shubh samay • ⚠️ Rahu kaal (tline upar hi nikaal liya)
         if (tline) {
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = '#ffffff';
@@ -1132,17 +1150,20 @@
      *  2) "Roj na rashifal mate Follow karo" — sunehri pill
      *  3) chhota disclaimer
      */
-    function drawBottomCta(ctx, festive) {
-        const C = ct();
+    /** Neeche ke block ka naap — message box ki uchai text ki lines par (1-3). */
+    function ctaLayout(ctx) {
         const pillH = 70, pillY = H - 40 - pillH;           // 1810
         const boxBottom = pillY - 14, boxX = 50, boxW = W - 100;
+        const mf = K.fit(ctx, ctaMessage(), { maxW: boxW - 70, maxH: 104, size: 31, minSize: 20, lineHeight: 1.32 });
+        const boxH = Math.max(76, mf.lines.length * mf.lh + 30);
+        return { pillH, pillY, boxBottom, boxX, boxW, mf, boxY: Math.max(BOTTOM_TOP, boxBottom - boxH) };
+    }
 
+    function drawBottomCta(ctx, festive) {
+        const C = ct();
         ctx.save();
         // (1) Message box — text ke hisaab se uchai (max 3 line)
-        const msg = ctaMessage();
-        const mf = K.fit(ctx, msg, { maxW: boxW - 70, maxH: 104, size: 31, minSize: 20, lineHeight: 1.32 });
-        const boxH = Math.max(76, mf.lines.length * mf.lh + 30);
-        const boxY = Math.max(BOTTOM_TOP, boxBottom - boxH);
+        const { pillH, pillY, boxBottom, boxX, boxW, mf, boxY } = ctaLayout(ctx);
         ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18;
         ctx.fillStyle = 'rgba(0,0,0,0.38)';
         ctx.beginPath(); ctx.roundRect(boxX, boxY, boxW, boxBottom - boxY, 24); ctx.fill();
@@ -1380,8 +1401,14 @@
     const fill = (tpl, vars) => tpl.replace(/\{(\w)\}/g, (_, k) => vars[k] ?? '');
 
     const shortLine = item => K.str(item.short).trim() || K.str(item.prediction).split(/[.।]/)[0];
-    const ratingOf = item => Math.max(1, Math.min(5, parseInt(item.rating, 10) || 3));
-    const score = (item, key) => Math.max(1, Math.min(10, parseInt(item[key], 10) || 5));
+    // Rating 1-5 chahiye — AI 10 me se (8) ya percent (80) de to 5 me badlo
+    const ratingOf = item => {
+        let v = parseInt(item.rating, 10) || 3;
+        if (v > 10 && v <= 100) v = Math.round(v / 20);
+        else if (v > 5 && v <= 10) v = Math.round(v / 2);
+        return Math.max(1, Math.min(5, v));
+    };
+    const score = (item, key) => norm10(item[key]) || 5;
     const toStars = s => Math.max(1, Math.min(5, Math.round(s / 2)));
     const desc = f => (a, b) => (f(b) - f(a)) || a._idx - b._idx;
     const asc = f => (a, b) => (f(a) - f(b)) || a._idx - b._idx;
