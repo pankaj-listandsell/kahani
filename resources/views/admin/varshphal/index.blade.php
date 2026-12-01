@@ -1,5 +1,5 @@
 @extends('layouts.admin')
-@section('title', '🔮 Vedic Rashifal — Varshphal ' . $year)
+@section('title', '🔮 Varshphal ' . $year . ' — Kundli Video')
 
 @php
     $rashiNames = \App\Services\VarshphalService::NAMES;
@@ -13,7 +13,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <span class="inline-block px-2.5 py-1 bg-white/20 rounded-full text-xs font-semibold uppercase tracking-wider mb-2">🎬 Animated Reel</span>
-                <h1 class="text-2xl font-bold">Vedic Rashifal — Varshphal {{ $year }} Kundli Video</h1>
+                <h1 class="text-2xl font-bold">Varshphal {{ $year }} — Kundli Video</h1>
                 <p class="text-orange-100 text-sm mt-1">Har rashi ki kundli par grah ek-ek karke apne ghar me aate hain, AI awaaz ke saath shabd highlight hote hain. Gochar ki tarikhein ganit se, phal AI se.</p>
             </div>
             <button id="makeAllBtn" disabled class="bg-white text-orange-800 font-bold px-5 py-2.5 rounded-xl shadow hover:bg-orange-50 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2">

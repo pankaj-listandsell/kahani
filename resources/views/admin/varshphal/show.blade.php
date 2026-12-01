@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="max-w-5xl">
-    <a href="{{ route('admin.varshphal.index') }}" class="text-sm text-slate-500 hover:text-sky-700">← 🔮 Vedic Rashifal</a>
+    <a href="{{ route('admin.varshphal.index') }}" class="text-sm text-slate-500 hover:text-sky-700">← 🔮 Varshphal</a>
 
     <div class="flex items-start justify-between gap-4 mt-2 mb-6 flex-wrap">
         <div>
