@@ -134,6 +134,11 @@ class FacebookService
             $postId = $res->json('post_id') ?? $res->json('id');
             $this->markPosted($card, $postId);
 
+            // Setting ON ho to Page Story (24h) me bhi — fail ho to post safe
+            if ($this->alsoStory()) {
+                $this->postStory($card);
+            }
+
             return $postId;
         } catch (\Throwable $e) {
             Log::error('FB photo post error', ['card' => $card->id, 'error' => $e->getMessage()]);
@@ -174,6 +179,11 @@ class FacebookService
             $videoId = $this->publishReel($mp4, $caption, ['card' => $card->id]);
 
             $this->markPosted($card, $videoId);
+
+            // Setting ON ho to Page Story (24h) me bhi — fail ho to reel safe
+            if ($this->alsoStory()) {
+                $this->postStory($card);
+            }
 
             return $videoId;
         } catch (\Throwable $e) {
@@ -260,6 +270,117 @@ class FacebookService
         }
 
         return $videoId;
+    }
+
+    /* ===================================================================
+     |  📲 PAGE STORY (24 ghante) — post / reel ke saath bonus
+     * =================================================================== */
+
+    /** Facebook Stories me video 3–60 sec hi chalti hai. */
+    public const STORY_MAX_SECONDS = 60;
+
+    /** "Post ke saath Facebook Story me bhi daalo" setting ON hai? */
+    public function alsoStory(): bool
+    {
+        return (string) $this->setting('fb_also_story', '0') === '1';
+    }
+
+    /**
+     * Card ko Page Story me daalo. Bani-banayi video (Varshphal) 60 sec tak ho to video Story,
+     * warna card ki image (Varshphal ke liye uska cover). Kabhi throw nahi karta — Story fail ho
+     * to sirf log, asli post/reel par asar nahi.
+     *
+     * @return string|null  story post id, ya null agar fail
+     */
+    public function postStory(PartCard $card): ?string
+    {
+        try {
+            $mp4 = \App\Support\PrebuiltReel::path($card);
+            $seconds = $mp4 ? $this->videoSeconds(Storage::disk('public')->path($mp4)) : null;
+
+            $asVideo = $mp4 && $seconds !== null && $seconds >= 3 && $seconds <= self::STORY_MAX_SECONDS;
+
+            $id = $asVideo ? $this->postVideoStory($mp4) : $this->postPhotoStory($card);
+
+            Log::info('FB Story post ho gayi', ['card' => $card->id, 'story' => $id, 'video' => $asVideo, 'seconds' => $seconds]);
+
+            return $id;
+        } catch (\Throwable $e) {
+            Log::warning('FB Story skip (post safe hai)', ['card' => $card->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /** Card image → bina publish kiye Page photo (bytes seedhe, public URL nahi chahiye) → photo_stories. */
+    protected function postPhotoStory(PartCard $card): string
+    {
+        $jpeg = $this->instagram->jpegPathFor($card);
+        $bytes = @file_get_contents(Storage::disk('public')->path($jpeg));
+        if ($bytes === false) {
+            throw new \RuntimeException('Story image file nahi mili.');
+        }
+
+        $photo = Http::attach('source', $bytes, 'story.jpg')
+            ->timeout(120)
+            ->post($this->apiBase() . '/' . $this->pageId() . '/photos', [
+                'published'    => 'false',
+                'access_token' => $this->token(),
+            ]);
+        if (! $photo->successful() || ! $photo->json('id')) {
+            throw $this->graphException($photo->json('error'), 'Story photo upload fail.');
+        }
+
+        $story = Http::asForm()->post($this->apiBase() . '/' . $this->pageId() . '/photo_stories', [
+            'photo_id'     => $photo->json('id'),
+            'access_token' => $this->token(),
+        ]);
+        if (! $story->successful() || ! ($story->json('post_id') || $story->json('success'))) {
+            throw $this->graphException($story->json('error'), 'Photo story publish fail.');
+        }
+
+        return (string) ($story->json('post_id') ?? $photo->json('id'));
+    }
+
+    /** MP4 → video_stories (start → rupload bytes → finish). */
+    protected function postVideoStory(string $mp4): string
+    {
+        $start = Http::asForm()->post($this->apiBase() . '/' . $this->pageId() . '/video_stories', [
+            'upload_phase' => 'start',
+            'access_token' => $this->token(),
+        ]);
+        $videoId = $start->json('video_id');
+        if (! $videoId) {
+            throw $this->graphException($start->json('error'), 'Video story start fail.');
+        }
+
+        $upload = $this->uploadReelBytes($videoId, Storage::disk('public')->path($mp4));
+        if (! $upload->successful()) {
+            $detail = $upload->json('debug_info.message') ?? $upload->json('error.message');
+            throw $this->graphException($upload->json('error'), 'Video story upload fail.' . ($detail ? ' — ' . $detail : ''));
+        }
+
+        $finish = Http::asForm()->post($this->apiBase() . '/' . $this->pageId() . '/video_stories', [
+            'video_id'     => $videoId,
+            'upload_phase' => 'finish',
+            'access_token' => $this->token(),
+        ]);
+        if (! $finish->successful() || ! ($finish->json('success') || $finish->json('post_id'))) {
+            throw $this->graphException($finish->json('error'), 'Video story publish fail.');
+        }
+
+        return (string) ($finish->json('post_id') ?? $videoId);
+    }
+
+    /** Video kitne second ki hai (ffmpeg ki "Duration:" line se). null = pata nahi chala. */
+    protected function videoSeconds(string $absolutePath): ?float
+    {
+        $res = \Illuminate\Support\Facades\Process::timeout(30)
+            ->run([config('services.ffmpeg.path', 'ffmpeg'), '-hide_banner', '-i', $absolutePath]);
+
+        return preg_match('/Duration: (\d+):(\d+):([\d.]+)/', $res->errorOutput() . $res->output(), $m)
+            ? $m[1] * 3600 + $m[2] * 60 + (float) $m[3]
+            : null;
     }
 
     /* ===================================================================

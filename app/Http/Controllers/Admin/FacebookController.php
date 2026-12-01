@@ -28,6 +28,7 @@ class FacebookController extends Controller
             'fb_post_type'       => Setting::get('fb_post_type', 'image'),
             'fb_auto_windows'    => json_decode((string) Setting::get('fb_auto_windows', '[]'), true) ?: [],
             'fb_auto_reply_enabled' => Setting::get('fb_auto_reply_enabled', '0'),
+            'fb_also_story'      => Setting::get('fb_also_story', '0'),
             'fb_auto_reply_status'  => \Illuminate\Support\Facades\Cache::get('fb_auto_reply_status.' . auth()->id()),
         ];
 
@@ -61,6 +62,7 @@ class FacebookController extends Controller
             Setting::put('fb_page_token', $token);
         }
         Setting::put('fb_caption_suffix', $data['fb_caption_suffix'] ?? null);
+        Setting::put('fb_also_story', $request->boolean('fb_also_story') ? '1' : '0');
 
         // Comment auto-reply: OFF→ON par "since" = abhi (purane comments par dher saare reply na jaayein)
         $replyOn = $request->boolean('fb_auto_reply_enabled');

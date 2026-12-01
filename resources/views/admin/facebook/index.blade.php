@@ -74,6 +74,17 @@
                 </div>
                 <div class="border-t pt-4">
                     <label class="inline-flex items-center gap-2 text-sm font-medium">
+                        <input type="checkbox" name="fb_also_story" value="1" @checked($settings['fb_also_story'] === '1')>
+                        📲 Post / Reel ke saath Facebook Story me bhi daalo
+                    </label>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Jab bhi koi card post ya reel bane, uski <b>image</b> 24-ghante wali Page Story me bhi apne-aap chali jaayegi.
+                        Varshphal kundli video 60 sec tak ho to <b>video</b> hi Story me jaati hai (Facebook Story me 60 sec se lambi video nahi chalti — tab cover image).
+                        Story fail ho to bhi asli post par asar nahi. Rashifal album / Shorts / Saptahik video par Story nahi jaati.
+                    </p>
+                </div>
+                <div class="border-t pt-4">
+                    <label class="inline-flex items-center gap-2 text-sm font-medium">
                         <input type="checkbox" name="fb_auto_reply_enabled" value="1" @checked($settings['fb_auto_reply_enabled'] === '1')>
                         💬 Comments par auto-reply
                     </label>
