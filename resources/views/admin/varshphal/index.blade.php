@@ -238,19 +238,23 @@
 
     function caption(it) {
         const L = E.L(it.lang);
-        const title = {
-            english:  `${it.name_en} (${it.rashi_key} Rashi) Horoscope ${YEAR}: #${it.rank} among the luckiest signs 🏆`,
-            gujarati: `${it.name} રાશિ વર્ષફળ ${YEAR} | ${it.rashi_key} Rashi ${YEAR}: ભાગ્યશાળી રાશિઓમાં નંબર ${it.rank} 🏆`,
-            hindi:    `${it.name_hi} राशि वर्षफल ${YEAR} | ${it.rashi_key} Rashi ${YEAR}: भाग्यशाली राशियों में नंबर ${it.rank} 🏆`,
-        }[it.lang] || '';
-        // Pehli line = is rashi ka apna hook ("Vrishabh Rashi 2027: shaadi aur paise ke sabse achhe mahine")
+        // Pehli line = YouTube title: search ke shabd (rashi + varshphal + saal) + is rashi ka hook
         const hook = K.str(it.hook).trim();
-        const nameNow = it.lang === 'english' ? it.name_en : it.name;
-        const head = hook ? `${nameNow} ${it.lang === 'english' ? 'Rashi' : it.lang === 'gujarati' ? 'રાશિ' : 'राशि'} ${YEAR}: ${hook} ✨` : '';
-        // Agli rashi (Mesh → Meen kram me) — follow ki wajah
+        const head = {
+            english:  `${it.name_en} Horoscope ${YEAR}${hook ? ': ' + hook : ''} ✨`,
+            gujarati: `${it.name} રાશિ વર્ષફળ ${YEAR}${hook ? ': ' + hook : ''} ✨`,
+            hindi:    `${it.name_hi} राशि वर्षफल ${YEAR}${hook ? ': ' + hook : ''} ✨`,
+        }[it.lang] || '';
+        // Doosri line: dono bhasha ke search shabd + rank (reference reels jaisa)
+        const title = {
+            english:  `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | #${it.rank} among the luckiest signs 🏆`,
+            gujarati: `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | ભાગ્યશાળી રાશિઓમાં નંબર ${it.rank} 🏆`,
+            hindi:    `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | भाग्यशाली राशियों में नंबर ${it.rank} 🏆`,
+        }[it.lang] || '';
+        // Agla varshphal (Mesh → Meen) — follow/like maangna nahi (Meta reach kaatta hai), sirf jaankari
         const nextIdx = (it.rashi_idx + 1) % 12;
         const nextName = (it.lang === 'english' ? NAMES.english : NAMES[it.lang] || NAMES.hindi)[nextIdx];
-        const next = { english: `🔔 Next rashi: ${nextName} — follow so you don't miss it`, gujarati: `🔔 આગળની રાશિ: ${nextName} — ફૉલો કરો જેથી ચૂકી ન જાઓ`, hindi: `🔔 अगली राशि: ${nextName} — फ़ॉलो कर लीजिए ताकि छूटे नहीं` }[it.lang];
+        const next = { english: `🔔 Next: ${nextName} Horoscope ${YEAR}`, gujarati: `🔔 આગળ: ${nextName} રાશિ વર્ષફળ ${YEAR}`, hindi: `🔔 अगला वर्षफल: ${nextName} राशि` }[it.lang];
         const upays = (it.upay_cards || []).map(c => [c.day, c.text].filter(Boolean).join(': ')).join(', ') || K.str(it.upay).trim();
         const lines = it.scenes.map(s => `${E.sceneEmoji(s)} ${E.sceneTitle(s, it.lang)} (${s.date}): ${K.str(s.result).trim()}`);
         return [

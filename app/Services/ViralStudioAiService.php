@@ -555,6 +555,7 @@ For every rashi return:
 - `question`: one genuine question for the comments, 6-12 words.
 - `hashtags`: 6-9 hashtags: the sign name, #varshphal{$year}, #horoscope{$year}, #rashifal, language tags. No #viral/#trending.
 Voiceover text is read aloud by TTS: write dates in a speakable way, no emoji, no symbols like arrows or dots.
+`caption` and `question` are read, not spoken: write the year as digits ({$year}), never in words.
 No fear-mongering, no death/accident/disease predictions, no guarantees.
 
 Return ONLY a raw JSON array of {$count} objects with keys: `rashi`, `hook`, `intro`, `scenes`, `outro`, `upay`, `upay_cards`, `caption`, `question`, `hashtags`.
@@ -591,8 +592,7 @@ PROMPT;
                 ))),
                 'caption'  => trim((string) ($ai['caption'] ?? '')),
                 'question' => trim((string) ($ai['question'] ?? '')),
-                'hashtags' => collect($tags)->map(fn ($t) => trim((string) $t))->filter()
-                    ->map(fn ($t) => '#' . ltrim($t, '#'))->unique()->implode(' '),
+                'hashtags' => $this->varshphalHashtags($r['rashi_key'], $language, $tags),
                 'scenes'   => array_map(fn ($j) => [
                     'result' => trim((string) ($aiScenes[$j]['result'] ?? '')),
                     'line'   => trim((string) ($aiScenes[$j]['line'] ?? '')),
@@ -605,6 +605,44 @@ PROMPT;
         }
 
         return $out;
+    }
+
+    /**
+     * Varshphal hashtags: pehle is rashi ke pakke tag (apni bhasha + Latin naam + English sign),
+     * phir AI ke tag — par kisi DOOSRI rashi ka naam wala tag kabhi nahi (AI ne Vrishabh me #मेषराशि diya tha).
+     */
+    protected function varshphalHashtags(string $rashiKey, string $language, array $aiTags): string
+    {
+        $year = VarshphalService::YEAR;
+        $idx = array_search($rashiKey, VarshphalService::RASHIS, true);
+        $names = VarshphalService::NAMES;
+        $clean = fn ($t) => '#' . preg_replace('/[^\p{L}\p{M}\p{N}_]/u', '', ltrim(trim((string) $t), '#'));
+
+        $own = [
+            $clean(($language === 'english' ? $names['english'][$idx] : $names[$language][$idx] ?? $names['hindi'][$idx])
+                . ($language === 'gujarati' ? 'રાશિ' : ($language === 'english' ? '' : 'राशि'))),
+            $clean(strtolower($rashiKey) . 'rashi'),
+            $clean(strtolower($names['english'][$idx]) . $year),
+            '#varshphal' . $year,
+            '#rashifal' . $year,
+        ];
+
+        // Doosri rashiyon ke saare naam (har bhasha, Latin key, English sign) — inme se kuch bhi ho to tag hatao
+        $others = [];
+        foreach (VarshphalService::RASHIS as $i => $key) {
+            if ($i === $idx) {
+                continue;
+            }
+            $others[] = mb_strtolower($key);
+            foreach ($names as $list) {
+                $others[] = mb_strtolower($list[$i]);
+            }
+        }
+        $ai = collect($aiTags)->map($clean)->filter(fn ($t) => mb_strlen($t) > 2)
+            ->reject(fn ($t) => collect($others)->contains(fn ($o) => str_contains(mb_strtolower($t), $o)))
+            ->reject(fn ($t) => preg_match('/viral|trending|fyp/i', $t));
+
+        return collect($own)->merge($ai)->unique(fn ($t) => mb_strtolower($t))->take(10)->implode(' ');
     }
 
     /**
