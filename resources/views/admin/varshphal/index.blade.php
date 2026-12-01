@@ -24,6 +24,7 @@
 
     {{-- Auto-post kram (video bane se pehle bhi set ho sake) --}}
     @include('admin.varshphal._schedule')
+    @include('admin.varshphal._post_custom')
 
     {{-- Ranking (ganit se) --}}
     <details class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">

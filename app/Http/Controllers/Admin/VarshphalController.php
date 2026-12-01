@@ -60,6 +60,99 @@ class VarshphalController extends Controller
         return view('admin.varshphal.show', compact('story', 'cards'));
     }
 
+    /**
+     * 📤 Apni bani-banayi video (jaise intro reel) → ek click me Instagram Reel + Story.
+     * Alag collection (platforms = []) me rakhi jaati hai, taaki auto-post ise dobara na uthaye.
+     */
+    public function postCustom(Request $request, InstagramService $instagram)
+    {
+        $data = $request->validate([
+            'video'   => ['required', 'file', 'mimetypes:video/mp4,video/quicktime', 'max:102400'], // 100 MB
+            'cover'   => ['nullable', 'image', 'max:8192'],
+            'caption' => ['nullable', 'string', 'max:2200'],
+            'reel'    => ['nullable', 'boolean'],
+            'story'   => ['nullable', 'boolean'],
+        ]);
+        $reel = $request->boolean('reel');
+        $story = $request->boolean('story');
+        if (! $reel && ! $story) {
+            return back()->with('error', 'Reel ya Story — kam se kam ek chuniye.');
+        }
+        if (! $instagram->forUser(auth()->id())->isConfigured()) {
+            return back()->with('error', 'Is account ka Instagram abhi juda nahi — pehle Instagram page par connect kariye.');
+        }
+        @set_time_limit(900);
+
+        $disk = Storage::disk('public');
+        $base = PrebuiltReel::PREFIX . 'custom-' . Str::uuid();
+        $mp4 = $base . '.mp4';
+        $jpg = $base . '.jpg';
+        $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
+        $disk->makeDirectory('cards');
+
+        try {
+            // Instagram ke spec me dobara encode (9:16, 30fps, H.264 + AAC) — koi bhi phone video chale
+            $res = Process::timeout(900)->run([
+                $ffmpeg, '-y', '-i', $request->file('video')->getRealPath(),
+                '-map', '0:v:0', '-map', '0:a:0?',
+                '-vf', 'scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,format=yuv420p',
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
+                '-profile:v', 'high', '-level', '4.0', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
+                '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
+                '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
+                '-movflags', '+faststart', $disk->path($mp4),
+            ]);
+            if (! $res->successful() || ! $disk->exists($mp4)) {
+                throw new \RuntimeException('Video taiyaar nahi hui (ffmpeg): ' . mb_substr(trim($res->errorOutput()), -300));
+            }
+
+            // Cover: di gayi image, warna video ka pehla frame
+            $coverSrc = $request->file('cover')?->getRealPath();
+            $res = Process::timeout(60)->run($coverSrc
+                ? [$ffmpeg, '-y', '-i', $coverSrc, '-vf', 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=white', '-q:v', '3', $disk->path($jpg)]
+                : [$ffmpeg, '-y', '-ss', '0.3', '-i', $disk->path($mp4), '-frames:v', '1', '-q:v', '3', $disk->path($jpg)]);
+            if (! $res->successful() || ! $disk->exists($jpg)) {
+                throw new \RuntimeException('Cover image nahi bani.');
+            }
+
+            $col = Story::firstOrCreate(
+                ['user_id' => auth()->id(), 'type' => 'custom_reel', 'category' => 'Apni Video'],
+                ['title' => 'Apni Video (button se post)', 'status' => 'published', 'tts_mode' => 'voice', 'platforms' => []]
+            );
+            $part = $col->parts()->first() ?? $col->parts()->create(['sort_order' => 1, 'body' => 'Apni Video']);
+            $caption = trim((string) ($data['caption'] ?? ''));
+            $card = $part->cards()->create([
+                'sort_order' => (int) $part->cards()->max('sort_order') + 1,
+                'image_path' => $jpg,
+                'text'       => $caption,
+                'ig_caption' => $caption !== '' ? $caption : null,
+            ]);
+        } catch (\Throwable $e) {
+            $disk->delete([$mp4, $jpg]);
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        try {
+            if ($reel) {
+                $instagram->postReel($card, $caption, story: $story);
+            } else {
+                $instagram->postStoryVideo($card);
+            }
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Instagram par post nahi hua: ' . $e->getMessage());
+        }
+
+        $msg = $reel ? 'Reel Instagram par post ho gayi ✅' : '';
+        if ($story) {
+            $msg .= ($msg ? ' · ' : '') . ($instagram->lastStoryId
+                ? ($reel ? 'Story bhi lag gayi ✅' : 'Story lag gayi ✅')
+                : 'Story nahi lagi ⚠ (log dekhiye)');
+        }
+
+        return back()->with($instagram->lastStoryId || ! $story ? 'success' : 'error', $msg);
+    }
+
     /** Auto-post kram: roz kitni Varshphal video, aur kitne baje se pehle nahi. */
     public function schedule(Request $request)
     {

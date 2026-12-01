@@ -293,8 +293,15 @@ class InstagramService
     /**
      * Card image ko REEL (video) ki tarah publish karo.
      */
-    public function postReel(PartCard $card, ?string $caption = null): string
+    /** Pichhli postReel/postStoryVideo me bani Story ka media id (null = story nahi gayi). */
+    public ?string $lastStoryId = null;
+
+    /**
+     * @param  bool|null  $story  true/false = Story zaroor / bilkul nahi; null = ig_also_story setting
+     */
+    public function postReel(PartCard $card, ?string $caption = null, ?bool $story = null): string
     {
+        $this->lastStoryId = null;
         // Card apne story-owner ke Instagram account par jaata hai
         $this->forUser($card->part?->story?->user_id);
 
@@ -361,8 +368,11 @@ class InstagramService
 
             // 6) Setting ON ho to card ki IMAGE (text card) Instagram Story me bhi
             //    daal do (video nahi). Story fail ho to reel post fir bhi safe.
-            if ($this->alsoStory()) {
-                $this->postStoryImage($card);
+            //    Bani-banayi video (Varshphal / apni video) ho to Story me wahi VIDEO (≤60 sec).
+            if ($story ?? $this->alsoStory()) {
+                $this->lastStoryId = \App\Support\PrebuiltReel::is($card)
+                    ? $this->postStoryVideo($card, $videoUrl)
+                    : $this->postStoryImage($card);
             }
 
             // NOTE: upload ke baad media files JAAN-BUJHKAR delete NAHI karte —
@@ -420,6 +430,56 @@ class InstagramService
             Log::warning('IG Story post skip (reel safe hai)', ['card' => $card->id, 'error' => $e->getMessage()]);
 
             return null;
+        }
+    }
+
+    /**
+     * Bani-banayi reel ki VIDEO ko Instagram Story me daalo. Story video 60 sec tak hi —
+     * lambi ho to cover image wali story. Fail ho to sirf log (reel par asar nahi).
+     *
+     * @param  string|null  $videoUrl  reel ke liye bana public URL (dobara upload na ho)
+     */
+    public function postStoryVideo(PartCard $card, ?string $videoUrl = null): ?string
+    {
+        $this->forUser($card->part?->story?->user_id);
+        $mp4 = \App\Support\PrebuiltReel::path($card);
+        if (! $mp4) {
+            return $this->lastStoryId = $this->postStoryImage($card);
+        }
+
+        try {
+            $abs = Storage::disk('public')->path($mp4);
+            $res = \Illuminate\Support\Facades\Process::timeout(30)
+                ->run([config('services.ffmpeg.path', 'ffmpeg'), '-hide_banner', '-i', $abs]);
+            $secs = preg_match('/Duration: (\d+):(\d+):([\d.]+)/', $res->errorOutput() . $res->output(), $m)
+                ? $m[1] * 3600 + $m[2] * 60 + (float) $m[3] : null;
+            if ($secs === null || $secs > 60) {
+                return $this->lastStoryId = $this->postStoryImage($card); // story video 60 sec se lambi nahi
+            }
+
+            $videoUrl ??= $this->publicMediaUrl($mp4) ?? $this->uploadToTempHost($abs);
+            if (! $videoUrl) {
+                throw new \RuntimeException('Story video ka public URL nahi bana.');
+            }
+
+            $create = Http::asForm()->post($this->apiBase() . '/' . $this->nodeId() . '/media', [
+                'media_type'   => 'STORIES',
+                'video_url'    => $videoUrl,
+                'access_token' => $this->token(),
+            ]);
+            if (! $create->successful() || ! $create->json('id')) {
+                throw new \RuntimeException($create->json('error.message') ?? 'Story container create fail.');
+            }
+            $this->waitUntilFinished($create->json('id'));
+            $storyId = $this->publishContainer($create->json('id'), retry: true);
+
+            Log::info('IG Story (video) post ho gayi', ['card' => $card->id, 'story_media' => $storyId]);
+
+            return $this->lastStoryId = $storyId;
+        } catch (\Throwable $e) {
+            Log::warning('IG video Story post fail', ['card' => $card->id, 'error' => $e->getMessage()]);
+
+            return $this->lastStoryId = null;
         }
     }
 
