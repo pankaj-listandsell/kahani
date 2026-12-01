@@ -27,6 +27,7 @@ class YoutubeController extends Controller
         $settings = [
             'yt_channel_title' => Setting::get('yt_channel_title'),
             'yt_auto_enabled'  => Setting::get('yt_auto_enabled', '0'),
+            'yt_only_astro'    => Setting::get('yt_only_astro', '1'),
             'yt_cover_enabled' => Setting::get('yt_cover_enabled', '1'),
             'yt_cover_seconds' => (int) Setting::get('yt_cover_seconds', 2),
             'yt_privacy'       => Setting::get('yt_privacy', 'public'),
@@ -318,6 +319,7 @@ class YoutubeController extends Controller
             ->all();
 
         Setting::put('yt_auto_enabled', $request->boolean('yt_auto_enabled') ? '1' : '0');
+        Setting::put('yt_only_astro', $request->boolean('yt_only_astro') ? '1' : '0');
         Setting::put('yt_privacy', $data['yt_privacy'] ?? 'public');
         Setting::put('yt_cover_enabled', $request->boolean('yt_cover_enabled') ? '1' : '0');
         Setting::put('yt_cover_seconds', (string) ($data['yt_cover_seconds'] ?? 2));

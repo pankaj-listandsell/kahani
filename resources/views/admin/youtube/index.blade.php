@@ -173,6 +173,15 @@
                     <div id="ytAutoStatus" class="rounded-lg border px-4 py-2 text-sm"></div>
                 </div>
 
+                {{-- Channel ki pehchaan: sirf jyotish --}}
+                <label class="flex items-start gap-3 cursor-pointer border-t pt-4">
+                    <input type="checkbox" name="yt_only_astro" value="1" class="mt-1 rounded border-slate-300" @checked($settings['yt_only_astro'] === '1')>
+                    <span>
+                        <span class="text-sm font-medium">🔯 YouTube par sirf Rashifal / Varshphal</span>
+                        <span class="block text-xs text-slate-500">ON = Rashifal Shorts, Saptahik video, Panchang aur Varshphal kundli video hi upload honge. Baaki studios (shayari, quiz, kahani…) ke cards YouTube par nahi jaayenge — Instagram/Facebook par pehle jaise. Ek hi topic wale channel ko log zyada subscribe karte hain.</span>
+                    </span>
+                </label>
+
                 {{-- Privacy (YouTube par har card = ek alag Short) --}}
                 <div class="grid sm:grid-cols-2 gap-4 border-t pt-4">
                     <div>

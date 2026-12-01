@@ -22,6 +22,9 @@ class YoutubeAutoPost extends Command
 
     protected $description = 'Har user ke YouTube channel par next pending card/part ko Short bana ke auto-upload karo (unke time windows me)';
 
+    /** "Sirf Rashifal/Varshphal" ON ho to card-pool me sirf ye types (rashifal/short/week/panchang alag raste se aate hain). */
+    private const ASTRO_TYPES = ['varshphal'];
+
     public function handle(YoutubeService $youtube): int
     {
         $force = (bool) $this->option('force');
@@ -127,7 +130,7 @@ class YoutubeAutoPost extends Command
             return;
         }
 
-        // Aaj ke Rashifal Shorts (roz 3 themes) — har ek poora part = ek Short
+        // Aaj ke Rashifal Shorts (roz 1 theme + 12 ek-rashi) — har ek poora part = ek Short
         if ($part = Story::nextRashifalShortPart($uid)) {
             $first = $part->cards->first();
             $this->note($uid, "Rashifal Short (part #{$part->id}) upload shuru (is line par atka = server ne process kill kiya)");
@@ -247,10 +250,15 @@ class YoutubeAutoPost extends Command
         }
 
         $randomPool = []; // shayari/joke/quote/quiz — random order me post honge
+        // 🔯 Channel sirf jyotish ka (default ON): rashifal/panchang upar aa chuke, yahan sirf Varshphal video
+        $onlyAstro = Setting::getFor($userId, 'yt_only_astro', '1') === '1';
 
         foreach ($this->publishedStories($userId) as $story) {
             if (! $story->targetsPlatform('youtube')) {
                 continue; // ye story YouTube ke liye target nahi
+            }
+            if ($onlyAstro && ! in_array($story->type, self::ASTRO_TYPES, true)) {
+                continue;
             }
             if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang'], true)) {
                 continue; // upar nextRashifalShortPart() / nextRashifalCard() sambhalte hain — doosre din ka kabhi nahi

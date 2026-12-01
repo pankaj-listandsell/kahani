@@ -57,7 +57,7 @@
         <label class="flex items-center gap-2 pt-1 text-sm cursor-pointer select-none w-fit">
             <input id="makeShorts" type="checkbox" checked class="rounded border-slate-300 accent-red-600 w-4 h-4">
             <span class="font-semibold text-slate-700">📺 YouTube Shorts pan banavo</span>
-            <span class="text-xs text-slate-500">(roj 3 Shorts, 13 themes ma thi — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
+            <span class="text-xs text-slate-500">(roj 1 theme Short + 12 ek-rashi Shorts — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
         </label>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
@@ -91,7 +91,7 @@
     {{-- 📺 YouTube Shorts (sirf YouTube) — Save ke saath apne aap bante hain --}}
     <div id="shortPreview" class="hidden bg-white rounded-xl border border-red-200 p-4 shadow-sm">
         <h3 class="font-bold text-slate-800 mb-1">📺 YouTube Shorts <span class="text-xs font-normal text-slate-500">— sirf YouTube ke liye, "Save" ke saath apne aap save honge</span></h3>
-        <p class="text-xs text-slate-500 mb-3">Upar ke 12 cards ab sirf Instagram + Facebook par jaate hain. YouTube par us din ye 3 Shorts jaate hain (13 themes me se — tyohar / poonam-amas / somvar ho to us din ka khaas theme pehle). Na joie to upar "📺 YouTube Shorts pan banavo" no tick kaadho.</p>
+        <p class="text-xs text-slate-500 mb-3">Upar ke 12 cards sirf Instagram + Facebook par jaate hain. YouTube par us din 1 theme Short (13 themes me se — tyohar / poonam-amas / somvar ho to us din ka khaas) aur har rashi ka apna Short (12, Mesh → Meen, end me "Roz subah {rashi} rashifal — Subscribe") jaate hain. Facebook par sirf theme Short. Upload ka samay YouTube page ke time window / interval se — jaise 05:00–14:00, har 40 min. Na joie to upar "📺 YouTube Shorts pan banavo" no tick kaadho.</p>
         <div class="rows space-y-3"></div>
     </div>
 
@@ -1306,7 +1306,7 @@
     }
 
     // =====================================================================
-    //  📺 YouTube-only Shorts — roz 13 themes me se 3 Shorts (har Short = 3 rashi)
+    //  📺 YouTube-only Shorts — roz 1 theme Short (13 themes me se, 3 rashi) + 12 ek-rashi Shorts
     //  Frames: intro → 3 rashi frames → 👍 Like • ↗️ Share • 🔔 Subscribe
     //  Kaunse 3: tarikh ke seed se (jo jhalak dikhe wahi save ho). Tyohar / Poonam-Amas /
     //  Somvar ho to us din ka khaas theme pehle, baaki random (ek jaise 2 theme saath nahi).
@@ -1318,18 +1318,28 @@
             endLine: 'રોજ સવારે તમારું રાશિફળ', endAsk: 'તમારી રાશિ કોમેન્ટમાં લખો 👇',
             sayEnd: 'વીડિયો ગમ્યો હોય તો લાઇક, શેર અને સબ્સ્ક્રાઇબ કરો',
             tags: '#rashifal #aajnurashifal #gujaratirashifal #horoscope #dailyhoroscope #shorts',
+            // Ek-rashi Short ({r} = rashi naam)
+            oneTitle: '{r} રાશિફળ', oneTail: 'આજનું રાશિફળ', oneEnd: 'રોજ સવારે {r} રાશિફળ',
+            oneAsk: 'કાલે ફરી તમારી રાશિ — સબ્સ્ક્રાઇબ કરો 🔔', oneCta: '🔔 રોજ સવારે {r} રાશિફળ માટે ચેનલ Subscribe કરો',
+            oneLucky: '🍀 શુભ અંક / રંગ',
         },
         hindi: {
             day: 'आज का दिन', like: 'लाइक', share: 'शेयर', subscribe: 'सब्सक्राइब',
             endLine: 'रोज़ सुबह आपका राशिफल', endAsk: 'अपनी राशि कमेंट में लिखें 👇',
             sayEnd: 'वीडियो पसंद आया हो तो लाइक, शेयर और सब्सक्राइब करें',
             tags: '#rashifal #aajkarashifal #horoscope #dailyhoroscope #astrology #shorts',
+            oneTitle: '{r} राशिफल', oneTail: 'आज का राशिफल', oneEnd: 'रोज़ सुबह {r} राशिफल',
+            oneAsk: 'कल फिर आपकी राशि — सब्सक्राइब करें 🔔', oneCta: '🔔 रोज़ सुबह {r} राशिफल के लिए चैनल Subscribe करें',
+            oneLucky: '🍀 शुभ अंक / रंग',
         },
         hinglish: {
             day: 'Aaj ka din', like: 'Like', share: 'Share', subscribe: 'Subscribe',
             endLine: 'Roz subah aapka rashifal', endAsk: 'Apni rashi comment me likho 👇',
             sayEnd: 'Video pasand aaya ho to like, share aur subscribe karo',
             tags: '#rashifal #aajkarashifal #horoscope #dailyhoroscope #astrology #shorts',
+            oneTitle: '{r} Rashifal', oneTail: 'Aaj ka Rashifal', oneEnd: 'Roz subah {r} Rashifal',
+            oneAsk: 'Kal phir aapki rashi — Subscribe karo 🔔', oneCta: '🔔 Roz subah {r} Rashifal ke liye channel Subscribe karein',
+            oneLucky: '🍀 Lucky Number / Color',
         },
     };
     const st = () => SHORT_I18N[itemsLang] || SHORT_I18N.gujarati;
@@ -1491,7 +1501,10 @@
         return T[th.key];
     }
 
-    /** Is din ke 3 themes: khaas din ka ek (Tyohar > Poonam/Amas > Somvar), baaki random. */
+    /** Roz kitne 3-rashi theme Shorts (baaki YouTube slots ek-rashi Shorts lete hain). */
+    const THEME_SHORTS_PER_DAY = 1;
+
+    /** Is din ka theme: khaas din ho to wahi (Tyohar > Poonam/Amas > Somvar), warna random. */
     function pickThemes() {
         const r = rng(daySeed());
         const byKey = k => THEMES.find(t => t.key === k);
@@ -1499,7 +1512,7 @@
         const special = ['fest', 'chandra', 'week'].map(byKey).find(t => t.special());
         if (special) chosen.push(special);
         for (const th of shuffled(THEMES.filter(t => !t.special), r)) {
-            if (chosen.length >= 3) break;
+            if (chosen.length >= THEME_SHORTS_PER_DAY) break;
             if (th.group && chosen.some(c => c.group === th.group)) continue;
             chosen.push(th);
         }
@@ -1774,13 +1787,16 @@
         drawProgress(ctx, pos, total);
     }
 
-    /** Aakhri frame — 👍 Like • ↗️ Share • 🔔 Subscribe. */
-    function drawShortEnd(c) {
+    /**
+     * Aakhri frame — 👍 Like • ↗️ Share • 🔔 Subscribe. Ek-rashi Short me upar/neeche ki line
+     * us rashi wali ("Roz subah Tula rashifal" / "Kal phir aapki rashi — Subscribe").
+     */
+    function drawShortEnd(c, line = null, ask = null) {
         const ctx = c.getContext('2d'); drawLang = itemsLang;
         const S = st();
         K.reset(ctx);
         drawSky(ctx, 55);
-        bigText(ctx, S.endLine, 300, 80, dz().accent, 200);
+        bigText(ctx, line || S.endLine, 300, 80, dz().accent, 200);
 
         const btns = [
             ['👍', S.like, '#2563eb', 560],
@@ -1803,12 +1819,66 @@
             ctx.fillText(label, W / 2 + 50, y + 4);
         });
 
-        bigText(ctx, S.endAsk, 1260, 60, '#ffffff', 180);
+        bigText(ctx, ask || S.endAsk, 1260, 60, '#ffffff', 180);
         drawSymbolRow(ctx, 1460);
     }
 
-    /** Is din ke 3 Shorts: [{kind, label, caption, frames:[{text, draw}]}] — draw(canvas) frame banata hai. */
+    /** Hashtag ke liye rashi ke Latin naam (Mesh → Meen). */
+    const RASHI_TAG = ['mesh', 'vrishabh', 'mithun', 'kark', 'simha', 'kanya', 'tula', 'vrishchik', 'dhanu', 'makar', 'kumbh', 'meen'];
+
+    /**
+     * 12 ek-rashi Shorts (Mesh → Meen, roz har rashi ka apna). Frames: cover → aaj ka din →
+     * prem → career → upay → "Roz subah {rashi} rashifal — Subscribe". Viewer apni rashi pehchaan
+     * kar rukta hai, aur end par usi rashi ke liye subscribe ki wajah milti hai.
+     */
+    function singleShortPlans() {
+        const L = tr(), S = st(), T = tt();
+        const date = dateParts()[1];
+        return [...items].sort((a, b) => a._idx - b._idx).map(it => {
+            const i = it._idx, name = L.names[i], glyph = SYMBOLS[i];
+            const title = fill(S.oneTitle, { r: name });
+            const r5 = ratingOf(it);
+            const stars = '★'.repeat(r5) + '☆'.repeat(5 - r5);
+            const lucky = [num(K.str(it.lucky_number)), K.str(it.lucky_color)].filter(s => s.trim()).join(' · ');
+            const content = [
+                { label: S.day, line: shortLine(it) },
+                { label: T.prem[2], line: K.str(it.love).trim() || shortLine(it), stars: toStars(score(it, 'love_score')), day: T.dayLove },
+                { label: T.naukri[2], line: K.str(it.career).trim() || shortLine(it), stars: toStars(score(it, 'career_score')), day: T.dayCareer },
+                { label: T.upay[2], line: K.str(it.upay).trim() || shortLine(it) },
+            ].filter(f => K.str(f.line).trim());
+            const frames = content.map((f, k) => ({
+                text: f.label.replace(/^[^\p{L}\p{N}]+/u, '') + '. ' + f.line, // label ka emoji awaaz me nahi
+                draw: cv => drawShortRashi(cv, it, k + 1, content.length, null, { label: f.label, line: f.line, stars: f.stars, day: f.day }),
+            }));
+            const tags = `#${RASHI_TAG[i]}rashifal #${RASHI_TAG[i]} ` + S.tags;
+            return {
+                kind: 'single',
+                label: glyph + ' ' + title,
+                // Pehli line = YouTube title: "Tula Rashifal 2 December ♎ | Aaj ka Rashifal"
+                caption: [
+                    `${title} ${date} ${glyph} | ${S.oneTail}`,
+                    `${S.day}: ${stars}`,
+                    ...content.map(f => `${f.label}: ${f.line}`),
+                    lucky ? `${S.oneLucky}: ${lucky}` : '',
+                    fill(S.oneCta, { r: name }),
+                    tags,
+                ].filter(Boolean).join('\n\n'),
+                frames: [
+                    { text: title + '. ' + date, draw: cv => drawShortIntro(cv, '🔮', title, `${S.day}  ${stars}`, [{ glyph: glyph + '︎', name }]) },
+                    ...frames,
+                    { text: S.sayEnd, draw: cv => drawShortEnd(cv, fill(S.oneEnd, { r: name }), S.oneAsk) },
+                ],
+            };
+        });
+    }
+
+    /** Is din ke Shorts: pehle theme Short(s), phir 12 ek-rashi — [{kind, label, caption, frames:[{text, draw}]}]. */
     function shortPlans() {
+        return [...themeShortPlans(), ...singleShortPlans()];
+    }
+
+    /** 3-rashi theme Shorts (roz THEME_SHORTS_PER_DAY). */
+    function themeShortPlans() {
         const L = tr(), S = st(), T = tt();
         const date = dateParts()[1];
         return pickThemes().map((th, ti) => {
@@ -1858,7 +1928,11 @@
         return postJson(SHORT_URL, { date: itemsDate, language: itemsLang, parts });
     }
 
-    /** Generate ke baad is din ke 3 Shorts ki chhoti jhalak. "🔄 Bija 3" = doosre 3 themes. */
+    /**
+     * Generate ke baad Shorts ki jhalak: theme Short poora + pehla ek-rashi Short poora,
+     * baaki 11 ka sirf naam (sab ek jaise bante hain — 78 bade canvas ek saath browser ko bhaari).
+     * "🔄 Bijo theme" = doosra theme.
+     */
     function renderShortPreviews() {
         const wrap = el('shortPreview');
         if (!wrap) return;
@@ -1868,11 +1942,18 @@
         rows.innerHTML = '';
         const head = document.createElement('div');
         head.className = 'flex items-center justify-between gap-2 flex-wrap';
-        head.innerHTML = `<p class="text-xs text-slate-500">Aaje na 3 Shorts — 13 themes ma thi (tarikh pramane). Je dekhay che e j save thashe.</p>
-            <button type="button" class="text-xs font-semibold text-red-700 border border-red-200 rounded-lg px-3 py-1 hover:bg-red-50">🔄 Bija 3 batavo</button>`;
+        head.innerHTML = `<p class="text-xs text-slate-500">Aaje na Shorts: ${THEME_SHORTS_PER_DAY} theme (13 themes ma thi, tarikh pramane) + 12 ek-rashi (Mesh → Meen). Auto-post aaj kram ma upload karshe. Je dekhay che e j save thashe.</p>
+            <button type="button" class="text-xs font-semibold text-red-700 border border-red-200 rounded-lg px-3 py-1 hover:bg-red-50">🔄 Bijo theme batavo</button>`;
         head.querySelector('button').addEventListener('click', () => { shortShuffle++; renderShortPreviews(); });
         rows.appendChild(head);
-        shortPlans().forEach(p => {
+        const singles = singleShortPlans();
+        let rest = null;
+        if (singles.length > 1) {
+            rest = document.createElement('p');
+            rest.className = 'text-xs text-slate-500';
+            rest.textContent = '+ ' + singles.slice(1).map(p => p.label).join(' · ') + ' — upar jevaj frames';
+        }
+        [...themeShortPlans(), ...singles.slice(0, 1)].forEach(p => {
             const row = document.createElement('div');
             row.innerHTML = `<p class="text-xs font-bold text-slate-600 mb-1"></p>
                 <div class="flex gap-2 overflow-x-auto pb-2 frames"></div>`;
@@ -1886,6 +1967,7 @@
             });
             rows.appendChild(row);
         });
+        if (rest) rows.appendChild(rest);
     }
 
     // =====================================================================
@@ -2538,7 +2620,7 @@
         });
         const saved = await postJson(SAVE_URL, { date: itemsDate, language: itemsLang, cards: cardsToSave });
 
-        // YouTube ke 3 Shorts (checkbox tick ho to) — cards save ho chuke, Shorts fail ho to saaf batao
+        // YouTube ke Shorts (1 theme + 12 ek-rashi) (checkbox tick ho to) — cards save ho chuke, Shorts fail ho to saaf batao
         if (!wantShorts()) return saved;
         try {
             await saveShorts();

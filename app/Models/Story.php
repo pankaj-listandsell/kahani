@@ -80,6 +80,7 @@ class Story extends Model
         'week'    => '🗓️ Is Hafte ki Top 3',
         'chandra' => '🌕 Poonam / Amas 3 Rashi',
         'fest'    => '🪔 Tyohar Special 3 Rashi',
+        'single'  => '♈ Aaj ka Rashifal — 1 Rashi', // roz 12 (har rashi ka apna Short), sirf YouTube
         'top3'    => '🍀 Top 3 Lucky Rashi', // purane saved
         'all'     => '🔯 12 Rashi',          // purane saved (ab nahi bante)
     ];
@@ -123,7 +124,7 @@ class Story extends Model
 
     /**
      * Aaj ke Rashifal YouTube Shorts (type 'rashifal_short', category = din) me se agla part
-     * jo upload nahi hua — har part = ek Short (roz 3 themes). Status pehle card par.
+     * jo upload nahi hua — har part = ek Short (roz 1 theme + 12 ek-rashi). Status pehle card par.
      */
     public static function nextRashifalShortPart(int $userId, string $statusCol = 'yt_status'): ?Part
     {
@@ -136,6 +137,10 @@ class Story extends Model
             foreach ($story->parts as $part) {
                 if ((string) $part->body === 'short:all') {
                     continue; // 12 Rashi Short band — YouTube par sirf Top 3
+                }
+                // Ek-rashi Shorts sirf YouTube ke liye — Facebook par 12 rashi cards pehle se jaate hain
+                if ($statusCol !== 'yt_status' && (string) $part->body === 'short:single') {
+                    continue;
                 }
                 $first = $part->cards->first();
                 $first?->failIfStuck($statusCol); // atka upload dobara nahi (duplicate ka khatra)

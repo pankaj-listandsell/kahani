@@ -203,7 +203,7 @@ class RashifalController extends Controller
     }
 
     /**
-     * 📺 YouTube-only Rashifal Shorts — ek din ke 3 parts (13 themes me se, view chunta hai).
+     * 📺 YouTube-only Rashifal Shorts — ek din ke parts: 1 theme (13 me se) + 12 ek-rashi (view banata hai).
      * Har part ke frames (intro + rashi + Like/Share/Subscribe) ek Short bante hain.
      * Us din ke purane Shorts (jo abhi upload nahi hue) badal diye jaate hain.
      */
@@ -212,7 +212,7 @@ class RashifalController extends Controller
         $data = $request->validate([
             'date'                  => ['required', 'date_format:Y-m-d'],
             'language'              => ['nullable', 'in:hindi,gujarati,hinglish'],
-            'parts'                 => ['required', 'array', 'min:1', 'max:3'],
+            'parts'                 => ['required', 'array', 'min:1', 'max:13'], // 1 theme + 12 ek-rashi
             'parts.*.kind'          => ['required', 'in:' . implode(',', array_keys(Story::RASHI_SHORT_LABELS))],
             'parts.*.caption'       => ['nullable', 'string', 'max:5000'],
             'parts.*.frames'        => ['required', 'array', 'min:2', 'max:16'],
