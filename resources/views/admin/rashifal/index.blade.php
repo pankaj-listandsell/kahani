@@ -1857,8 +1857,8 @@
                 // Pehli line = YouTube title: "Tula Rashifal 2 December ♎ | Aaj ka Rashifal"
                 caption: [
                     `${title} ${date} ${glyph} | ${S.oneTail}`,
-                    `${S.day}: ${stars}`,
-                    ...content.map(f => `${f.label}: ${f.line}`),
+                    // Pehli line me hi sitare ("Aaj ka din ★★★★☆: …") — "Aaj ka din" do baar na aaye
+                    ...content.map((f, k) => `${f.label}${k === 0 ? ' ' + stars : ''}: ${f.line}`),
                     lucky ? `${S.oneLucky}: ${lucky}` : '',
                     fill(S.oneCta, { r: name }),
                     tags,
