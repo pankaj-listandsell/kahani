@@ -294,7 +294,7 @@
             cv.className = 'w-full aspect-[9/16] rounded-lg';
             slot.appendChild(cv);
             it._canvas = cv;
-            E.drawAt(cv, it, 3.2); // poster: intro ka poora bana frame
+            E.drawCoverAt(cv, it); // poster = video ka cover (thumbnail)
         }
 
         // Live preview: awaaz bani ho to uske saath, warna andaaze ke timing par chup-chaap
@@ -329,7 +329,7 @@
             ta.addEventListener('input', () => {
                 set(ta.value);
                 it.voice = null;
-                if (it._canvas) E.drawAt(it._canvas, it, 3.2);
+                if (it._canvas) E.drawCoverAt(it._canvas, it);
             });
             fields.appendChild(wrap);
         };
@@ -366,6 +366,7 @@
             fd.append('video', blob, `vp-${it.rashi_key}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
             fd.append('cover', cover);
             fd.append('audio', it.voice.audio);
+            fd.append('lead', E.COVER_LEAD); // video ki shuruaat me cover — awaaz itni der baad
             fd.append('rashi', it.rashi_idx);
             fd.append('language', it.lang);
             fd.append('text', segments(it).join('\n\n'));

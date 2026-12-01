@@ -161,6 +161,7 @@ class VarshphalController extends Controller
             'video'    => ['required', 'file', 'max:204800'], // 200 MB
             'cover'    => ['required', 'string', 'max:8000000'],
             'audio'    => ['required', 'string', 'regex:#^tts/[a-f0-9]{40}\.wav$#'],
+            'lead'     => ['nullable', 'numeric', 'between:0,3'], // shuru me cover kitne sec (awaaz utni der se)
             'rashi'    => ['required', 'integer', 'between:0,11'],
             'language' => ['required', 'in:hindi,english,gujarati'],
             'text'     => ['required', 'string', 'max:8000'],
@@ -184,7 +185,7 @@ class VarshphalController extends Controller
         $jpg = $base . '.jpg';
 
         try {
-            $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4));
+            $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), (float) ($data['lead'] ?? 0));
             $disk->put($jpg, $cover['binary']);
 
             $year = VarshphalService::YEAR;
@@ -318,14 +319,16 @@ class VarshphalController extends Controller
     }
 
     /** Video (browser) + voice (+ music agar set ho) → Instagram Reels spec MP4. */
-    protected function muxReel(string $videoAbs, string $wavAbs, string $outAbs): void
+    protected function muxReel(string $videoAbs, string $wavAbs, string $outAbs, float $lead = 0.0): void
     {
         $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
         $music = ReelMusic::path(auth()->id(), 'ig_reel_music');
 
         $cmd = [$ffmpeg, '-y', '-i', $videoAbs, '-i', $wavAbs];
         $filter = '[0:v]scale=720:1280:flags=lanczos,fps=30,format=yuv420p[v];'
-            . '[1:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo,apad[sp]';
+            . '[1:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo'
+            . ($lead > 0 ? ',adelay=' . ($ms = (int) round($lead * 1000)) . '|' . $ms : '') // cover ke dauraan chup
+            . ',apad[sp]';
         if ($music) {
             $cmd = array_merge($cmd, ['-stream_loop', '-1', '-i', $music]);
             $filter .= ';[2:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo,volume=0.08[mus];'
@@ -350,7 +353,8 @@ class VarshphalController extends Controller
         Storage::disk('public')->makeDirectory('cards');
         $res = Process::timeout(900)->run($cmd);
         if (! $res->successful() || ! is_file($outAbs) || filesize($outAbs) < 10000) {
-            throw new \RuntimeException('Video jodne me dikkat (ffmpeg): ' . Str::limit(trim($res->errorOutput()), 300));
+            // ffmpeg ki asli wajah aakhri lines me hoti hai (shuru me sirf version/config)
+            throw new \RuntimeException('Video jodne me dikkat (ffmpeg): ' . mb_substr(trim($res->errorOutput()), -400));
         }
     }
 

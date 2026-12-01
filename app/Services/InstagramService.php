@@ -581,7 +581,8 @@ class InstagramService
      */
     protected function coverUrlFor(PartCard $card): ?string
     {
-        $cover = $card->part?->story?->cover_image;
+        // Bani-banayi video (Varshphal) ka apna cover card image hi hai
+        $cover = \App\Support\PrebuiltReel::is($card) ? $card->image_path : $card->part?->story?->cover_image;
 
         if (! $cover) {
             return null;

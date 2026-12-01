@@ -47,6 +47,7 @@ window.KundliEngine = (function () {
             ask: 'Which rashi are you? Comment 👇',
             note: '* Transits per Lahiri (Vedic) calculation · for information only',
             rahuKetu: 'Rahu-Ketu',
+            coverYear: `Horoscope ${api.YEAR}`, coverHook: 'How will your whole year go? 👇',
         },
         hindi: {
             title: it => `${it.name_hi} राशि`,
@@ -56,6 +57,7 @@ window.KundliEngine = (function () {
             ask: 'आपकी राशि कौन सी है? कमेंट करें 👇',
             note: '* लाहिरी गणना पर आधारित गोचर · केवल जानकारी हेतु',
             rahuKetu: 'राहु-केतु',
+            coverYear: `वर्षफल ${api.YEAR}`, coverHook: 'पूरा साल कैसा रहेगा? 👇',
         },
         gujarati: {
             title: it => `${it.name} રાશિ`,
@@ -65,6 +67,7 @@ window.KundliEngine = (function () {
             ask: 'તમારી રાશિ કઈ છે? કમેન્ટ કરો 👇',
             note: '* લાહિરી ગણતરી આધારિત ગોચર · ફક્ત માહિતી માટે',
             rahuKetu: 'રાહુ-કેતુ',
+            coverYear: `વર્ષફળ ${api.YEAR}`, coverHook: 'આખું વર્ષ કેવું જશે? 👇',
         },
     };
     const L = lang => TEXT[LK(lang)];
@@ -584,6 +587,102 @@ window.KundliEngine = (function () {
         footer(ctx, it);
     }
 
+    // ---------- 🖼 Cover (thumbnail) ----------
+    // Video ki shuruaat me itne sec cover dikhta hai (YouTube/IG pehla frame = cover). Server awaaz utni der se shuru karta hai.
+    const COVER_LEAD = 1.0;
+    const ZODIAC = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+
+    function drawCover(ctx, it) {
+        const Lx = L(it.lang);
+        background(ctx);
+        // Halki sunehri kirnein — thumbnail me nazar khinche
+        ctx.save();
+        ctx.translate(W / 2, 560);
+        for (let k = 0; k < 24; k++) {
+            ctx.rotate(Math.PI / 12);
+            ctx.fillStyle = k % 2 ? 'rgba(233,169,42,0.10)' : 'rgba(194,65,12,0.05)';
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-90, -1300); ctx.lineTo(90, -1300); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+
+        // Upar: "Tula Rashi · 2027"
+        pill(ctx, `${it.rashi_key} Rashi · ${api.YEAR}`, W / 2, 150, { bg: C.orange, size: 34, padX: 36 });
+
+        // Bada rashi chinh — sunehra gola
+        const cy = 440, r = 165;
+        ctx.save();
+        ctx.shadowColor = 'rgba(194,120,20,0.55)'; ctx.shadowBlur = 60;
+        const g = ctx.createRadialGradient(W / 2 - 50, cy - 60, 20, W / 2, cy, r);
+        g.addColorStop(0, '#fff3c4'); g.addColorStop(0.55, '#f2b632'); g.addColorStop(1, '#c9831a');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '190px "Segoe UI Symbol", "Noto Sans Symbols 2", serif';
+        ctx.fillText(ZODIAC[it.rashi_idx] + '\uFE0E', W / 2, cy + 10);
+        ctx.restore();
+
+        // Rashi naam (bahut bada, safed outline) + "Varshphal 2027"
+        const big = (text, y, size, min, color) => {
+            ctx.save();
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const sz = K.fitOneLine(ctx, text, W - 100, size, min);
+            ctx.lineJoin = 'round'; ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = Math.round(sz / 7);
+            ctx.shadowColor = 'rgba(90,60,20,0.25)'; ctx.shadowBlur = 18;
+            ctx.strokeText(text, W / 2, y);
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = color; ctx.fillText(text, W / 2, y);
+            ctx.restore();
+        };
+        big(Lx.title(it), 760, 150, 70, C.brown);
+        big(Lx.coverYear, 905, 112, 60, C.orange);
+
+        // 🏆 Rank ribbon
+        ctx.save();
+        ctx.translate(W / 2, 1040);
+        const rg = ctx.createLinearGradient(-430, 0, 430, 0);
+        rg.addColorStop(0, '#e9a92a'); rg.addColorStop(0.5, '#fde68a'); rg.addColorStop(1, '#e9a92a');
+        ctx.fillStyle = rg; ctx.shadowColor = 'rgba(90,60,20,0.35)'; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.roundRect(-440, -52, 880, 104, 52); ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const rt = Lx.rank(it.rank);
+        K.fitOneLine(ctx, rt, 820, 50, 28);
+        ctx.fillText(rt, 0, 4);
+        ctx.restore();
+
+        // Chhoti kundli (poori kundli ko 0.5 scale par) + Chandra
+        ctx.save();
+        ctx.translate(W / 2, 1410); ctx.scale(0.5, 0.5); ctx.translate(-W / 2, -(Y0 + S / 2));
+        chart(ctx, it, 1, 1);
+        highlight(ctx, 1, 'good', 0.6);
+        const m = layout(null).chandra;
+        token(ctx, 'chandra', m[0], m[1], 1.2, it.lang, 1);
+        ctx.restore();
+
+        // Neeche sawaal
+        pill(ctx, Lx.coverHook, W / 2, 1735, { bg: C.brown, size: 42, padX: 44 });
+        footer(ctx, it);
+    }
+
+    /** Video ka frame: pehle COVER_LEAD sec cover (aakhri 0.25 sec me intro me ghulta), phir animation. */
+    function videoFrame(ctx, it, timing, t) {
+        if (t >= COVER_LEAD) { frame(ctx, it, timing, t - COVER_LEAD); return; }
+        const fade = clamp((COVER_LEAD - t) / 0.25);
+        if (fade < 1) frame(ctx, it, timing, 0);
+        ctx.save();
+        ctx.globalAlpha = fade;
+        drawCover(ctx, it);
+        ctx.restore();
+    }
+
+    function drawCoverAt(canvas, it) {
+        const ctx = canvas.getContext('2d');
+        prep(ctx, canvas);
+        drawCover(ctx, it);
+    }
+
     function prep(ctx, canvas) {
         const s = canvas.width / W;
         ctx.setTransform(s, 0, 0, s, 0, 0);
@@ -606,7 +705,7 @@ window.KundliEngine = (function () {
 
     function coverDataUrl(it) {
         const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
-        drawAt(c, it, 3.4);
+        drawCoverAt(c, it);
         return c.toDataURL('image/jpeg', 0.9);
     }
 
@@ -622,7 +721,7 @@ window.KundliEngine = (function () {
             stopped = true;
             cancelAnimationFrame(raf);
             audio?.pause();
-            drawAt(canvas, it, 3.2);
+            drawCoverAt(canvas, it);
             onEnd && onEnd();
         };
         const loop = () => {
@@ -641,7 +740,7 @@ window.KundliEngine = (function () {
         const canvas = document.createElement('canvas');
         canvas.width = 720; canvas.height = 1280;
         const ctx = canvas.getContext('2d', { alpha: false });
-        const total = timing.seconds + 0.9;
+        const total = COVER_LEAD + timing.seconds + 0.9;
         const n = Math.ceil(total * FPS);
 
         if (window.VideoEncoder && window.Mp4Muxer) {
@@ -662,7 +761,7 @@ window.KundliEngine = (function () {
                 for (let i = 0; i < n; i++) {
                     if (err) throw err;
                     prep(ctx, canvas);
-                    frame(ctx, it, timing, i / FPS);
+                    videoFrame(ctx, it, timing, i / FPS);
                     const vf = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
                     enc.encode(vf, { keyFrame: i % (FPS * 2) === 0 });
                     vf.close();
@@ -691,7 +790,7 @@ window.KundliEngine = (function () {
             const loop = () => {
                 const t = (performance.now() - t0) / 1000;
                 prep(ctx, canvas);
-                frame(ctx, it, timing, Math.min(t, total));
+                videoFrame(ctx, it, timing, Math.min(t, total));
                 onProgress && onProgress(Math.min(99, Math.round(100 * t / total)));
                 if (t >= total) { resolve(); return; }
                 requestAnimationFrame(loop);
@@ -703,6 +802,6 @@ window.KundliEngine = (function () {
         return new Blob(parts, { type: 'video/webm' });
     }
 
-    return Object.assign(api, { L, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });
+    return Object.assign(api, { COVER_LEAD, drawCoverAt, L, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });
 })();
 </script>
