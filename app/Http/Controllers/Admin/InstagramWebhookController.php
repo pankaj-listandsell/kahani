@@ -68,6 +68,10 @@ class InstagramWebhookController extends Controller
             "🎂 Dhanyavaad! Aapke mahine ke log sach me khaas hote hain ✨\n"
             . "😊 Kitna sahi laga aapko? Aapka swabhav aisa hi hai na? 💫\n"
             . '✨ Shukriya! Aapka aane wala samay shubh ho 🙏'],
+        'varshphal' => ['🔮 Varshphal (saal ka rashifal)', ['varshphal'],
+            "🔮 Dhanyavaad! Aapka naya saal shubh aur safal ho 🙏\n"
+            . "✨ Apni rashi ka poora varshphal hamare page par dekhein — aapka saal mangalmay ho 🙏\n"
+            . '🙏 Shukriya! Aapki har manokamna is saal poori ho ✨'],
         'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"

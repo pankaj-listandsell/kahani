@@ -502,6 +502,138 @@ PROMPT;
     }
 
     /**
+     * 🔮 VARSHPHAL KUNDLI VIDEO ka script: har rashi ke liye intro + har gochar scene ka
+     * `result` (neeche ki pill) + `line` (voiceover/subtitle) + outro.
+     * Bhaav, tarikhein, ranking aur shubh mahine VarshphalService (ganit) se aate hain —
+     * AI sirf unka phal likhta hai, koi tarikh ya grah-sthiti khud nahi banata.
+     *
+     * @param  array  $rashis  [{rashi_key, name_en, rank, shani_note, best_months_en, scenes:[{ai}]}]
+     */
+    public function generateVarshphalScript(array $rashis, string $language = 'hindi'): array
+    {
+        $langPrompt = $this->langPrompt($language);
+        $year = VarshphalService::YEAR;
+        $count = count($rashis);
+
+        $plan = collect($rashis)->map(function ($r, $i) {
+            $scenes = collect($r['scenes'])->map(fn ($s, $j) => '   Scene ' . ($j + 1) . ': ' . $s['ai'])->implode("\n");
+
+            return 'Rashi ' . ($i + 1) . ": {$r['rashi_key']} ({$r['name_en']}) — luck rank {$r['rank']} of 12."
+                . ($r['shani_note'] ? " Shani status: {$r['shani_note']}." : '')
+                . " Best months (computed): {$r['best_months_en']}.\n{$scenes}";
+        })->implode("\n\n");
+        $sceneCount = count($rashis[0]['scenes'] ?? []);
+
+        // Har bhasha ka apna udaharan + lipi ka niyam — warna model Hindi/English/Bengali mila deta hai
+        [$example, $scriptRule] = match ($language) {
+            'gujarati' => ['"કમાણી વધશે"', 'Gujarati script (ગુજરાતી લિપિ) ONLY. No Hindi/Devanagari, no Bengali, no English words. Planet names in Gujarati too (શનિ, ગુરુ, રાહુ, કેતુ, શુક્ર, મંગળ, સૂર્ય, ચંદ્ર).'],
+            'english'  => ['"Earnings will grow"', 'English (Latin letters) ONLY. Keep Vedic words like Shani, Guru, Rahu, Ketu, Sade Sati in Latin letters. No Devanagari or other scripts.'],
+            default    => ['"कमाई बढ़ेगी"', 'Hindi in Devanagari script ONLY. No English words, no Gujarati, no Bengali script.'],
+        };
+
+        $prompt = <<<PROMPT
+You are an experienced, trustworthy Vedic astrologer narrating a YEARLY horoscope {$year} reel (an animated kundli video) in {$langPrompt}.
+LANGUAGE RULE (most important): every text value — intro, result, line, outro, upay, caption, question — must be in {$scriptRule} Only `rashi` stays as the English key.
+For each rashi below, the video shows its moon-sign kundli; each scene moves one planet into a house and you explain what it means.
+The transits, houses, dates and tones below are computed astronomically (Lahiri) — use them exactly, never invent other dates, houses or planet positions.
+
+{$plan}
+
+How to read: tone "good" = clearly favourable, "mixed" = some effort/care needed, "hard" = a test that brings growth through patience (never scary). The luck rank sets the overall mood: 1-4 clearly positive, 5-8 mixed but hopeful, 9-12 a challenging year that improves with effort.
+
+For every rashi return:
+- `rashi`: the English key exactly as given.
+- `intro`: voiceover for the opening scene, 14-24 words: greet the sign by name, say {$year} ranks number <rank> among the luckiest signs and the year's main theme.
+- `scenes`: exactly {$sceneCount} objects, same order as the scenes listed, each with:
+    - `result`: 2-6 word outcome shown on screen (e.g. {$example}), no emoji, no full stop.
+    - `line`: voiceover 14-24 words. Name the planet and the house in plain words ("Shani is in your sixth house…"), mention the date window naturally if it is not the whole year, say what changes in daily life, and END with the same idea as `result`.
+- `outro`: voiceover 18-28 words: the best months (use the computed ones), one FREE simple remedy, and a warm closing line asking them to tell their goals for {$year} in the comments.
+- `upay`: the same remedy in 5-12 words (mantra, Saturday/Thursday charity, feeding birds or cows, lamp under peepal). Never gemstones, paid puja or anything to buy.
+- `caption`: 1-2 short lines for the post (the main theme of the year), max 2 emojis. Never ask to like, share, tag, follow or "comment YES".
+- `question`: one genuine question for the comments, 6-12 words.
+- `hashtags`: 6-9 hashtags: the sign name, #varshphal{$year}, #horoscope{$year}, #rashifal, language tags. No #viral/#trending.
+Voiceover text is read aloud by TTS: write dates in a speakable way, no emoji, no symbols like arrows or dots.
+No fear-mongering, no death/accident/disease predictions, no guarantees.
+
+Return ONLY a raw JSON array of {$count} objects with keys: `rashi`, `intro`, `scenes`, `outro`, `upay`, `caption`, `question`, `hashtags`.
+PROMPT;
+
+        // Lipi jaancho — galat bhasha/lipi aaye to ek baar saaf chetavni ke saath dobara; phir bhi galat to error
+        $items = $this->callGeminiJson($prompt, 240);
+        if ($bad = $this->varshphalScriptIssue($items, $language)) {
+            $items = $this->callGeminiJson($prompt . "\n\nYOUR PREVIOUS ANSWER WAS REJECTED: it mixed languages/scripts ({$bad}). Rewrite everything strictly in {$scriptRule}", 240);
+            if ($bad = $this->varshphalScriptIssue($items, $language)) {
+                throw new \RuntimeException("AI ne galat bhasha/lipi me likha ({$bad}) — dobara \"Script banao\" dabao.");
+            }
+        }
+
+        // Ganit wala data (bhaav/tarikh/rank) hi rahe — AI ka kram/naam gadbad ho to plan se jodo
+        $byKey = collect($items)->keyBy(fn ($it) => ucfirst(strtolower(trim((string) ($it['rashi'] ?? '')))));
+        $out = [];
+        foreach ($rashis as $i => $r) {
+            $ai = $byKey->get($r['rashi_key']) ?? ($items[$i] ?? []);
+            $ai = is_array($ai) ? $ai : [];
+            $tags = is_array($ai['hashtags'] ?? null) ? $ai['hashtags'] : preg_split('/[\s,]+/u', (string) ($ai['hashtags'] ?? ''));
+            $aiScenes = array_values(is_array($ai['scenes'] ?? null) ? $ai['scenes'] : []);
+
+            $out[] = [
+                'rashi'    => $r['rashi_key'],
+                'intro'    => trim((string) ($ai['intro'] ?? '')),
+                'outro'    => trim((string) ($ai['outro'] ?? '')),
+                'upay'     => trim((string) ($ai['upay'] ?? '')),
+                'caption'  => trim((string) ($ai['caption'] ?? '')),
+                'question' => trim((string) ($ai['question'] ?? '')),
+                'hashtags' => collect($tags)->map(fn ($t) => trim((string) $t))->filter()
+                    ->map(fn ($t) => '#' . ltrim($t, '#'))->unique()->implode(' '),
+                'scenes'   => array_map(fn ($j) => [
+                    'result' => trim((string) ($aiScenes[$j]['result'] ?? '')),
+                    'line'   => trim((string) ($aiScenes[$j]['line'] ?? '')),
+                ], array_keys($r['scenes'])),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Varshphal script sahi lipi me hai? Har text me target lipi ke akshar ≥ 85% hon.
+     * null = theek; warna chhota kaaran ("Rashi 1 intro: Bengali").
+     */
+    protected function varshphalScriptIssue(array $items, string $language): ?string
+    {
+        $ranges = [
+            'Devanagari' => '\x{0900}-\x{097F}', 'Gujarati' => '\x{0A80}-\x{0AFF}',
+            'Bengali' => '\x{0980}-\x{09FF}', 'Latin' => 'A-Za-z',
+        ];
+        $target = match ($language) { 'gujarati' => 'Gujarati', 'english' => 'Latin', default => 'Devanagari' };
+
+        foreach (array_values($items) as $i => $it) {
+            if (! is_array($it)) {
+                return 'Rashi ' . ($i + 1) . ': khaali';
+            }
+            $texts = ['intro' => $it['intro'] ?? '', 'outro' => $it['outro'] ?? '', 'upay' => $it['upay'] ?? ''];
+            foreach (array_values(is_array($it['scenes'] ?? null) ? $it['scenes'] : []) as $j => $s) {
+                $texts['scene ' . ($j + 1) . ' result'] = $s['result'] ?? '';
+                $texts['scene ' . ($j + 1) . ' line'] = $s['line'] ?? '';
+            }
+            foreach ($texts as $field => $text) {
+                $counts = array_map(fn ($r) => preg_match_all('/[' . $r . ']/u', (string) $text), $ranges);
+                $total = array_sum($counts);
+                if ($total === 0) {
+                    continue;
+                }
+                if ($counts[$target] / $total < 0.85) {
+                    arsort($counts);
+
+                    return 'Rashi ' . ($i + 1) . " {$field}: " . array_key_first($counts);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * 💌 Prem Patra ki love themes (key → AI ke liye matlab). Card ka design (rang/emoji)
      * view me isi key se chunta hai — key badlo to patra/index.blade.php ka THEMES bhi.
      */
@@ -747,6 +879,7 @@ PROMPT;
         return match ($language) {
             'gujarati' => 'Gujarati (ગુજરાતી)',
             'hinglish' => 'Hinglish (Hindi words written in Roman/English letters, e.g. "Aap kya chunoge?")',
+            'english'  => 'simple Indian English (keep Vedic terms like Shani, Guru, Rahu, Ketu, Sade Sati, rashi as they are)',
             default    => 'Hindi (हिंदी)',
         };
     }

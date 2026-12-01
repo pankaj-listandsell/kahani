@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FacebookController;
 use App\Http\Controllers\Admin\InstagramController;
 use App\Http\Controllers\Admin\JanmMahinaController;
+use App\Http\Controllers\Admin\VarshphalController;
 use App\Http\Controllers\Admin\NuskhaController;
 use App\Http\Controllers\Admin\PremPatraController;
 use App\Http\Controllers\Admin\PartController;
@@ -182,6 +183,14 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('janm-mahina/save', [JanmMahinaController::class, 'save'])->name('janm_mahina.save');
     Route::get('janm-mahina/{story}', [JanmMahinaController::class, 'show'])->name('janm_mahina.show');
     Route::delete('janm-mahina/{story}', [JanmMahinaController::class, 'destroy'])->name('janm_mahina.destroy');
+
+    // 🔮 Varshphal Kundli Video — "Tula Rashi Varshphal 2027 | Bhagyashali rashiyon me Nambar 2 🏆"
+    Route::get('varshphal', [VarshphalController::class, 'index'])->name('varshphal.index');
+    Route::post('varshphal/generate', [VarshphalController::class, 'generate'])->name('varshphal.generate');
+    Route::post('varshphal/voice', [VarshphalController::class, 'voice'])->name('varshphal.voice');
+    Route::post('varshphal/save', [VarshphalController::class, 'save'])->name('varshphal.save');
+    Route::get('varshphal/{story}', [VarshphalController::class, 'show'])->name('varshphal.show');
+    Route::delete('varshphal/{story}', [VarshphalController::class, 'destroy'])->name('varshphal.destroy');
 
     // 💌 Prem Patra (love letters — har card alag love theme)
     Route::get('patra', [PremPatraController::class, 'index'])->name('patra.index');

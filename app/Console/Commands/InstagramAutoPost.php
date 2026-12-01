@@ -100,7 +100,8 @@ class InstagramAutoPost extends Command
             return; // is user ki saari cards post ho chuki
         }
 
-        $type = $this->pickPostType($uid, 'ig'); // photo / reel / mix ratio
+        // photo / reel / mix ratio — par bani-banayi video (Varshphal) hamesha reel
+        $type = \App\Support\PrebuiltReel::is($card) ? 'reel' : $this->pickPostType($uid, 'ig');
 
         try {
             $id = $type === 'reel' ? $instagram->postReel($card) : $instagram->postCard($card);

@@ -153,7 +153,8 @@ class FacebookAutoPost extends Command
 
     protected function cardJob(int $uid, PartCard $card, FacebookService $facebook): array
     {
-        $type = $this->pickPostType($uid, 'fb'); // photo / reel / mix ratio
+        // photo / reel / mix ratio — par bani-banayi video (Varshphal) hamesha reel
+        $type = \App\Support\PrebuiltReel::is($card) ? 'reel' : $this->pickPostType($uid, 'fb');
 
         return ["{$type} card #{$card->id}", $card, fn () => $type === 'reel' ? $facebook->postReel($card) : $facebook->postPhoto($card)];
     }

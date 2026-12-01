@@ -381,6 +381,11 @@ class YoutubeService
     /** Ek card → 1080x1920 Short mp4. Storage-relative path return karta hai. */
     public function mp4ForCard(PartCard $card, ?int $seconds = null): string
     {
+        // 🎬 Pehle se bani video (Varshphal kundli) — wahi Short
+        if ($prebuilt = \App\Support\PrebuiltReel::path($card)) {
+            return $prebuilt;
+        }
+
         // Quiz card jiske paas answer image hai → question + countdown + answer
         // wali ek hi reel (viral quiz format). Baaki sab pehle jaisa.
         $quiz = app(QuizReelService::class);

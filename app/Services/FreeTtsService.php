@@ -36,6 +36,7 @@ class FreeTtsService
         // Google Translate voice code
         $tl = match ($language) {
             'gujarati' => 'gu',
+            'english'  => 'en',
             default    => 'hi', // hindi + hinglish
         };
 

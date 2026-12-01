@@ -125,6 +125,7 @@ class GeminiTtsService
     {
         $lang = match ($language) {
             'gujarati' => 'Gujarati',
+            'english'  => 'Indian English',
             'hinglish' => 'Hindi (jo Roman/English letters me likhi hai — use Hindi pronunciation me hi padho)',
             default    => 'Hindi',
         };

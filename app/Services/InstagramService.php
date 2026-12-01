@@ -463,6 +463,11 @@ class InstagramService
         $disk->delete('reels/quiz-' . $card->id . '.mp4');
         $disk->delete('yt/card-' . $card->id . '.mp4');
 
+        // 4b) 🎬 Pehle se bani video (cards/vp-….mp4)
+        if ($prebuilt = \App\Support\PrebuiltReel::siblingMp4($path)) {
+            $disk->delete($prebuilt);
+        }
+
         // 5) 🔥 Level Quiz ka poora frames folder
         if ($dir = QuizReelService::levelDir($card)) {
             $disk->deleteDirectory($dir);
@@ -673,6 +678,11 @@ class InstagramService
      */
     public function mp4PathFor(PartCard $card, ?int $seconds = null): string
     {
+        // 🎬 Pehle se bani video (Varshphal kundli) — wahi bhejo, dobara mat banao
+        if ($prebuilt = \App\Support\PrebuiltReel::path($card)) {
+            return $prebuilt;
+        }
+
         // Music/silent: padhne ke hisaab se 15–30 sec. Voice: voice jitni, par kam se kam 15.
         $seconds ??= $card->readingSeconds();
         // Quiz card jiske paas answer image hai → question + countdown + answer
