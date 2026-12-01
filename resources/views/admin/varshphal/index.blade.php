@@ -22,6 +22,9 @@
         </div>
     </div>
 
+    {{-- Auto-post kram (video bane se pehle bhi set ho sake) --}}
+    @include('admin.varshphal._schedule')
+
     {{-- Ranking (ganit se) --}}
     <details class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
         <summary class="cursor-pointer font-bold text-slate-800 text-sm">🏆 {{ $year }} ki ranking (gochar ke ganit se — Guru/Shani/Rahu/Ketu ka bhaav × kitne din)</summary>
