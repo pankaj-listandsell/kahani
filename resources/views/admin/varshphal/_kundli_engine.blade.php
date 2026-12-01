@@ -38,6 +38,7 @@ window.KundliEngine = (function () {
         swarashi: { hindi: '↑ स्वराशि',   english: '↑ Own sign',    gujarati: '↑ સ્વરાશિ',   c: '#2f7d4f' },
         asta:     { hindi: 'अस्त',        english: 'Combust',       gujarati: 'અસ્ત',        c: '#7c6f64' },
         lord:     { hindi: 'राशि स्वामी', english: 'Rashi lord',    gujarati: 'રાશિ સ્વામી', c: '#c2417a' },
+        vakri:    { hindi: '↺ वक्री',     english: '↺ Retrograde',  gujarati: '↺ વક્રી',     c: '#7c3aed' },
     };
     const TEXT = {
         english: {
@@ -76,10 +77,13 @@ window.KundliEngine = (function () {
     };
     const L = lang => TEXT[LK(lang)];
     const AREA_EMOJI = { career: '💼', money: '💰', health: '🩺', love: '💕', relations: '💍' };
+    // Anjaan grah aaye (naya data, purana engine) to crash nahi — saada gola
+    const FALLBACK_PLANET = { c: '#8a7a66', t: '#fff', hindi: '?', english: '?', gujarati: '?', name: { hindi: 'ग्रह', english: 'Planet', gujarati: 'ગ્રહ' }, emoji: '🔮' };
+    const planetOf = key => PLANET[key] || FALLBACK_PLANET;
     const sceneTitle = (s, lang) => s.kind === 'timeline' ? ((AREAS.find(a => a[0] === s.area) || [, , {}])[2][LK(lang)] || s.area)
         : s.kind === 'eclipse' ? L(lang).eclipse
-        : s.id === 'rahu_ketu' ? L(lang).rahuKetu : PLANET[s.planets[0].planet].name[LK(lang)];
-    const sceneEmoji = s => s.kind === 'timeline' ? (AREA_EMOJI[s.area] || '📅') : s.kind === 'eclipse' ? '🌑' : PLANET[s.planets[0].planet].emoji;
+        : s.id === 'rahu_ketu' ? L(lang).rahuKetu : planetOf(s.planets?.[0]?.planet).name[LK(lang)];
+    const sceneEmoji = s => s.kind === 'timeline' ? (AREA_EMOJI[s.area] || '📅') : s.kind === 'eclipse' ? '🌑' : planetOf(s.planets?.[0]?.planet).emoji;
     const segments = it => [it.intro, ...it.scenes.map(s => s.line), it.outro].map(s => K.str(s).trim() || '…');
 
     // ---------- Easing ----------
@@ -209,7 +213,7 @@ window.KundliEngine = (function () {
 
     function token(ctx, planet, x, y, scale, lang, glow = 0) {
         if (scale <= 0.01) return;
-        const p = PLANET[planet];
+        const p = planetOf(planet);
         const r = 44 * scale;
         ctx.save();
         if (glow > 0) {
@@ -319,7 +323,7 @@ window.KundliEngine = (function () {
 
     /** Naam ke bagal me grah ka chamakta gola + chhota sitara. */
     function orb(ctx, planet, x, y, r) {
-        const p = PLANET[planet];
+        const p = planetOf(planet);
         ctx.save();
         const halo = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 2.2);
         halo.addColorStop(0, p.c + '55'); halo.addColorStop(1, p.c + '00');
