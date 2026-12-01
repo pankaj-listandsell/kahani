@@ -56,38 +56,68 @@ class VarshphalService
     private const WEIGHT = ['shani' => 1.0, 'guru' => 1.0, 'rahu' => 0.6, 'ketu' => 0.4];
 
     /**
-     * 🎬 Kundli video ke scenes (intro aur outro ke beech) — sab rashiyon ke liye same gochar,
-     * sirf bhaav badalta hai. Tarikhein ephemeris (Lahiri) se:
-     *   Shani Mesh me 9 Aug se vakri; Guru Kark me 13 Apr tak vakri;
-     *   Shukra 6 Jul–17 Sep asta (beech me Kark me, Surya ke saath); Mangal 8 Oct–18 Nov Vrishchik.
-     * planets: [grah, rashi index]; tone_by: kis grah ke points se shubh/ashubh rang.
+     * 🎬 Kundli video ke gochar-scene (catalogue). Har rashi me inme se kuch hi chune jaate hain
+     * (planScenes) — sab rashiyon ki video ek jaisi nahi. Tarikhein ephemeris (Lahiri, IST) se:
+     *   Shani Mesh me 9 Aug se vakri; Guru Kark me 13 Apr tak vakri, Simha me 16 Aug–15 Sep asta;
+     *   Shukra 15 Apr–10 May Meen (uchcha), 6 Jul–17 Sep asta (beech me Kark me);
+     *   Mangal 10 Jan–1 Apr vakri, 10 Mar–26 Apr Kark (neech), 8 Oct–18 Nov Vrishchik (swarashi);
+     *   Budh 10 Jun–4 Jul Mithun me vakri, 31 Aug–21 Sep Kanya (uchcha); Surya 17 Aug–16 Sep Simha;
+     *   2 Aug 2027 poorn surya grahan, Surya Kark me (Ketu ke paas) — Bharat me aanshik (Delhi ~8%).
+     *   (2027 ke teeno chandra grahan upchhaya/penumbral — dharmik mahatva nahi, isliye nahi.)
+     * planets: [grah, rashi index]; tone_by: shubh/ashubh rang kis niyam se; from: kram ke liye.
      */
-    public const SCENES = [
-        ['id' => 'shani_meen', 'planets' => [['shani', 11]], 'tone_by' => 'shani', 'badges' => [],
+    public const EVENTS = [
+        'shani_meen' => ['planets' => [['shani', 11]], 'tone_by' => 'shani', 'badges' => [], 'from' => '2027-01-01',
             'date' => ['hindi' => 'साल का ज़्यादातर हिस्सा', 'english' => 'Most of the year', 'gujarati' => 'વર્ષનો મોટો ભાગ'],
             'ai' => 'Shani in Meen (1 Jan–2 Jun and again 20 Oct–31 Dec, i.e. most of the year)'],
-        ['id' => 'shani_mesh', 'planets' => [['shani', 0]], 'tone_by' => 'shani', 'badges' => ['neech'],
+        'shani_mesh' => ['planets' => [['shani', 0]], 'tone_by' => 'shani', 'badges' => ['neech'], 'from' => '2027-06-03',
             'date' => ['hindi' => '3 जून – 19 अक्टूबर', 'english' => '3 June – 19 October', 'gujarati' => '3 જૂન – 19 ઑક્ટોબર'],
             'ai' => 'Shani in Mesh (3 Jun–19 Oct; debilitated, retrograde from 9 Aug)'],
-        ['id' => 'guru_kark', 'planets' => [['guru', 3]], 'tone_by' => 'guru', 'badges' => ['uchcha'],
+        'guru_kark' => ['planets' => [['guru', 3]], 'tone_by' => 'guru', 'badges' => ['uchcha'], 'from' => '2027-01-25',
             'date' => ['hindi' => '25 जनवरी – 25 जून', 'english' => '25 January – 25 June', 'gujarati' => '25 જાન્યુઆરી – 25 જૂન'],
             'ai' => 'Guru in Kark (25 Jan–25 Jun; exalted, retrograde until 13 Apr)'],
-        ['id' => 'guru_simha', 'planets' => [['guru', 4]], 'tone_by' => 'guru', 'badges' => [],
+        'guru_simha' => ['planets' => [['guru', 4]], 'tone_by' => 'guru', 'badges' => [], 'from' => '2027-06-26',
             'date' => ['hindi' => '26 जून – 25 नवंबर', 'english' => '26 June – 25 November', 'gujarati' => '26 જૂન – 25 નવેમ્બર'],
             'ai' => 'Guru in Simha (26 Jun–25 Nov, also 1–24 Jan; combust 16 Aug–15 Sep)'],
-        ['id' => 'rahu_ketu', 'planets' => [['rahu', 9], ['ketu', 3]], 'tone_by' => 'rahu', 'badges' => [],
+        'rahu_ketu' => ['planets' => [['rahu', 9], ['ketu', 3]], 'tone_by' => 'rahu', 'badges' => [], 'from' => '2027-01-01',
             'date' => ['hindi' => 'पूरा साल', 'english' => 'Whole year', 'gujarati' => 'આખું વર્ષ'],
             'ai' => 'Rahu in Makar and Ketu in Kark (whole year)'],
-        ['id' => 'shukra_meen', 'planets' => [['shukra', 11]], 'tone_by' => 'shukra', 'badges' => ['uchcha'],
+        'mangal_kark' => ['planets' => [['mangal', 3]], 'tone_by' => 'mangal_neech', 'badges' => ['neech'], 'from' => '2027-03-10',
+            'date' => ['hindi' => '10 मार्च – 26 अप्रैल', 'english' => '10 March – 26 April', 'gujarati' => '10 માર્ચ – 26 એપ્રિલ'],
+            'ai' => 'Mangal debilitated in Kark (10 Mar–26 Apr, retrograde until 1 Apr) — weak Mars: anger, haste, minor injuries; stay calm and careful'],
+        'shukra_meen' => ['planets' => [['shukra', 11]], 'tone_by' => 'shukra', 'badges' => ['uchcha'], 'from' => '2027-04-15',
             'date' => ['hindi' => '15 अप्रैल – 10 मई', 'english' => '15 April – 10 May', 'gujarati' => '15 એપ્રિલ – 10 મે'],
-            'ai' => 'Shukra in Meen (15 Apr–10 May; exalted)'],
-        ['id' => 'shukra_asta', 'planets' => [['shukra', 3], ['surya', 3]], 'tone_by' => 'asta', 'badges' => ['asta'],
+            'ai' => 'Shukra exalted in Meen (15 Apr–10 May)'],
+        'budh_vakri' => ['planets' => [['budh', 2]], 'tone_by' => 'mixed', 'badges' => ['vakri'], 'from' => '2027-06-10',
+            'date' => ['hindi' => '10 जून – 4 जुलाई', 'english' => '10 June – 4 July', 'gujarati' => '10 જૂન – 4 જુલાઈ'],
+            'ai' => 'Budh retrograde in Mithun (10 Jun–4 Jul) — re-check papers, emails, contracts and words; delays in communication'],
+        'shukra_asta' => ['planets' => [['shukra', 3], ['surya', 3]], 'tone_by' => 'mixed', 'badges' => ['asta'], 'from' => '2027-07-06',
             'date' => ['hindi' => '6 जुलाई – 17 सितंबर · अस्त', 'english' => '6 July – 17 September · Combust', 'gujarati' => '6 જુલાઈ – 17 સપ્ટેમ્બર · અસ્ત'],
             'ai' => 'Shukra combust (asta) 6 Jul–17 Sep, close to the Sun (mostly in Kark) — love, comfort and luxury matters slow down; avoid starting marriage or big purchases in this window'],
-        ['id' => 'mangal_vrishchik', 'planets' => [['mangal', 7]], 'tone_by' => 'mangal', 'badges' => ['swarashi'],
+        'grahan' => ['kind' => 'eclipse', 'planets' => [['surya', 3], ['ketu', 3], ['rahu', 9]], 'tone_by' => 'mixed', 'badges' => [], 'from' => '2027-08-02',
+            'date' => ['hindi' => '2 अगस्त 2027', 'english' => '2 August 2027', 'gujarati' => '2 ઑગસ્ટ 2027'],
+            'ai' => 'Total solar eclipse on 2 Aug 2027, Sun in Kark next to Ketu, partially visible in India — avoid travel and new starts around that day; prayer and charity help'],
+        'surya_simha' => ['planets' => [['surya', 4]], 'tone_by' => 'surya', 'badges' => ['swarashi'], 'from' => '2027-08-17',
+            'date' => ['hindi' => '17 अगस्त – 16 सितंबर', 'english' => '17 August – 16 September', 'gujarati' => '17 ઑગસ્ટ – 16 સપ્ટેમ્બર'],
+            'ai' => 'Surya in own sign Simha (17 Aug–16 Sep) — confidence, recognition, father and government matters'],
+        'budh_kanya' => ['planets' => [['budh', 5]], 'tone_by' => 'budh', 'badges' => ['uchcha'], 'from' => '2027-08-31',
+            'date' => ['hindi' => '31 अगस्त – 21 सितंबर', 'english' => '31 August – 21 September', 'gujarati' => '31 ઑગસ્ટ – 21 સપ્ટેમ્બર'],
+            'ai' => 'Budh exalted in Kanya (31 Aug–21 Sep) — sharp mind, business, writing and communication'],
+        'mangal_vrishchik' => ['planets' => [['mangal', 7]], 'tone_by' => 'mangal', 'badges' => ['swarashi'], 'from' => '2027-10-08',
             'date' => ['hindi' => '8 अक्टूबर – 18 नवंबर', 'english' => '8 October – 18 November', 'gujarati' => '8 ઑક્ટોબર – 18 નવેમ્બર'],
-            'ai' => 'Mangal in Vrishchik (8 Oct–18 Nov; own sign, strong)'],
+            'ai' => 'Mangal in own sign Vrishchik (8 Oct–18 Nov; strong)'],
     ];
+
+    /** Timeline scene ke liye har event ki asli tarikh (ISO). */
+    private const EVENT_RANGE = [
+        'guru_kark' => ['2027-01-25', '2027-06-25'], 'guru_simha' => ['2027-06-26', '2027-11-25'],
+        'shukra_meen' => ['2027-04-15', '2027-05-10'], 'mangal_kark' => ['2027-03-10', '2027-04-26'],
+        'mangal_vrishchik' => ['2027-10-08', '2027-11-18'], 'budh_kanya' => ['2027-08-31', '2027-09-21'],
+        'surya_simha' => ['2027-08-17', '2027-09-16'],
+    ];
+
+    /** 1 Jan 2027 ko grahon ki rashi (opening scene me poori kundli ke liye). */
+    public const JAN1 = ['surya' => 8, 'mangal' => 4, 'budh' => 8, 'guru' => 4, 'shukra' => 6, 'shani' => 11, 'rahu' => 9, 'ketu' => 3];
 
     /** Rashi swami (Mesh → Meen). */
     public const LORDS = ['mangal', 'shukra', 'budh', 'chandra', 'surya', 'budh', 'shukra', 'mangal', 'guru', 'shani', 'shani', 'guru'];
@@ -125,50 +155,215 @@ class VarshphalService
         ],
     ];
 
+    /** Ek video me zyada se zyada itne scene (intro/outro ke alawa) — ~70-80 sec. */
+    private const MAX_SCENES = 9;
+
+    /** Kshetra → ghar (timeline scene: "paisa ki sabse sunehri khidki" kab). */
+    private const AREA_HOUSES = ['money' => [2, 11], 'career' => [10, 6], 'love' => [5, 7]];
+
     /**
-     * Ek rashi ke video scenes — ganit wale hisse (bhaav, tarikh, badge, shubh/ashubh).
-     * AI inme sirf `result` + `line` (narration) bharta hai.
+     * Ek rashi ke video scenes — har rashi ke liye alag chunav aur kram:
+     *  - hamesha: Guru (dono), Rahu-Ketu, aur Shani (aakhir me — "sabse zaroori sandesh")
+     *  - rashi swami ke khaas gochar (Shukra / Mangal / Budh / Surya / grahan)
+     *  - baaki tabhi jab us rashi ke khaas ghar me pade (Shukra uchcha, Mangal swarashi, grahan, Budh uchcha)
+     *  - shuru me ek timeline (sabse achhi khidki), Mangal kamzor ho to sehat ki chetavani timeline
+     * Effects: Guru ki drishti ka teer, paisa-ghar me sikke, Rahu ka teer + aksh-rekha, Sade Sati ke charan.
+     * AI har scene me sirf `result` + `line` (timeline me `tags` bhi) bharta hai.
      */
     public static function scenes(int $rashi, string $lang): array
     {
         $lang = self::lang($lang);
-        $out = [];
-        foreach (self::SCENES as $s) {
-            $planets = [];
-            $badges = $s['badges'];
-            foreach ($s['planets'] as [$planet, $sign]) {
-                $planets[] = ['planet' => $planet, 'sign' => $sign, 'house' => self::house($rashi, $sign)];
-                if (self::LORDS[$rashi] === $planet) {
-                    $badges[] = 'lord';
+        $h = fn (int $sign) => self::house($rashi, $sign);
+
+        $middle = ['guru_kark', 'guru_simha'];
+        $lordKeys = [
+            'shukra' => ['shukra_meen', 'shukra_asta'], 'mangal' => ['mangal_kark', 'mangal_vrishchik'],
+            'budh' => ['budh_vakri', 'budh_kanya'], 'surya' => ['surya_simha'], 'chandra' => ['grahan'],
+        ][self::LORDS[$rashi]] ?? [];
+        $middle = array_merge($middle, $lordKeys);
+
+        // Video ~70-80 sec rahe: kul scene max 9 (timeline + beech ke + Rahu-Ketu + 2 Shani).
+        // Guru aur rashi-swami wale hamesha; "extra" gochar sirf bachi jagah me.
+        [$best, $caution] = self::timelines($rashi, $lang);
+        $room = self::MAX_SCENES - 3 - ($best ? 1 : 0) - ($caution ? 1 : 0);
+
+        // Baaki khaas gochar — sirf jab is rashi ke kaam ke ghar me hon (har rashi ka set alag banta hai)
+        $extras = [
+            'shukra_meen'      => in_array($h(11), [1, 2, 5, 7, 11], true),
+            'grahan'           => in_array($h(3), [1, 4, 7, 8, 10, 12], true),
+            'mangal_vrishchik' => in_array($h(7), [3, 6, 10, 11], true),
+            'budh_kanya'       => in_array($h(5), [10, 11], true),
+        ];
+        foreach ($extras as $key => $ok) {
+            if ($ok && ! in_array($key, $middle, true) && count($middle) < $room) {
+                $middle[] = $key;
+            }
+        }
+        usort($middle, fn ($a, $b) => self::EVENTS[$a]['from'] <=> self::EVENTS[$b]['from']);
+
+        $scenes = [];
+        if ($best) {
+            $scenes[] = $best;
+        }
+        foreach ($middle as $key) {
+            $scenes[] = self::eventScene($key, $rashi, $lang);
+        }
+        $scenes[] = self::eventScene('rahu_ketu', $rashi, $lang);
+        if ($caution) {
+            $scenes[] = $caution;
+        }
+        $scenes[] = self::eventScene('shani_meen', $rashi, $lang);
+        $scenes[] = self::eventScene('shani_mesh', $rashi, $lang);
+
+        return $scenes;
+    }
+
+    /** Ek gochar-scene: bhaav, shubh/ashubh, badge, kshetra, effects + AI ke liye saaf tathya. */
+    private static function eventScene(string $key, int $rashi, string $lang): array
+    {
+        $s = self::EVENTS[$key];
+        $planets = [];
+        $badges = $s['badges'];
+        foreach ($s['planets'] as [$planet, $sign]) {
+            $planets[] = ['planet' => $planet, 'sign' => $sign, 'house' => self::house($rashi, $sign)];
+            if (self::LORDS[$rashi] === $planet) {
+                $badges[] = 'lord';
+            }
+        }
+        $house = $planets[0]['house'];
+        $main = $planets[0]['planet'];
+
+        $tone = match ($s['tone_by']) {
+            'mixed'        => 'mixed',
+            'mangal_neech' => in_array($house, [1, 4, 7, 8, 12], true) ? 'hard' : 'mixed',
+            'budh'         => in_array($house, [2, 4, 6, 8, 10, 11], true) ? 'good' : 'mixed',
+            'surya'        => in_array($house, [3, 6, 10, 11], true) ? 'good' : 'mixed',
+            'shukra', 'mangal' => in_array($house, self::GOOD_HOUSES[$s['tone_by']], true) ? 'good' : 'mixed',
+            default        => self::toneOf(self::POINTS[$s['tone_by']][$house]),
+        };
+        $area = $main === 'shukra' ? 'love' : self::HOUSE_AREA[$house];
+        $pill = self::HOUSE_MEANING[$lang][$house];
+        $effects = [];
+        $ai = $s['ai'] . ' = house ' . implode(' and ', array_column($planets, 'house')) . ' from this moon sign';
+
+        if ($main === 'guru') {
+            // Guru ki 5/7/9 drishti — sabse kaam ka ghar (shaadi, laabh, dhan, santaan, bhagya…)
+            $aspects = array_map(fn ($n) => (($house + $n - 2) % 12) + 1, [5, 7, 9]);
+            foreach ([7, 11, 2, 5, 9, 1, 10] as $want) {
+                if (in_array($want, $aspects, true)) {
+                    $effects['drishti'] = $want;
+                    $ai .= "; Guru also aspects (drishti) house {$want} (" . self::HOUSE_AREA[$want] . ')';
+                    break;
                 }
             }
-            $house = $planets[0]['house'];
-
-            $tone = match ($s['tone_by']) {
-                'asta' => 'mixed',
-                'shukra', 'mangal' => in_array($house, self::GOOD_HOUSES[$s['tone_by']], true) ? 'good' : 'mixed',
-                default => self::toneOf(self::POINTS[$s['tone_by']][$house]),
-            };
-
-            // Upar ke chips (करियर/पैसा/सेहत/प्यार/रिश्ते) me kaunsa jale — Shukra = prem, warna ghar se
-            $area = $planets[0]['planet'] === 'shukra' ? 'love' : self::HOUSE_AREA[$house];
-
-            $out[] = [
-                'id'      => $s['id'],
-                'area'    => $area,
-                'planets' => $planets,
-                'badges'  => array_values(array_unique($badges)),
-                'tone'    => $tone,
-                'date'    => $s['date'][$lang],
-                'pill'    => self::HOUSE_MEANING[$lang][$house],
-                'houses'  => array_values(array_unique(array_column($planets, 'house'))),
-                'ai'      => $s['ai'] . ' = house ' . implode(' and ', array_column($planets, 'house'))
-                    . " from this moon sign; tone {$tone}; life area to focus on: {$area}" . (in_array('lord', $badges, true) ? '; this planet is the rashi lord' : ''),
-            ];
+        }
+        if ($area === 'money' && $tone === 'good') {
+            $effects['coins'] = true;
+        }
+        if ($key === 'rahu_ketu' || $key === 'grahan') {
+            $effects['axis'] = true;
+            if ($key === 'rahu_ketu' && in_array($house, [3, 9, 12], true)) {
+                $effects['arrow'] = true; // yatra / videsh
+                $ai .= '; Rahu here means long journeys / abroad';
+            }
+        }
+        if ($main === 'shani' && ($phase = self::shaniPhase($house))) {
+            $effects['sadesati'] = $phase;
+            $pill = self::PHASE_LABEL[$lang][$phase];
+            $ai .= '; Shani status here: ' . str_replace('_', ' ', $phase);
         }
 
-        return $out;
+        return [
+            'id'      => $key,
+            'kind'    => $s['kind'] ?? 'transit',
+            'area'    => $area,
+            'planets' => $planets,
+            'badges'  => array_values(array_unique($badges)),
+            'tone'    => $tone,
+            'date'    => $s['date'][$lang],
+            'pill'    => $pill,
+            'houses'  => array_values(array_unique(array_column($planets, 'house'))),
+            'effects' => $effects ?: (object) [],
+            'ai'      => $ai . "; tone {$tone}; life area to focus on: {$area}" . (in_array('lord', $badges, true) ? '; this planet is the rashi lord' : ''),
+        ];
     }
+
+    /**
+     * Timeline scenes: [sabse achhi khidki (paisa/career/prem), sehat-chetavani ya null].
+     * Score: Guru us kshetra ke ghar me (+3) ya drishti (+2), Shukra uchcha (+2), Mangal/Budh/Surya mazboot (+1).
+     */
+    private static function timelines(int $rashi, string $lang): array
+    {
+        $h = fn (int $sign) => self::house($rashi, $sign);
+        $best = null;
+        foreach (self::AREA_HOUSES as $area => $houses) {
+            foreach (self::EVENT_RANGE as $key => $range) {
+                $evHouse = $h(self::EVENTS[$key]['planets'][0][1]);
+                $planet = self::EVENTS[$key]['planets'][0][0];
+                $pts = 0;
+                if ($planet === 'guru') {
+                    $aspects = array_map(fn ($n) => (($evHouse + $n - 2) % 12) + 1, [5, 7, 9]);
+                    $pts = in_array($evHouse, $houses, true) ? 3 : (array_intersect($aspects, $houses) ? 2 : 0);
+                } elseif ($key === 'shukra_meen' && in_array($evHouse, $houses, true)) {
+                    $pts = $area === 'love' ? 3 : 2;
+                } elseif (in_array($key, ['mangal_vrishchik', 'budh_kanya', 'surya_simha'], true)
+                    && $area !== 'love' && in_array($evHouse, $houses, true)) {
+                    $pts = 1;
+                }
+                if ($pts > ($best['pts'] ?? 1)) {
+                    $best = compact('area', 'key', 'pts', 'planet', 'evHouse');
+                }
+            }
+        }
+
+        $scene = function (string $area, string $key, string $tone, string $why) use ($lang) {
+            [$from, $to] = self::EVENT_RANGE[$key];
+            $planet = self::EVENTS[$key]['planets'][0][0];
+
+            return [
+                'id' => 'timeline_' . $area, 'kind' => 'timeline', 'area' => $area, 'tone' => $tone,
+                'planets' => [['planet' => $planet, 'sign' => self::EVENTS[$key]['planets'][0][1], 'house' => 0]],
+                'badges' => [], 'houses' => [], 'effects' => (object) [],
+                'range' => [$from, $to], 'months' => self::MONTHS[$lang],
+                'date' => self::fullDate($from, $lang) . ' – ' . self::fullDate($to, $lang),
+                'pill' => '', 'event' => $key,
+                'ai' => "TIMELINE scene for life area {$area}: {$why} ({$from} to {$to}); tone {$tone}. Also give `tags`: 2 short words for this window",
+            ];
+        };
+
+        $bestScene = $best
+            ? $scene($best['area'], $best['key'], 'good', 'the best window of the year because of ' . self::EVENTS[$best['key']]['ai'] . " (house {$best['evHouse']} from moon sign)")
+            : null;
+
+        // Mangal neech (10 Mar–26 Apr): rashi swami ho ya sehat ke ghar me ho to chetavani
+        $mHouse = $h(self::EVENTS['mangal_kark']['planets'][0][1]);
+        $caution = (self::LORDS[$rashi] === 'mangal' || in_array($mHouse, [1, 6, 8], true))
+            ? $scene('health', 'mangal_kark', 'hard', 'caution window: debilitated Mars' . (self::LORDS[$rashi] === 'mangal' ? ' (the rashi lord is weak)' : " in house {$mHouse}"))
+            : null;
+
+        return [$bestScene, $caution];
+    }
+
+    /** "13 अप्रैल" — poore mahine ke naam ke saath. */
+    private static function fullDate(string $ymd, string $lang): string
+    {
+        $c = Carbon::parse($ymd);
+
+        return $c->day . ' ' . self::MONTH_FULL[$lang][$c->month - 1];
+    }
+
+    private const MONTH_FULL = [
+        'english'  => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+        'gujarati' => ['જાન્યુઆરી', 'ફેબ્રુઆરી', 'માર્ચ', 'એપ્રિલ', 'મે', 'જૂન', 'જુલાઈ', 'ઑગસ્ટ', 'સપ્ટેમ્બર', 'ઑક્ટોબર', 'નવેમ્બર', 'ડિસેમ્બર'],
+        'hindi'    => ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+    ];
+
+    /** Sade Sati / Dhaiya scene ki pill. */
+    private const PHASE_LABEL = [
+        'hindi'    => ['sade_sati_1' => 'साढ़ेसाती · पहला चरण', 'sade_sati_2' => 'साढ़ेसाती · दूसरा चरण', 'sade_sati_3' => 'साढ़ेसाती · अंतिम चरण', 'dhaiya' => 'शनि की ढैय्या'],
+        'english'  => ['sade_sati_1' => 'Sade Sati · Phase 1', 'sade_sati_2' => 'Sade Sati · Phase 2', 'sade_sati_3' => 'Sade Sati · Last phase', 'dhaiya' => 'Shani Dhaiya'],
+        'gujarati' => ['sade_sati_1' => 'સાડાસાતી · પહેલો તબક્કો', 'sade_sati_2' => 'સાડાસાતી · બીજો તબક્કો', 'sade_sati_3' => 'સાડાસાતી · છેલ્લો તબક્કો', 'dhaiya' => 'શનિની નાની પનોતી'],
+    ];
 
     private static function toneOf(int $points): string
     {
@@ -287,6 +482,9 @@ class VarshphalService
             'best_months'    => self::bestMonths($rashi, $lang),
             'best_months_en' => self::bestMonths($rashi, 'english'),
             'scenes'         => self::scenes($rashi, $lang),
+            // Opening: aadhi rashiyon me poori kundli ke grah, aadhi me kshetra ke icon (har video ek jaisi nahi)
+            'intro_style'    => $rashi % 2 === 0 ? 'planets' : 'areas',
+            'jan1'           => array_map(fn ($sign) => self::house($rashi, $sign), self::JAN1),
         ];
     }
 

@@ -28,6 +28,7 @@ window.KundliEngine = (function () {
         ketu:    { c: '#7a4b2a', t: '#fff',    hindi: 'के', english: 'Ke', gujarati: 'કે', name: { hindi: 'केतु', english: 'Ketu', gujarati: 'કેતુ' }, emoji: '☄️' },
         shukra:  { c: '#d2467e', t: '#fff',    hindi: 'शु', english: 'Ve', gujarati: 'શુ', name: { hindi: 'शुक्र', english: 'Shukra (Venus)', gujarati: 'શુક્ર' }, emoji: '💖' },
         mangal:  { c: '#c0392b', t: '#fff',    hindi: 'मं', english: 'Ma', gujarati: 'મં', name: { hindi: 'मंगल', english: 'Mangal (Mars)', gujarati: 'મંગળ' }, emoji: '🔴' },
+        budh:    { c: '#2f8a4f', t: '#fff',    hindi: 'बु', english: 'Me', gujarati: 'બુ', name: { hindi: 'बुध', english: 'Budh (Mercury)', gujarati: 'બુધ' }, emoji: '🟢' },
         surya:   { c: '#e0791d', t: '#fff',    hindi: 'सू', english: 'Su', gujarati: 'સૂ', name: { hindi: 'सूर्य', english: 'Surya (Sun)', gujarati: 'સૂર્ય' }, emoji: '☀️' },
         chandra: { c: '#e3e9f7', t: '#2d3a5a', hindi: 'चं', english: 'Mo', gujarati: 'ચં', name: { hindi: 'चंद्र', english: 'Chandra (Moon)', gujarati: 'ચંદ્ર' }, emoji: '🌙' },
     };
@@ -46,7 +47,8 @@ window.KundliEngine = (function () {
             moon: 'Moon sign', bestMonths: 'Best months', upay: 'Remedy',
             ask: 'Which rashi are you? Comment 👇',
             note: '* Transits per Lahiri (Vedic) calculation · for information only',
-            rahuKetu: 'Rahu-Ketu',
+            rahuKetu: 'Rahu-Ketu', eclipse: 'Solar Eclipse', twoTasks: 'Two easy steps',
+            golden: 'Best window of the year', caution: 'Time to be careful',
             coverYear: `Horoscope ${api.YEAR}`, coverHook: 'How will your whole year go? 👇',
         },
         hindi: {
@@ -56,7 +58,8 @@ window.KundliEngine = (function () {
             moon: 'चंद्र राशि', bestMonths: 'शुभ महीने', upay: 'उपाय',
             ask: 'आपकी राशि कौन सी है? कमेंट करें 👇',
             note: '* लाहिरी गणना पर आधारित गोचर · केवल जानकारी हेतु',
-            rahuKetu: 'राहु-केतु',
+            rahuKetu: 'राहु-केतु', eclipse: 'सूर्य ग्रहण', twoTasks: 'दो आसान काम',
+            golden: 'सबसे सुनहरी खिड़की', caution: 'सावधानी का समय',
             coverYear: `वर्षफल ${api.YEAR}`, coverHook: 'पूरा साल कैसा रहेगा? 👇',
         },
         gujarati: {
@@ -66,13 +69,17 @@ window.KundliEngine = (function () {
             moon: 'ચંદ્ર રાશિ', bestMonths: 'શુભ મહિના', upay: 'ઉપાય',
             ask: 'તમારી રાશિ કઈ છે? કમેન્ટ કરો 👇',
             note: '* લાહિરી ગણતરી આધારિત ગોચર · ફક્ત માહિતી માટે',
-            rahuKetu: 'રાહુ-કેતુ',
+            rahuKetu: 'રાહુ-કેતુ', eclipse: 'સૂર્ય ગ્રહણ', twoTasks: 'બે સરળ કામ',
+            golden: 'વર્ષનો સૌથી સારો સમય', caution: 'સાવધાનીનો સમય',
             coverYear: `વર્ષફળ ${api.YEAR}`, coverHook: 'આખું વર્ષ કેવું જશે? 👇',
         },
     };
     const L = lang => TEXT[LK(lang)];
-    const sceneTitle = (s, lang) => s.id === 'rahu_ketu' ? L(lang).rahuKetu : PLANET[s.planets[0].planet].name[LK(lang)];
-    const sceneEmoji = s => PLANET[s.planets[0].planet].emoji;
+    const AREA_EMOJI = { career: '💼', money: '💰', health: '🩺', love: '💕', relations: '💍' };
+    const sceneTitle = (s, lang) => s.kind === 'timeline' ? ((AREAS.find(a => a[0] === s.area) || [, , {}])[2][LK(lang)] || s.area)
+        : s.kind === 'eclipse' ? L(lang).eclipse
+        : s.id === 'rahu_ketu' ? L(lang).rahuKetu : PLANET[s.planets[0].planet].name[LK(lang)];
+    const sceneEmoji = s => s.kind === 'timeline' ? (AREA_EMOJI[s.area] || '📅') : s.kind === 'eclipse' ? '🌑' : PLANET[s.planets[0].planet].emoji;
     const segments = it => [it.intro, ...it.scenes.map(s => s.line), it.outro].map(s => K.str(s).trim() || '…');
 
     // ---------- Easing ----------
@@ -454,6 +461,11 @@ window.KundliEngine = (function () {
     }
 
     // ---------- Scenes ----------
+    // Opening ke "kshetra" style me har kshetra ka ghar + icon (Kanya reel jaisa)
+    const AREA_MARKS = [[11, 'money', 'rupee'], [10, 'career', 'bag'], [6, 'health', 'plus'], [5, 'love', 'heart'], [7, 'relations', 'rings']];
+    const areaColor = key => (AREAS.find(a => a[0] === key) || [, '#b06a1c'])[1];
+    const PLANET_ORDER = ['surya', 'mangal', 'budh', 'guru', 'shukra', 'shani', 'rahu', 'ketu'];
+
     function drawIntro(ctx, it, local) {
         const Lx = L(it.lang);
         header(ctx, Lx.title(it), Lx.sub(it), null, 'good', local / 0.5);
@@ -473,24 +485,148 @@ window.KundliEngine = (function () {
             ctx.restore();
         }
         chart(ctx, it, (local - 0.3) / 1.3, clamp((local - 1.2) / 0.5));
-        highlight(ctx, 1, 'good', clamp((local - 1.7) / 0.5) * 0.55);
-        const pos = layout(null).chandra;
+
+        if (it.intro_style === 'areas') {
+            // Har kshetra ka ghar halke rang + icon ke saath ek-ek karke
+            AREA_MARKS.forEach(([h, key, icon], k) => {
+                const a = clamp((local - 1.9 - k * 0.3) / 0.4);
+                if (a <= 0) return;
+                const col = areaColor(key);
+                ctx.save();
+                ctx.globalAlpha = a * 0.16;
+                ctx.beginPath();
+                HOUSES[h].forEach((p, i) => { const [x, y] = P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+                ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+                ctx.restore();
+                const [cx, cy] = P(centroid(h));
+                ctx.save();
+                ctx.translate(cx, cy); ctx.scale(easeBack(a), easeBack(a));
+                chipIcon(ctx, icon, 0, 0, 24, col);
+                ctx.restore();
+            });
+        } else {
+            // 1 January ki poori kundli — grah ek-ek karke apni jagah
+            const sc = { planets: PLANET_ORDER.filter(p => it.jan1 && it.jan1[p]).map(p => ({ planet: p, house: it.jan1[p] })) };
+            const pos = layout(sc);
+            sc.planets.forEach((p, k) => {
+                const [x, y] = pos[p.planet];
+                token(ctx, p.planet, x, y, 0.82 * easeBack((local - 1.9 - k * 0.22) / 0.4), it.lang);
+            });
+        }
+
+        highlight(ctx, 1, 'good', clamp((local - 1.7) / 0.5) * 0.45);
+        const pos = it.intro_style === 'areas' ? layout(null).chandra
+            : layout({ planets: PLANET_ORDER.filter(p => it.jan1 && it.jan1[p]).map(p => ({ planet: p, house: it.jan1[p] })) }).chandra;
         token(ctx, 'chandra', pos[0], pos[1], easeBack((local - 1.5) / 0.45), it.lang, clamp((local - 1.6) / 0.6));
         pill(ctx, Lx.moon, pos[0], pos[1] - 78, { bg: '#5b6b9a', size: 26, scale: easeBack((local - 1.9) / 0.4) });
     }
 
+    /** Bindu-rekha (dashed) a→b; p (0-1) tak hi; arrow=true ho to ant me teer. */
+    function dashedPath(ctx, pts, p, color, arrow = false) {
+        if (p <= 0) return;
+        // pts = [[x,y], [cx,cy], [x2,y2]] quadratic; sample karke p tak
+        const q = t => [
+            (1 - t) * (1 - t) * pts[0][0] + 2 * (1 - t) * t * pts[1][0] + t * t * pts[2][0],
+            (1 - t) * (1 - t) * pts[0][1] + 2 * (1 - t) * t * pts[1][1] + t * t * pts[2][1],
+        ];
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.setLineDash([4, 14]);
+        ctx.beginPath();
+        const n = 40;
+        for (let i = 0; i <= n * p; i++) { const [x, y] = q(i / n); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (arrow && p >= 0.98) {
+            const [x1, y1] = q(0.93), [x2, y2] = q(1);
+            const ang = Math.atan2(y2 - y1, x2 - x1);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x2 + Math.cos(ang) * 6, y2 + Math.sin(ang) * 6);
+            ctx.lineTo(x2 - Math.cos(ang - 0.5) * 26, y2 - Math.sin(ang - 0.5) * 26);
+            ctx.lineTo(x2 - Math.cos(ang + 0.5) * 26, y2 - Math.sin(ang + 0.5) * 26);
+            ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    /** Paisa-ghar me ₹ ke sikke uchhalte hain (Kanya reel jaisa). */
+    function coins(ctx, x, y, t) {
+        if (t <= 0 || t > 2.6) return;
+        for (let k = 0; k < 9; k++) {
+            const r1 = Math.sin(k * 12.9898) * 43758.5453 % 1, r2 = Math.sin(k * 78.233) * 12345.678 % 1;
+            const vx = (Math.abs(r1) - 0.5) * 260, vy = 380 + Math.abs(r2) * 260;
+            const tt = Math.max(0, t - k * 0.06);
+            const cx = x + vx * tt, cy = y - vy * tt + 520 * tt * tt;
+            const a = clamp(1.4 - tt * 0.6);
+            if (a <= 0 || tt <= 0) continue;
+            ctx.save();
+            ctx.globalAlpha = a;
+            const g = ctx.createRadialGradient(cx - 6, cy - 6, 2, cx, cy, 22);
+            g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#d99a1e');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#b07812'; ctx.lineWidth = 2.5; ctx.stroke();
+            ctx.fillStyle = '#7a4d05'; ctx.font = K.font(24); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('₹', cx, cy + 1);
+            ctx.restore();
+        }
+    }
+
+    /** Sade Sati: kundli ki upar wali rekha par 12-1-2 ghar ke upar ①②③, abhi wala bhara. */
+    function sadeSatiMarks(ctx, phase, a) {
+        if (a <= 0) return;
+        const marks = [[12, 0.75, 1, 'sade_sati_1'], [1, 0.5, 2, 'sade_sati_2'], [2, 0.25, 3, 'sade_sati_3']];
+        ctx.save();
+        ctx.globalAlpha *= a;
+        ctx.strokeStyle = '#3b4a8c'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
+        ctx.beginPath(); ctx.moveTo(X0 + 0.25 * S, Y0); ctx.lineTo(X0 + 0.75 * S, Y0); ctx.stroke();
+        ctx.setLineDash([]);
+        marks.forEach(([, fx, n, key]) => {
+            const on = key === phase, x = X0 + fx * S;
+            ctx.fillStyle = on ? '#3b4a8c' : '#ffffff';
+            ctx.strokeStyle = '#3b4a8c'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(x, Y0, on ? 26 : 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = on ? '#ffffff' : '#3b4a8c';
+            ctx.font = K.font(on ? 28 : 24); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(String(n), x, Y0 + 1);
+        });
+        ctx.restore();
+    }
+
     function drawScene(ctx, it, j, local) {
-        const s = it.scenes[j], prev = j > 0 ? it.scenes[j - 1] : null;
-        header(ctx, sceneTitle(s, it.lang), s.date, s.pill, s.tone, local / 0.35, s.planets[0].planet);
+        const s = it.scenes[j];
+        // Timeline scene ke grah kundli par nahi — unke baad wala scene naye sire se
+        const prevRaw = j > 0 ? it.scenes[j - 1] : null;
+        const prev = prevRaw && prevRaw.kind !== 'timeline' ? prevRaw : null;
+        const fx = s.effects || {};
+        const eclipse = s.kind === 'eclipse';
+        header(ctx, sceneTitle(s, it.lang), s.date, s.pill, s.tone, local / 0.35, eclipse ? 'surya' : s.planets[0].planet);
         chart(ctx, it, 1, 1);
 
         const pulse = 0.85 + 0.15 * Math.sin(local * 3.2);
-        s.houses.forEach(h => highlight(ctx, h, s.tone, clamp((local - 0.45) / 0.5) * pulse));
+        const lit = eclipse ? [s.planets[0].house] : s.houses;
+        lit.forEach(h => highlight(ctx, h, s.tone, clamp((local - 0.45) / 0.5) * pulse));
+        if (fx.sadesati && fx.sadesati !== 'dhaiya') {
+            [12, 1, 2].forEach(h => { if (!lit.includes(h)) highlight(ctx, h, 'mixed', clamp((local - 0.6) / 0.5) * 0.35); });
+        }
 
         const now = layout(s), before = layout(prev);
+        // Rahu-Ketu aksh-rekha (grahan me bhi)
+        if (fx.axis && now.rahu && now.ketu) {
+            dashedPath(ctx, [now.rahu, [(now.rahu[0] + now.ketu[0]) / 2, (now.rahu[1] + now.ketu[1]) / 2], now.ketu], clamp((local - 0.7) / 0.7), 'rgba(74,74,90,0.55)');
+        }
+        // Guru ki drishti — teer + us ghar par halki roshni
+        if (fx.drishti) {
+            const [tx, ty] = P(centroid(fx.drishti));
+            const [gx, gy] = now[s.planets[0].planet];
+            const p = clamp((local - 1.3) / 0.9);
+            if (p > 0.6) highlight(ctx, fx.drishti, 'good', clamp((p - 0.6) / 0.4) * 0.6 * pulse);
+            dashedPath(ctx, [[gx, gy], [(gx + tx) / 2 + (gy - ty) * 0.25, (gy + ty) / 2 - (gx - tx) * 0.25], [tx, ty]], p, '#b7791f', true);
+        }
+
         // Pichhle scene ke grah jo ab nahi hain — chhote hokar gayab
         (prev ? prev.planets : []).forEach(p => {
-            if (!s.planets.some(q => q.planet === p.planet)) {
+            if (!s.planets.some(q => q.planet === p.planet) && before[p.planet]) {
                 const [x, y] = before[p.planet];
                 token(ctx, p.planet, x, y, 1 - easeOut(local / 0.3), it.lang);
             }
@@ -512,6 +648,28 @@ window.KundliEngine = (function () {
             token(ctx, p.planet, x, y, sc, it.lang, clamp((local - 0.6) / 0.5));
         });
 
+        // 🌑 Grahan: Surya ke upar kaala chandra sarakta hai, chaaron or sunehri prabha
+        if (eclipse && now.surya) {
+            const [sx, sy] = now.surya;
+            const e = easeInOut((local - 0.9) / 1.2);
+            if (e > 0) {
+                ctx.save();
+                const halo = ctx.createRadialGradient(sx, sy, 30, sx, sy, 120);
+                halo.addColorStop(0, `rgba(255,190,80,${0.55 * e})`); halo.addColorStop(1, 'rgba(255,190,80,0)');
+                ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, 120, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#1c1b22';
+                ctx.beginPath(); ctx.arc(sx + (1 - e) * 70, sy - (1 - e) * 20, 42, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        }
+        // Rahu ka teer — door ki yatra (kundli se bahar ki or)
+        if (fx.arrow && now.rahu) {
+            const [rx, ry] = now.rahu, cxm = X0 + S / 2, cym = Y0 + S / 2;
+            const len = Math.hypot(rx - cxm, ry - cym) || 1, ux = (rx - cxm) / len, uy = (ry - cym) / len;
+            dashedPath(ctx, [[rx + ux * 50, ry + uy * 50], [rx + ux * 110 + uy * 30, ry + uy * 110 - ux * 30], [rx + ux * 175, ry + uy * 175]], clamp((local - 1.1) / 0.6), '#3b4a8c', true);
+        }
+        if (fx.sadesati && fx.sadesati !== 'dhaiya') sadeSatiMarks(ctx, fx.sadesati, clamp((local - 0.8) / 0.4));
+
         // Badge + tick pehle grah ke upar
         const [bx, by] = now[s.planets[0].planet];
         if (s.tone === 'good') tick(ctx, bx + 38, by - 34, easeBack((local - 0.95) / 0.35));
@@ -519,53 +677,149 @@ window.KundliEngine = (function () {
             const B = BADGE[b];
             if (!B) return;
             const yy = by - 82 - i * 56;
-            pill(ctx, B[LK(it.lang)], clamp(bx, 170, W - 170), Math.max(Y0 + 20, yy),
+            pill(ctx, B[LK(it.lang)], clamp(bx, 170, W - 170), Math.max(Y0 + 40, yy),
                 { bg: B.c, size: 26, scale: easeBack((local - 1.0 - i * 0.15) / 0.4) });
         });
+        if (fx.coins) coins(ctx, bx, by, local - 1.1);
 
         const T = TONE[s.tone] || TONE.mixed;
         const res = K.str(s.result).trim();
         if (res) pill(ctx, `${T.icon}  ${res}`, W / 2, Y.result, { bg: T.pill, size: 40, padX: 34, scale: easeBack((local - 1.2) / 0.4) });
     }
 
+    /** 📅 Timeline: bada kshetra ka naam, 12 mahine ki patti par sunehri/laal khidki, upar grah ⬇, tags. */
+    function drawTimeline(ctx, it, j, local) {
+        const s = it.scenes[j], Lx = L(it.lang);
+        const area = AREAS.find(a => a[0] === s.area) || AREAS[1];
+        const good = s.tone !== 'hard';
+        const col = good ? '#b7791f' : '#b4493c';
+        header(ctx, area[2][LK(it.lang)], good ? Lx.golden : Lx.caution, null, s.tone, local / 0.35);
+
+        const x0 = 150, x1 = W - 90, by = 860, months = s.months || [];
+        const doy = d => { const t = new Date(d + 'T00:00:00Z'); return (t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000; };
+        const fx = d => x0 + (x1 - x0) * doy(d) / 365;
+        const a = clamp((local - 0.25) / 0.5);
+
+        ctx.save();
+        ctx.globalAlpha *= a;
+        // Patti + mahine
+        ctx.strokeStyle = C.line; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x0, by); ctx.lineTo(x1, by); ctx.stroke();
+        ctx.fillStyle = C.brown; ctx.font = K.font(30); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(api.YEAR), x0 - 18, by);
+        ctx.textAlign = 'center';
+        months.forEach((mname, k) => {
+            const x = x0 + (x1 - x0) * (k + 0.5) / 12;
+            ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * k / 12, by - 12); ctx.lineTo(x0 + (x1 - x0) * k / 12, by + 12); ctx.stroke();
+            ctx.fillStyle = C.brown; ctx.font = K.font(26, '400');
+            K.fitOneLine(ctx, mname, (x1 - x0) / 12 - 4, 26, 16, '400');
+            ctx.fillText(mname, x, by + 72); // dabbe ke neeche, takraaye nahi
+        });
+        ctx.restore();
+
+        // Khidki (badhti hui) + tarikh
+        if (s.range) {
+            const xa = fx(s.range[0]), xb = fx(s.range[1]);
+            const g = easeOut((local - 0.7) / 0.7);
+            if (g > 0) {
+                ctx.save();
+                ctx.fillStyle = good ? 'rgba(233,169,42,0.35)' : 'rgba(180,73,60,0.25)';
+                ctx.strokeStyle = col; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.roundRect(xa, by - 34, Math.max(8, (xb - xa) * g), 68, 14); ctx.fill(); ctx.stroke();
+                ctx.restore();
+                ctx.save();
+                ctx.globalAlpha *= clamp((local - 1.2) / 0.4);
+                ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                K.fitOneLine(ctx, s.date, W - 160, 36, 24);
+                ctx.fillText(s.date, clamp((xa + xb) / 2, 260, W - 260), by + 140);
+                ctx.restore();
+                // Grah upar se aata hai + chhota teer
+                const pl = s.planets[0].planet, px = (xa + xb) / 2;
+                const drop = easeBack((local - 0.9) / 0.5);
+                token(ctx, pl, px, by - 170 + (1 - drop) * -80, drop, it.lang, 0.6);
+                if (drop > 0.9) {
+                    ctx.save();
+                    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 5;
+                    const bob = Math.sin(local * 5) * 6;
+                    ctx.beginPath(); ctx.moveTo(px, by - 115 + bob); ctx.lineTo(px, by - 70 + bob); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(px - 14, by - 82 + bob); ctx.lineTo(px, by - 60 + bob); ctx.lineTo(px + 14, by - 82 + bob); ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
+
+        // Tags (do chhote shabd)
+        (s.tags || []).slice(0, 2).forEach((t, k, arr) => {
+            const x = W / 2 + (k - (arr.length - 1) / 2) * 300;
+            pill(ctx, t, x, 1160, { bg: 'rgba(255,253,248,0.95)', fg: col, border: col, size: 38, padX: 36, scale: easeBack((local - 1.6 - k * 0.2) / 0.4) });
+        });
+
+        const res = K.str(s.result).trim();
+        const T = TONE[s.tone] || TONE.mixed;
+        if (res) pill(ctx, `${T.icon}  ${res}`, W / 2, Y.result, { bg: T.pill, size: 40, padX: 34, scale: easeBack((local - 1.9) / 0.4) });
+    }
+
+    /** Din ke hisaab se upay card ka icon. */
+    function dayIcon(day) {
+        const d = String(day || '').toLowerCase();
+        const map = [
+            [['रवि', 'ravi', 'sun', 'રવિ'], '☀️'], [['सोम', 'som', 'mon', 'સોમ'], '🌙'], [['मंगल', 'mangal', 'tue', 'મંગળ'], '🚩'],
+            [['बुध', 'budh', 'wed', 'બુધ'], '🌿'], [['गुरु', 'guru', 'brihas', 'thu', 'ગુરુ'], '🌼'], [['शुक्र', 'shukra', 'fri', 'શુક્ર'], '🪷'],
+            [['शनि', 'shani', 'sat', 'શનિ'], '🪐'],
+        ];
+        const hit = map.find(([keys]) => keys.some(k => d.includes(k)));
+        return hit ? hit[1] : '🙏';
+    }
+
+    /** Outro: "उपाय — दो आसान काम" cards (din + icon + ✓), phir shubh mahine aur sawaal. */
     function drawOutro(ctx, it, local) {
         const Lx = L(it.lang);
-        header(ctx, Lx.title(it), Lx.sub(it), null, 'good', 1);
-        ctx.save();
-        ctx.globalAlpha = 1 - 0.85 * easeOut(local / 0.5);
-        chart(ctx, it, 1, 1);
-        ctx.restore();
+        header(ctx, Lx.upay, Lx.twoTasks, null, 'good', local / 0.4);
+        const cards = (it.upay_cards && it.upay_cards.length ? it.upay_cards : [{ day: '', text: K.str(it.upay) }]).slice(0, 2);
+        const cw = W - 220, ch = 190;
+        cards.forEach((c, k) => {
+            const a = easeOut((local - 0.3 - k * 0.35) / 0.45);
+            if (a <= 0) return;
+            const y = 560 + k * 230 + (1 - a) * 40;
+            ctx.save();
+            ctx.globalAlpha *= a;
+            ctx.fillStyle = 'rgba(255,252,246,0.97)'; ctx.strokeStyle = k ? 'rgba(59,74,140,0.35)' : 'rgba(194,65,122,0.35)'; ctx.lineWidth = 3;
+            ctx.shadowColor = 'rgba(90,60,20,0.15)'; ctx.shadowBlur = 22;
+            ctx.beginPath(); ctx.roundRect(110, y - ch / 2, cw, ch, 30); ctx.fill();
+            ctx.shadowColor = 'transparent'; ctx.stroke();
+            ctx.font = '84px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(dayIcon(c.day), 210, y + 4);
+            ctx.textAlign = 'left';
+            const tx = 290, tw = cw - 290;
+            if (c.day) {
+                ctx.fillStyle = C.ink; K.fitOneLine(ctx, c.day, tw, 54, 30);
+                ctx.fillText(c.day, tx, y - 30);
+                ctx.fillStyle = k ? '#3b4a8c' : '#c2417a'; K.fitOneLine(ctx, c.text, tw, 38, 22);
+                ctx.fillText(c.text, tx, y + 34);
+            } else {
+                ctx.fillStyle = C.ink;
+                K.fitOneLine(ctx, c.text, tw, 40, 22);
+                ctx.fillText(c.text, tx, y);
+            }
+            ctx.restore();
+            tick(ctx, 110 + cw - 50, y - ch / 2 + 46, easeBack((local - 0.8 - k * 0.35) / 0.35));
+        });
 
-        const a = easeOut((local - 0.15) / 0.5), dy = (1 - a) * 60;
-        if (a <= 0) return;
-        ctx.save();
-        ctx.globalAlpha *= a;
-        ctx.translate(0, dy);
-        ctx.fillStyle = 'rgba(255,251,243,0.96)'; ctx.strokeStyle = C.frame; ctx.lineWidth = 3;
-        ctx.shadowColor = 'rgba(90,60,20,0.18)'; ctx.shadowBlur = 30;
-        ctx.beginPath(); ctx.roundRect(X0 - 16, Y0 - 16, S + 32, S + 32, 40); ctx.fill();
-        ctx.shadowColor = 'transparent'; ctx.stroke();
-        ctx.restore();
-
-        // Panel ke andar: rank · shubh mahine · upay · sawaal (barabar doori par)
-        pill(ctx, Lx.rank(it.rank), W / 2, Y0 + 80 + dy, { bg: '#e9a92a', fg: '#4a2a05', size: 38, padX: 34, alpha: a });
-        ctx.save();
-        ctx.globalAlpha *= a;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = C.orange; ctx.font = K.font(42);
-        ctx.fillText('📅 ' + Lx.bestMonths, W / 2, Y0 + 220 + dy);
-        ctx.fillStyle = C.ink;
-        K.fitDraw(ctx, it.best_months, W / 2, Y0 + 305 + dy, { maxW: S - 100, maxH: 150, size: 60, minSize: 30, lineHeight: 1.25 });
-        ctx.strokeStyle = 'rgba(160,130,90,0.35)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(X0 + 120, Y0 + 405 + dy); ctx.lineTo(X0 + S - 120, Y0 + 405 + dy); ctx.stroke();
-        ctx.fillStyle = C.orange; ctx.font = K.font(42);
-        ctx.fillText('🙏 ' + Lx.upay, W / 2, Y0 + 480 + dy);
-        ctx.fillStyle = C.ink;
-        K.fitDraw(ctx, K.str(it.upay).trim() || '—', W / 2, Y0 + 610 + dy, { maxW: S - 100, maxH: 220, size: 50, minSize: 26, lineHeight: 1.3 });
-        ctx.fillStyle = C.brown;
-        K.fitOneLine(ctx, Lx.ask, S - 80, 42, 22);
-        ctx.fillText(Lx.ask, W / 2, Y0 + 790 + dy);
-        ctx.restore();
+        const b = easeOut((local - 1.3) / 0.5);
+        if (b > 0) {
+            ctx.save();
+            ctx.globalAlpha *= b;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = C.orange; ctx.font = K.font(40);
+            ctx.fillText('📅 ' + Lx.bestMonths, W / 2, 1060);
+            ctx.fillStyle = C.ink;
+            K.fitOneLine(ctx, it.best_months, W - 200, 56, 30);
+            ctx.fillText(it.best_months, W / 2, 1135);
+            ctx.restore();
+        }
+        pill(ctx, Lx.ask, W / 2, 1260, { bg: C.brown, size: 38, padX: 40, scale: easeBack((local - 1.7) / 0.4) });
     }
 
     /** Ek frame: t (sec) par poora drawing (ctx pehle se 1080×1920 scale par). */
@@ -580,7 +834,11 @@ window.KundliEngine = (function () {
 
         // Chips: intro me dheere aate hain (koi bhara nahi), scene me us scene ka kshetra bhara
         if (seg === 0) { chips(ctx, it.lang, null, clamp((local - 0.8) / 0.5)); drawIntro(ctx, it, local); }
-        else if (seg <= it.scenes.length) { chips(ctx, it.lang, it.scenes[seg - 1].area || null); drawScene(ctx, it, seg - 1, local); }
+        else if (seg <= it.scenes.length) {
+            const s = it.scenes[seg - 1];
+            chips(ctx, it.lang, s.area || null);
+            (s.kind === 'timeline' ? drawTimeline : drawScene)(ctx, it, seg - 1, local);
+        }
         else { chips(ctx, it.lang, null); drawOutro(ctx, it, local); }
 
         if (subtitles) karaoke(ctx, segs[seg], local, dur);
@@ -662,7 +920,8 @@ window.KundliEngine = (function () {
         ctx.restore();
 
         // Neeche sawaal
-        pill(ctx, Lx.coverHook, W / 2, 1735, { bg: C.brown, size: 42, padX: 44 });
+        // Har rashi ka apna hook (AI, ganit ke strongest scenes se) — na ho to aam sawaal
+        pill(ctx, K.str(it.hook).trim() ? K.str(it.hook).trim() + ' 👇' : Lx.coverHook, W / 2, 1735, { bg: C.brown, size: 42, padX: 44 });
         footer(ctx, it);
     }
 

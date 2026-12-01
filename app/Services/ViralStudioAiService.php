@@ -520,9 +520,8 @@ PROMPT;
 
             return 'Rashi ' . ($i + 1) . ": {$r['rashi_key']} ({$r['name_en']}) — luck rank {$r['rank']} of 12."
                 . ($r['shani_note'] ? " Shani status: {$r['shani_note']}." : '')
-                . " Best months (computed): {$r['best_months_en']}.\n{$scenes}";
+                . " Best months (computed): {$r['best_months_en']}. It has exactly " . count($r['scenes']) . " scenes:\n{$scenes}";
         })->implode("\n\n");
-        $sceneCount = count($rashis[0]['scenes'] ?? []);
 
         // Har bhasha ka apna udaharan + lipi ka niyam — warna model Hindi/English/Bengali mila deta hai
         [$example, $scriptRule] = match ($language) {
@@ -544,18 +543,21 @@ How to read: tone "good" = clearly favourable, "mixed" = some effort/care needed
 For every rashi return:
 - `rashi`: the English key exactly as given.
 - `intro`: voiceover for the opening scene, 14-24 words: greet the sign by name, say {$year} ranks number <rank> among the luckiest signs and the year's main theme.
-- `scenes`: exactly {$sceneCount} objects, same order as the scenes listed, each with:
+- `hook`: the year's headline promise for this sign in 4-9 words, based on its strongest scenes (e.g. "marriage and money: the best months" / "career breakthrough after June"), no emoji.
+- `scenes`: exactly as many objects as that rashi's scenes listed, same order, each with:
     - `result`: 2-6 word outcome shown on screen (e.g. {$example}), no emoji, no full stop.
-    - `line`: voiceover 14-24 words. Name the planet and the house in plain words ("Shani is in your sixth house…"), mention the date window naturally if it is not the whole year, say what changes in daily life, and END with the same idea as `result`.
+    - `line`: voiceover 14-24 words. Name the planet and the house in plain words ("Shani is in your sixth house…"), mention the date window naturally if it is not the whole year, say what changes in daily life, and END with the same idea as `result`. For a TIMELINE scene speak about that life area and its date window instead of a house.
+    - `tags`: only for TIMELINE scenes — 2 very short words (1-2 words each) shown as chips, e.g. opportunities or things to avoid in that window; otherwise an empty array.
 - `outro`: voiceover 18-28 words: the best months (use the computed ones), one FREE simple remedy, and a warm closing line asking them to tell their goals for {$year} in the comments.
 - `upay`: the same remedy in 5-12 words (mantra, Saturday/Thursday charity, feeding birds or cows, lamp under peepal). Never gemstones, paid puja or anything to buy.
+- `upay_cards`: exactly 2 objects {`day`, `text`} — two easy free remedies for this sign (one can match `upay`); `day` = weekday name, `text` = 2-5 words (e.g. day "Friday", text "Maa Lakshmi puja"), in the output language.
 - `caption`: 1-2 short lines for the post (the main theme of the year), max 2 emojis. Never ask to like, share, tag, follow or "comment YES".
 - `question`: one genuine question for the comments, 6-12 words.
 - `hashtags`: 6-9 hashtags: the sign name, #varshphal{$year}, #horoscope{$year}, #rashifal, language tags. No #viral/#trending.
 Voiceover text is read aloud by TTS: write dates in a speakable way, no emoji, no symbols like arrows or dots.
 No fear-mongering, no death/accident/disease predictions, no guarantees.
 
-Return ONLY a raw JSON array of {$count} objects with keys: `rashi`, `intro`, `scenes`, `outro`, `upay`, `caption`, `question`, `hashtags`.
+Return ONLY a raw JSON array of {$count} objects with keys: `rashi`, `hook`, `intro`, `scenes`, `outro`, `upay`, `upay_cards`, `caption`, `question`, `hashtags`.
 PROMPT;
 
         // Lipi jaancho — galat bhasha/lipi aaye to ek baar saaf chetavni ke saath dobara; phir bhi galat to error
@@ -581,6 +583,12 @@ PROMPT;
                 'intro'    => trim((string) ($ai['intro'] ?? '')),
                 'outro'    => trim((string) ($ai['outro'] ?? '')),
                 'upay'     => trim((string) ($ai['upay'] ?? '')),
+                'hook'     => trim((string) ($ai['hook'] ?? '')),
+                'upay_cards' => array_values(array_filter(array_map(
+                    fn ($c) => is_array($c) && trim((string) ($c['text'] ?? '')) !== ''
+                        ? ['day' => trim((string) ($c['day'] ?? '')), 'text' => trim((string) $c['text'])] : null,
+                    array_slice(is_array($ai['upay_cards'] ?? null) ? $ai['upay_cards'] : [], 0, 2)
+                ))),
                 'caption'  => trim((string) ($ai['caption'] ?? '')),
                 'question' => trim((string) ($ai['question'] ?? '')),
                 'hashtags' => collect($tags)->map(fn ($t) => trim((string) $t))->filter()
@@ -588,6 +596,10 @@ PROMPT;
                 'scenes'   => array_map(fn ($j) => [
                     'result' => trim((string) ($aiScenes[$j]['result'] ?? '')),
                     'line'   => trim((string) ($aiScenes[$j]['line'] ?? '')),
+                    'tags'   => array_values(array_slice(array_filter(array_map(
+                        fn ($t) => trim((string) $t),
+                        is_array($aiScenes[$j]['tags'] ?? null) ? $aiScenes[$j]['tags'] : []
+                    ), 'strlen'), 0, 2)),
                 ], array_keys($r['scenes'])),
             ];
         }

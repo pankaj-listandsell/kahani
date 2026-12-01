@@ -109,6 +109,7 @@ class VarshphalController extends Controller
                     unset($scene['ai']);
                     $scene['result'] = $script['scenes'][$j]['result'] ?? '';
                     $scene['line'] = $script['scenes'][$j]['line'] ?? '';
+                    $scene['tags'] = $script['scenes'][$j]['tags'] ?? []; // sirf timeline scene me
                 }
                 unset($scene);
                 unset($script['scenes'], $script['rashi']);
