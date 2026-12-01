@@ -60,6 +60,21 @@ class VarshphalController extends Controller
         return view('admin.varshphal.show', compact('story', 'cards'));
     }
 
+    /** Auto-post kram: roz kitni Varshphal video, aur kitne baje se pehle nahi. */
+    public function schedule(Request $request)
+    {
+        $data = $request->validate([
+            'vp_per_day'    => ['required', 'integer', 'between:0,6'],
+            'vp_not_before' => ['nullable', 'date_format:H:i'],
+        ]);
+        Setting::putFor(auth()->id(), 'vp_per_day', (string) $data['vp_per_day']);
+        Setting::putFor(auth()->id(), 'vp_not_before', $data['vp_not_before'] ?? '');
+
+        return back()->with('success', $data['vp_per_day'] > 0
+            ? "Varshphal auto-post: roz {$data['vp_per_day']} video, Mesh → Meen kram me."
+            : 'Varshphal auto-post band.');
+    }
+
     public function destroy(Story $story, InstagramService $instagram)
     {
         abort_unless($story->type === self::TYPE, 404);

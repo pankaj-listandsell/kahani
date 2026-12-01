@@ -22,6 +22,44 @@
         @include('admin.partials._reel_settings')
     </div>
 
+    {{-- Auto-post kram --}}
+    @php
+        $vpUid = auth()->id();
+        $vpNext = collect(['instagram' => 'ig_status', 'facebook' => 'fb_status', 'youtube' => 'yt_status'])
+            ->map(function ($col) use ($cards) {
+                $order = array_map('strtolower', \App\Services\VarshphalService::RASHIS);
+                $c = $cards->filter(fn ($c) => $c->{$col} === null)
+                    ->sortBy(function ($c) use ($order) {
+                        preg_match('#^cards/vp-([a-z]+)-#', (string) $c->image_path, $rm);
+                        return array_search($rm[1] ?? '', $order, true);
+                    })->first();
+                preg_match('#^cards/vp-([a-z]+)-#', (string) $c?->image_path, $rm);
+                return $c ? ucfirst($rm[1] ?? '?') : '✅ sab ho gayi';
+            });
+    @endphp
+    <form method="POST" action="{{ route('admin.varshphal.schedule') }}"
+          class="mb-6 bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-end gap-4 text-sm">
+        @csrf
+        <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">📅 Roz kitni video (har platform)</label>
+            <select name="vp_per_day" class="border border-slate-300 rounded-lg px-3 py-1.5">
+                @foreach ([0 => 'Band', 1 => '1 (recommended)', 2 => '2 (peak: 25 Dec–7 Jan)', 3 => '3'] as $v => $l)
+                    <option value="{{ $v }}" @selected((int) \App\Models\Setting::getFor($vpUid, 'vp_per_day', '1') === $v)>{{ $l }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">⏰ Is time se pehle nahi</label>
+            <input type="time" name="vp_not_before" value="{{ \App\Models\Setting::getFor($vpUid, 'vp_not_before', '') }}"
+                   class="border border-slate-300 rounded-lg px-3 py-1.5">
+        </div>
+        <button class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold">Save</button>
+        <p class="w-full text-xs text-slate-500">
+            Videos <b>Mesh → Meen kram</b> me jaati hain (caption ki "अगला वर्षफल" line se mel). Post auto-post ke window/slot me hi hota hai.
+            Agli: 📸 {{ $vpNext['instagram'] }} · 📘 {{ $vpNext['facebook'] }} · ▶️ {{ $vpNext['youtube'] }}
+        </p>
+    </form>
+
     @if ($cards->isEmpty())
         <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">Koi card nahi.</div>
     @else
@@ -84,7 +122,7 @@
             </form>
         @endforeach
 
-        <p class="text-xs text-slate-400 mt-4">Har video ek rashi ka kundli varshphal hai (awaaz video me hi hai — Reel Audio setting iss par asar nahi karti). Auto-post inhe baaki content ke saath random order me reel ki tarah post karta hai. Kisi rashi ki video dobara banani ho to studio se "🎬 Video banao" — purani (agar post nahi hui) badal jaayegi.</p>
+        <p class="text-xs text-slate-400 mt-4">Har video ek rashi ka kundli varshphal hai (awaaz video me hi hai — Reel Audio setting iss par asar nahi karti). Auto-post inhe Mesh → Meen kram me, upar di gayi roz ki limit ke saath, reel ki tarah post karta hai. Kisi rashi ki video dobara banani ho to studio se "🎬 Video banao" — purani (agar post nahi hui) badal jaayegi.</p>
     @endif
 </div>
 

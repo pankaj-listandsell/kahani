@@ -249,6 +249,11 @@ class YoutubeAutoPost extends Command
             return $rashi;
         }
 
+        // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
+        if ($vp = Story::nextVarshphalCard($userId, 'youtube', 'yt_status')) {
+            return $vp;
+        }
+
         $randomPool = []; // shayari/joke/quote/quiz — random order me post honge
         // 🔯 Channel sirf jyotish ka (default ON): rashifal/panchang upar aa chuke, yahan sirf Varshphal video
         $onlyAstro = Setting::getFor($userId, 'yt_only_astro', '1') === '1';
@@ -260,7 +265,7 @@ class YoutubeAutoPost extends Command
             if ($onlyAstro && ! in_array($story->type, self::ASTRO_TYPES, true)) {
                 continue;
             }
-            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang'], true)) {
+            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang', 'varshphal'], true)) {
                 continue; // upar nextRashifalShortPart() / nextRashifalCard() sambhalte hain — doosre din ka kabhi nahi
             }
             $isCollection = $story->isCollection();

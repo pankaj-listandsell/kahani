@@ -189,6 +189,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('varshphal/generate', [VarshphalController::class, 'generate'])->name('varshphal.generate');
     Route::post('varshphal/voice', [VarshphalController::class, 'voice'])->name('varshphal.voice');
     Route::post('varshphal/save', [VarshphalController::class, 'save'])->name('varshphal.save');
+    Route::post('varshphal/schedule', [VarshphalController::class, 'schedule'])->name('varshphal.schedule');
     Route::get('varshphal/{story}', [VarshphalController::class, 'show'])->name('varshphal.show');
     Route::delete('varshphal/{story}', [VarshphalController::class, 'destroy'])->name('varshphal.destroy');
 

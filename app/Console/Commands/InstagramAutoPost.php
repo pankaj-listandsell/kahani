@@ -190,6 +190,11 @@ class InstagramAutoPost extends Command
             return $rashi;
         }
 
+        // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
+        if ($vp = Story::nextVarshphalCard($userId, 'instagram', 'ig_status')) {
+            return $vp;
+        }
+
         $stories = Story::where('status', 'published')
             ->where('user_id', $userId)
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards'])
@@ -202,7 +207,7 @@ class InstagramAutoPost extends Command
             if (! $story->targetsPlatform('instagram')) {
                 continue; // ye story Instagram ke liye target nahi
             }
-            if (in_array($story->type, ['rashifal', 'panchang'], true)) {
+            if (in_array($story->type, ['rashifal', 'panchang', 'varshphal'], true)) {
                 continue; // upar nextRashifalCard() sambhalta hai — doosre din ka rashifal kabhi nahi
             }
             $isCollection = $story->isCollection();

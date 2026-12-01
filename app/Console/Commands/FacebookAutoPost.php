@@ -241,6 +241,11 @@ class FacebookAutoPost extends Command
             return $rashi;
         }
 
+        // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
+        if ($vp = Story::nextVarshphalCard($userId, 'facebook', 'fb_status')) {
+            return $vp;
+        }
+
         $stories = Story::where('status', 'published')
             ->where('user_id', $userId)
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
@@ -253,7 +258,7 @@ class FacebookAutoPost extends Command
             if (! $story->targetsPlatform('facebook')) {
                 continue; // ye story Facebook ke liye target nahi
             }
-            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang'], true)) {
+            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang', 'varshphal'], true)) {
                 continue; // upar nextJob() sambhalta hai — doosre din ka rashifal kabhi nahi
             }
             $isCollection = $story->isCollection();
