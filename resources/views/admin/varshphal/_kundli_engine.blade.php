@@ -80,9 +80,9 @@ window.KundliEngine = (function () {
     const easeBack = t => { t = clamp(t); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 
     // ---------- Kundli geometry (North Indian) ----------
-    // Layout (1920 height): rashi tag 150 · title 250 · date 340 · pill 420 · kundli 500–1380 · result 1475 · subtitle 1600–1700 · brand 1810
+    // Layout (1920 height): rashi tag 150 · title 250 · date 340 · pill 420 · kundli 500–1380 · result 1475 · subtitle 1600–1700 · note 1800
     const S = 880, X0 = (W - S) / 2, Y0 = 500;
-    const Y = { tag: 150, title: 255, date: 342, pill: 420, result: 1475, sub: 1610, brand: 1812, note: 1856 };
+    const Y = { tag: 150, title: 255, date: 342, pill: 420, result: 1475, sub: 1610, note: 1800 };
 
     // Upar ke chips — scene ka kshetra bhar jaata hai (reference reel jaisa)
     const AREAS = [
@@ -444,16 +444,10 @@ window.KundliEngine = (function () {
         ctx.restore();
     }
 
-    function footer(ctx, it, brand) {
-        ctx.save();
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(91,58,30,0.55)';
-        K.fitOneLine(ctx, `— ${brand} —`, W - 200, 30, 20, '400');
-        ctx.fillText(`— ${brand} —`, W / 2, Y.brand);
-        ctx.fillStyle = 'rgba(91,58,30,0.45)';
-        K.fitOneLine(ctx, L(it.lang).note, W - 120, 24, 16, '400');
-        ctx.fillText(L(it.lang).note, W / 2, Y.note);
-        ctx.restore();
+    /** Neeche ek saaf, padhne layak note-pill (page ka naam nahi — sirf jaankari ka strot). */
+    function footer(ctx, it) {
+        const note = 'ⓘ  ' + L(it.lang).note.replace(/^\*\s*/, '');
+        pill(ctx, note, W / 2, Y.note, { bg: 'rgba(255,250,240,0.9)', fg: '#6b4a2b', border: 'rgba(160,125,80,0.45)', size: 30, padX: 34 });
     }
 
     // ---------- Scenes ----------
@@ -572,7 +566,7 @@ window.KundliEngine = (function () {
     }
 
     /** Ek frame: t (sec) par poora drawing (ctx pehle se 1080×1920 scale par). */
-    function frame(ctx, it, timing, t, brand, { subtitles = true } = {}) {
+    function frame(ctx, it, timing, t, { subtitles = true } = {}) {
         background(ctx);
         const segs = segments(it), st = timing.starts;
         let seg = 0;
@@ -587,7 +581,7 @@ window.KundliEngine = (function () {
         else { chips(ctx, it.lang, null); drawOutro(ctx, it, local); }
 
         if (subtitles) karaoke(ctx, segs[seg], local, dur);
-        footer(ctx, it, brand);
+        footer(ctx, it);
     }
 
     function prep(ctx, canvas) {
@@ -604,20 +598,20 @@ window.KundliEngine = (function () {
         return { seconds: t, starts };
     }
 
-    function drawAt(canvas, it, t, brand) {
+    function drawAt(canvas, it, t) {
         const ctx = canvas.getContext('2d');
         prep(ctx, canvas);
-        frame(ctx, it, estimateTiming(segments(it)), t, brand, { subtitles: false });
+        frame(ctx, it, estimateTiming(segments(it)), t, { subtitles: false });
     }
 
-    function coverDataUrl(it, brand) {
+    function coverDataUrl(it) {
         const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
-        drawAt(c, it, 3.4, brand);
+        drawAt(c, it, 3.4);
         return c.toDataURL('image/jpeg', 0.9);
     }
 
     /** Canvas par live preview (awaaz ho to uske saath sync). */
-    function play(canvas, it, timing, brand, audioUrl, onEnd) {
+    function play(canvas, it, timing, audioUrl, onEnd) {
         const ctx = canvas.getContext('2d');
         const total = timing.seconds + 0.9;
         const audio = audioUrl ? new Audio(audioUrl) : null;
@@ -628,14 +622,14 @@ window.KundliEngine = (function () {
             stopped = true;
             cancelAnimationFrame(raf);
             audio?.pause();
-            drawAt(canvas, it, 3.2, brand);
+            drawAt(canvas, it, 3.2);
             onEnd && onEnd();
         };
         const loop = () => {
             const t = audio && !audio.paused ? audio.currentTime : (performance.now() - t0) / 1000;
             if (t >= total || (audio && audio.ended && t >= timing.seconds)) { stop(); return; }
             prep(ctx, canvas);
-            frame(ctx, it, timing, t, brand);
+            frame(ctx, it, timing, t);
             raf = requestAnimationFrame(loop);
         };
         loop();
@@ -643,7 +637,7 @@ window.KundliEngine = (function () {
     }
 
     /** Poori video → Blob (MP4 via WebCodecs; warna webm via MediaRecorder). Awaaz server jodta hai. */
-    async function encode(it, timing, brand, onProgress) {
+    async function encode(it, timing, onProgress) {
         const canvas = document.createElement('canvas');
         canvas.width = 720; canvas.height = 1280;
         const ctx = canvas.getContext('2d', { alpha: false });
@@ -668,7 +662,7 @@ window.KundliEngine = (function () {
                 for (let i = 0; i < n; i++) {
                     if (err) throw err;
                     prep(ctx, canvas);
-                    frame(ctx, it, timing, i / FPS, brand);
+                    frame(ctx, it, timing, i / FPS);
                     const vf = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
                     enc.encode(vf, { keyFrame: i % (FPS * 2) === 0 });
                     vf.close();
@@ -697,7 +691,7 @@ window.KundliEngine = (function () {
             const loop = () => {
                 const t = (performance.now() - t0) / 1000;
                 prep(ctx, canvas);
-                frame(ctx, it, timing, Math.min(t, total), brand);
+                frame(ctx, it, timing, Math.min(t, total));
                 onProgress && onProgress(Math.min(99, Math.round(100 * t / total)));
                 if (t >= total) { resolve(); return; }
                 requestAnimationFrame(loop);

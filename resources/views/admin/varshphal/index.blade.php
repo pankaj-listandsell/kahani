@@ -53,7 +53,7 @@
             </div>
             <div id="rashiGrid" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2"></div>
         </div>
-        <div class="grid sm:grid-cols-3 gap-4">
+        <div class="grid sm:grid-cols-2 gap-4">
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🌐 Language</label>
                 <select id="language" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium">
@@ -63,11 +63,6 @@
                     <option value="gujarati">ગુજરાતી (Gujarati)</option>
                     <option value="english">English</option>
                 </select>
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🏷 Page / Brand Name</label>
-                <input id="brand" type="text" maxlength="30" placeholder="e.g. QuoteNest"
-                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium">
             </div>
             <div class="flex items-end">
                 <button id="genBtn" class="w-full bg-gradient-to-r from-orange-600 to-rose-600 hover:from-orange-700 hover:to-rose-700 text-white font-bold py-2 px-4 rounded-lg shadow transition">
@@ -183,9 +178,6 @@
     el('pickTop').addEventListener('click', () => setPicks(i => RANK[i] <= 3));
     setPicks(i => RANK[i] <= 3);
 
-    try { el('brand').value = localStorage.getItem('salahBrand') || ''; } catch (e) {}
-    el('brand').addEventListener('input', () => { try { localStorage.setItem('salahBrand', el('brand').value); } catch (e) {} });
-    const brand = () => el('brand').value.trim() || 'QuoteNest';
 
     const progress = (text, pct) => {
         el('progressBox').classList.toggle('hidden', text === null);
@@ -302,7 +294,7 @@
             cv.className = 'w-full aspect-[9/16] rounded-lg';
             slot.appendChild(cv);
             it._canvas = cv;
-            E.drawAt(cv, it, 3.2, brand()); // poster: intro ka poora bana frame
+            E.drawAt(cv, it, 3.2); // poster: intro ka poora bana frame
         }
 
         // Live preview: awaaz bani ho to uske saath, warna andaaze ke timing par chup-chaap
@@ -312,7 +304,7 @@
             if (it._player) { it._player.stop(); return; }
             const timing = it.voice || E.estimateTiming(segments(it));
             playBtn.textContent = '■ Stop';
-            it._player = E.play(it._canvas, it, timing, brand(), it.voice ? it.voice.url : null, () => {
+            it._player = E.play(it._canvas, it, timing, it.voice ? it.voice.url : null, () => {
                 it._player = null;
                 playBtn.textContent = '▶ Preview';
             });
@@ -337,7 +329,7 @@
             ta.addEventListener('input', () => {
                 set(ta.value);
                 it.voice = null;
-                if (it._canvas) E.drawAt(it._canvas, it, 3.2, brand());
+                if (it._canvas) E.drawAt(it._canvas, it, 3.2);
             });
             fields.appendChild(wrap);
         };
@@ -366,10 +358,10 @@
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
             }
             await K.ensureFonts();
-            const blob = await E.encode(it, it.voice, brand(), pct => it._status(`🎬 Animation video ban rahi hai… ${pct}%`));
+            const blob = await E.encode(it, it.voice, pct => it._status(`🎬 Animation video ban rahi hai… ${pct}%`));
 
             it._status('💾 Awaaz jod kar save ho raha hai…');
-            const cover = E.coverDataUrl(it, brand());
+            const cover = E.coverDataUrl(it);
             const fd = new FormData();
             fd.append('video', blob, `vp-${it.rashi_key}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
             fd.append('cover', cover);
