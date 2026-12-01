@@ -293,6 +293,29 @@ class InstagramService
     /**
      * Card image ko REEL (video) ki tarah publish karo.
      */
+    /**
+     * Bani-banayi video wala card → Reel aur/ya Story. Button aur schedule (cron) dono yahi use karte hain.
+     *
+     * @return array{0: bool, 1: string}  [sab theek?, message]
+     */
+    public function postPrebuilt(PartCard $card, bool $reel, bool $story): array
+    {
+        if ($reel) {
+            $this->postReel($card, (string) $card->ig_caption, story: $story);
+        } else {
+            $this->postStoryVideo($card);
+        }
+
+        $msg = $reel ? 'Reel Instagram par post ho gayi ✅' : '';
+        if ($story) {
+            $msg .= ($msg ? ' · ' : '') . ($this->lastStoryId
+                ? ($reel ? 'Story bhi lag gayi ✅' : 'Story lag gayi ✅')
+                : 'Story nahi lagi ⚠ (log dekhiye)');
+        }
+
+        return [$this->lastStoryId !== null || ! $story, $msg];
+    }
+
     /** Pichhli postReel/postStoryVideo me bani Story ka media id (null = story nahi gayi). */
     public ?string $lastStoryId = null;
 

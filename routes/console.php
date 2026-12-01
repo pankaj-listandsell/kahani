@@ -19,6 +19,9 @@ Schedule::command('instagram:auto-post')->everyMinute()->withoutOverlapping(30);
 // auto-post ON hai, time-window me hai, aur slot due hai.
 Schedule::command('youtube:auto-post')->everyMinute()->withoutOverlapping(30);
 
+// ⏰ Varshphal studio se schedule ki hui apni video (Reel/Story) — samay aate hi post
+Schedule::command('instagram:post-scheduled')->everyMinute()->withoutOverlapping(30)->runInBackground();
+
 // Facebook Page auto-post (photo/reel) — IG jaisa hi.
 Schedule::command('facebook:auto-post')->everyMinute()->withoutOverlapping(30);
 

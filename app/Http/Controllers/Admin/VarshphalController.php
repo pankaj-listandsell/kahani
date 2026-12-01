@@ -72,7 +72,8 @@ class VarshphalController extends Controller
             'caption' => ['nullable', 'string', 'max:2200'],
             'reel'    => ['nullable', 'boolean'],
             'story'   => ['nullable', 'boolean'],
-        ]);
+            'schedule_at' => ['nullable', 'date', 'after:now'],
+        ], ['schedule_at.after' => 'Schedule ka samay aage ka hona chahiye.']);
         $reel = $request->boolean('reel');
         $story = $request->boolean('story');
         if (! $reel && ! $story) {
@@ -133,24 +134,52 @@ class VarshphalController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        // ⏰ Schedule: queue me daalo, cron (instagram:post-scheduled) us waqt post karega
+        if (! empty($data['schedule_at'])) {
+            $at = \Illuminate\Support\Carbon::parse($data['schedule_at'], config('app.timezone'));
+            $queue = self::customQueue(auth()->id());
+            $queue[] = ['card' => $card->id, 'at' => $at->toIso8601String(), 'reel' => $reel, 'story' => $story];
+            usort($queue, fn ($a, $b) => strcmp($a['at'], $b['at']));
+            Setting::putFor(auth()->id(), self::QUEUE_KEY, json_encode($queue));
+
+            return back()->with('success', '⏰ Schedule ho gaya: ' . $at->format('d M Y, h:i A') . ' par Instagram par jaayegi'
+                . ' (server ka cron chalna zaroori hai).');
+        }
+
         try {
-            if ($reel) {
-                $instagram->postReel($card, $caption, story: $story);
-            } else {
-                $instagram->postStoryVideo($card);
-            }
+            [$ok, $msg] = $instagram->postPrebuilt($card, $reel, $story);
         } catch (\Throwable $e) {
             return back()->with('error', 'Instagram par post nahi hua: ' . $e->getMessage());
         }
 
-        $msg = $reel ? 'Reel Instagram par post ho gayi ✅' : '';
-        if ($story) {
-            $msg .= ($msg ? ' · ' : '') . ($instagram->lastStoryId
-                ? ($reel ? 'Story bhi lag gayi ✅' : 'Story lag gayi ✅')
-                : 'Story nahi lagi ⚠ (log dekhiye)');
+        return back()->with($ok ? 'success' : 'error', $msg);
+    }
+
+    public const QUEUE_KEY = 'custom_post_queue';
+
+    /** Schedule ki hui apni videos: [{card, at, reel, story}] (samay ke kram me). */
+    public static function customQueue(int $userId): array
+    {
+        return json_decode((string) Setting::getFor($userId, self::QUEUE_KEY, '[]'), true) ?: [];
+    }
+
+    /** Schedule ki hui video cancel — card aur uski files bhi hata do. */
+    public function cancelCustom(int $card, InstagramService $instagram)
+    {
+        $queue = self::customQueue(auth()->id());
+        $left = array_values(array_filter($queue, fn ($q) => (int) $q['card'] !== $card));
+        if (count($left) === count($queue)) {
+            return back()->with('error', 'Ye schedule nahi mila (shayad post ho chuka).');
+        }
+        Setting::putFor(auth()->id(), self::QUEUE_KEY, json_encode($left));
+        if ($c = \App\Models\PartCard::find($card)) {
+            if ($c->part?->story?->user_id === auth()->id() && ! $c->isPosted()) {
+                $instagram->deleteMediaFiles($c);
+                $c->delete();
+            }
         }
 
-        return back()->with($instagram->lastStoryId || ! $story ? 'success' : 'error', $msg);
+        return back()->with('success', 'Schedule cancel ho gaya.');
     }
 
     /** Auto-post kram: roz kitni Varshphal video, aur kitne baje se pehle nahi. */
