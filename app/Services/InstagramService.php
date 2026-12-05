@@ -373,17 +373,20 @@ class InstagramService
                 }
             }
 
-            // 3) REELS container banao
-            $create = Http::asForm()->post($this->apiBase() . '/' . $this->nodeId() . '/media', $params);
-
-            if (! $create->successful() || ! $create->json('id')) {
-                throw new \RuntimeException($create->json('error.message') ?? 'Reel container create failed.');
+            // 3-4) REELS container banao aur processing hone tak wait karo. Instagram ERROR de to
+            //      wo container bekaar hai (kabhi publish nahi hota) — naya banakar ek baar aur,
+            //      is baar bina cover ke (kharab cover bhi ERROR deta hai).
+            try {
+                $containerId = $this->processedReelContainer($params);
+            } catch (\RuntimeException $e) {
+                if ($e->getCode() !== self::CONTAINER_ERROR) {
+                    throw $e;
+                }
+                Log::warning('IG reel: container ERROR, naye container se dobara', ['card' => $card->id, 'error' => $e->getMessage()]);
+                sleep(5);
+                unset($params['cover_url']);
+                $containerId = $this->processedReelContainer($params);
             }
-
-            $containerId = $create->json('id');
-
-            // 4) Instagram ke processing hone tak wait karo (status poll)
-            $this->waitUntilFinished($containerId);
 
             // 5) Publish
             $mediaId = $this->publishContainer($containerId, retry: true);
@@ -557,6 +560,23 @@ class InstagramService
         }
     }
 
+    /** waitUntilFinished ki exception ka code jab Instagram khud container ko ERROR bole (timeout nahi). */
+    protected const CONTAINER_ERROR = 1;
+
+    /** Reel container banao, FINISHED hone tak ruko, uski id do. */
+    protected function processedReelContainer(array $params): string
+    {
+        $create = Http::asForm()->post($this->apiBase() . '/' . $this->nodeId() . '/media', $params);
+
+        if (! $create->successful() || ! $create->json('id')) {
+            throw new \RuntimeException($create->json('error.message') ?? 'Reel container create failed.');
+        }
+
+        $this->waitUntilFinished($create->json('id'));
+
+        return $create->json('id');
+    }
+
     /**
      * Container ko FINISHED hone tak poll karo (reels/video ke liye).
      */
@@ -582,7 +602,12 @@ class InstagramService
                 $detail = $status->json('status')
                     ?: ($status->json('error.message') ?: json_encode($status->json()));
 
-                throw new \RuntimeException('Instagram ne video reject ki: ' . $detail);
+                // Kabhi Instagram sirf "ERROR" likhta hai, wajah ka code nahi deta
+                if ($detail === 'ERROR') {
+                    $detail = 'ERROR (Instagram ne wajah nahi batayi)';
+                }
+
+                throw new \RuntimeException('Instagram ne video reject ki: ' . $detail, self::CONTAINER_ERROR);
             }
         }
 

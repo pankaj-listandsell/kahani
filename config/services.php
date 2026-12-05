@@ -67,6 +67,12 @@ return [
         'key' => env('PIXABAY_KEY'),
     ],
 
+    // Pollinations (AI tasveer) — bina key: 1 tasveer / 45 sec + watermark (crop ho jaata hai).
+    // Key (https://enter.pollinations.ai) daalne par seema hat jaati hai.
+    'pollinations' => [
+        'key' => env('POLLINATIONS_KEY'),
+    ],
+
     // Instagram comment auto-reply webhook (Meta App dashboard → Webhooks).
     // verify_token: wahi jo Meta dashboard me "Verify Token" me daala.
     // app_secret:   App secret — har webhook POST ka signature isi se verify hota hai.

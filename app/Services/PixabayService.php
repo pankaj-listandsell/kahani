@@ -87,12 +87,52 @@ class PixabayService
             $out[] = [
                 'id'      => (int) ($hit['id'] ?? 0),
                 'preview' => (string) ($hit['previewURL'] ?? $full),
-                'full'    => (string) $full,
+                // CDN wala bada size pehle: pixabay.com/get/… wale link ek saath kai download par 429 dete hain
+                'full'    => self::cdnLarge((string) ($hit['previewURL'] ?? '')) ?? (string) $full,
                 'tags'    => (string) ($hit['tags'] ?? ''),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * Preview URL (cdn.pixabay.com/…_150.jpg) se usi tasveer ka bada CDN size (…_1280.jpg).
+     * CDN par rate-limit nahi lagta; preview kisi aur shakal ka ho to null.
+     */
+    private static function cdnLarge(string $previewUrl): ?string
+    {
+        return preg_match('#^https://cdn\.pixabay\.com/.+_150\.[a-z]+$#i', $previewUrl)
+            ? preg_replace('/_150(\.[a-z]+)$/i', '_1280$1', $previewUrl)
+            : null;
+    }
+
+    /**
+     * Image laao. CDN ka _1280 na mile (chhoti tasveer) to _960_720, phir _640; 429 (bahut tez) par
+     * thoda ruk kar ek baar aur. Kuch na mile to null.
+     */
+    private function fetchImage(string $url): ?\Illuminate\Http\Client\Response
+    {
+        $candidates = [$url];
+        if (preg_match('#^https://cdn\.pixabay\.com/.+_1280\.[a-z]+$#i', $url)) {
+            $candidates[] = preg_replace('/_1280(\.[a-z]+)$/i', '_960_720$1', $url);
+            $candidates[] = preg_replace('/_1280(\.[a-z]+)$/i', '_640$1', $url);
+        }
+
+        foreach ($candidates as $candidate) {
+            for ($try = 0; $try < 2; $try++) {
+                $res = Http::timeout(60)->get($candidate);
+                if ($res->status() !== 429) {
+                    break;
+                }
+                sleep(3);
+            }
+            if ($res->successful() && str_starts_with((string) $res->header('Content-Type'), 'image/') && strlen($res->body()) >= 1000) {
+                return $res;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -121,16 +161,13 @@ class PixabayService
             throw new \RuntimeException('Sirf Pixabay ki image download ho sakti hai.');
         }
 
-        $res = Http::timeout(60)->get($url);
+        $res = $this->fetchImage($url);
 
-        if (! $res->successful() || ! str_starts_with((string) $res->header('Content-Type'), 'image/')) {
+        if ($res === null) {
             throw new \RuntimeException('Image download nahi hui. Dusri image try karein.');
         }
 
         $bytes = $res->body();
-        if (strlen($bytes) < 1000) {
-            throw new \RuntimeException('Image kharab lagi. Dusri image try karein.');
-        }
 
         $ext  = str_contains((string) $res->header('Content-Type'), 'png') ? 'png' : 'jpg';
         $path = trim($folder, '/') . '/' . Str::uuid() . '.' . $ext;

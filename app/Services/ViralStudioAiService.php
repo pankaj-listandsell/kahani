@@ -525,9 +525,9 @@ PROMPT;
 
         // Har bhasha ka apna udaharan + lipi ka niyam — warna model Hindi/English/Bengali mila deta hai
         [$example, $scriptRule] = match ($language) {
-            'gujarati' => ['"કમાણી વધશે"', 'Gujarati script (ગુજરાતી લિપિ) ONLY. No Hindi/Devanagari, no Bengali, no English words. Planet names in Gujarati too (શનિ, ગુરુ, રાહુ, કેતુ, શુક્ર, મંગળ, સૂર્ય, ચંદ્ર).'],
-            'english'  => ['"Earnings will grow"', 'English (Latin letters) ONLY. Keep Vedic words like Shani, Guru, Rahu, Ketu, Sade Sati in Latin letters. No Devanagari or other scripts.'],
-            default    => ['"कमाई बढ़ेगी"', 'Hindi in Devanagari script ONLY. No English words, no Gujarati, no Bengali script.'],
+            'gujarati' => ['"કમાણી વધવાના યોગ"', 'Gujarati script (ગુજરાતી લિપિ) ONLY. No Hindi/Devanagari, no Bengali, no English words. Planet names in Gujarati too (શનિ, ગુરુ, રાહુ, કેતુ, શુક્ર, મંગળ, સૂર્ય, ચંદ્ર).'],
+            'english'  => ['"Earnings may grow"', 'English (Latin letters) ONLY. Keep Vedic words like Shani, Guru, Rahu, Ketu, Sade Sati in Latin letters. No Devanagari or other scripts.'],
+            default    => ['"कमाई बढ़ने के योग"', 'Hindi in Devanagari script ONLY. No English words, no Gujarati, no Bengali script.'],
         };
 
         $prompt = <<<PROMPT
@@ -543,7 +543,7 @@ How to read: tone "good" = clearly favourable, "mixed" = some effort/care needed
 For every rashi return:
 - `rashi`: the English key exactly as given.
 - `intro`: voiceover for the opening scene, 14-24 words: greet the sign by name, say {$year} ranks number <rank> among the luckiest signs and the year's main theme.
-- `hook`: the year's headline promise for this sign in 4-9 words, based on its strongest scenes (e.g. "marriage and money: the best months" / "career breakthrough after June"), no emoji.
+- `hook`: the year's main theme for this sign in 4-9 words, based on its strongest scenes, worded as a possibility and never as a promise (e.g. "good signs for career after June" / "a favourable time for marriage talks"), no emoji.
 - `scenes`: exactly as many objects as that rashi's scenes listed, same order, each with:
     - `result`: 2-6 word outcome shown on screen (e.g. {$example}), no emoji, no full stop.
     - `line`: voiceover 14-24 words. Name the planet and the house in plain words ("Shani is in your sixth house…"), mention the date window naturally if it is not the whole year, say what changes in daily life, and END with the same idea as `result`. For a TIMELINE scene speak about that life area and its date window instead of a house.
@@ -557,6 +557,7 @@ For every rashi return:
 Voiceover text is read aloud by TTS: write dates in a speakable way, no emoji, no symbols like arrows or dots.
 `caption` and `question` are read, not spoken: write the year as digits ({$year}), never in words.
 No fear-mongering, no death/accident/disease predictions, no guarantees.
+In EVERY text (intro, hook, result, line, outro, caption) describe outcomes as possibilities ("may", "good signs for", "योग", "સંકેત"), never as certain. Never promise money, a job, marriage or success.
 
 Return ONLY a raw JSON array of {$count} objects with keys: `rashi`, `hook`, `intro`, `scenes`, `outro`, `upay`, `upay_cards`, `caption`, `question`, `hashtags`.
 PROMPT;
@@ -677,6 +678,258 @@ PROMPT;
 
                     return 'Rashi ' . ($i + 1) . " {$field}: " . array_key_first($counts);
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /* ===================================================================
+     |  🎬 ANIMATED KATHA (topic → poori animation wali reel)
+     * =================================================================== */
+
+    /** Animation engine ke paas jo cheezein bani hain — AI sirf inme se chunta hai. */
+    public const TOON_STYLES = ['mandir', 'granth', 'countdown', 'dos'];
+    public const TOON_EFFECTS = ['none', 'petals', 'sparkles', 'rays', 'embers', 'bubbles', 'confetti', 'ripple'];
+    public const TOON_ENTRIES = ['pop', 'slide', 'flip', 'zoom', 'fade', 'spin'];
+    public const TOON_THEMES = ['night', 'saffron', 'crimson', 'forest'];
+    public const TOON_SETTINGS = ['temple', 'nature'];
+    public const TOON_HEROES = ['shivling', 'diya', 'kalash', 'tulsi', 'om', 'book', 'lotus'];
+    public const TOON_ACTIONS = ['none', 'offer', 'pray'];
+    /** Inhi par dhara chadhana sahi lagta hai — diya/kitaab/om par nahi. */
+    public const TOON_POURABLE = ['shivling', 'tulsi', 'kalash'];
+    public const TOON_ICONS = ['family', 'heart', 'coins', 'health', 'lotus', 'om', 'book', 'shield', 'star', 'home', 'sun', 'meditate', 'drop', 'flame'];
+    public const TOON_COLORS = ['water', 'milk', 'ghee', 'honey', 'red', 'green', 'purple', 'orange', 'pink', 'sky'];
+
+    /**
+     * Topic → Animated Katha script (intro, overview, N item scenes, outro + caption).
+     * $source = pehle bani script (doosri bhasha) — di ho to wahi baat is bhasha me (anuvaad),
+     * taaki Hindi aur English video ek jaisi hon.
+     */
+    public function generateToonKatha(string $topic, string $language = 'hindi', int $count = 5, ?array $source = null): array
+    {
+        $count = max(3, min(8, $count));
+        $langPrompt = $this->langPrompt($language);
+        $scriptRule = $language === 'gujarati'
+            ? 'Gujarati script (ગુજરાતી લિપિ) ONLY — natural spoken Gujarati. No Hindi/Devanagari, no English words, no Roman letters.'
+            : ($language === 'english'
+            ? 'natural, simple ENGLISH sentences (Latin letters) ONLY — real English grammar and words, NOT Hindi written in Roman letters (wrong: "Shivling par jal chadhane se man shaant hota hai"; right: "Offering water on the Shivling is believed to calm the mind"). Only names and sacred terms (Shivling, Rudra Samhita, puja, abhishek) stay as they are. No Devanagari.'
+            : 'Hindi in Devanagari script ONLY. No English words, no Roman letters.');
+        $lists = 'style: ' . implode('|', self::TOON_STYLES)
+            . "\neffect: " . implode('|', self::TOON_EFFECTS)
+            . "\nentry: " . implode('|', self::TOON_ENTRIES)
+            . "\ntheme: " . implode('|', self::TOON_THEMES)
+            . "\nsetting: " . implode('|', self::TOON_SETTINGS)
+            . "\nhero: " . implode('|', self::TOON_HEROES)
+            . "\naction: " . implode('|', self::TOON_ACTIONS)
+            . "\nicon: " . implode('|', self::TOON_ICONS)
+            . "\ncolor: " . implode('|', self::TOON_COLORS);
+
+        $schema = <<<SCHEMA
+Return ONLY one raw JSON object with keys:
+- `title`: 2-5 word title shown on a scroll banner (e.g. "श्री शिव महापुराण").
+- `subtitle`: 2-4 word subtitle under it (e.g. "अभिषेक रहस्य").
+- `tag`: 1-3 word category label shown on top (e.g. "शिव पुराण").
+- `style`: the video's animation style, pick what fits the CONTENT best:
+    "mandir" = temple scene for puja / abhishek / offering topics;
+    "granth" = an old holy book whose pages turn — when the content comes from a scripture, katha, mantra or teachings;
+    "countdown" = big numbers and sliding cards — numbered tips, habits, benefits, facts;
+    "dos" = do / don't cards with ✓ and ✗ — rules where some things should be done and some avoided.
+- `theme`, `setting`, `hero`, `action`: one value each from the lists below. hero = the main object in the middle of the scene (pick the one that fits the topic best).
+  action = whether a priest appears in the item scenes: "offer" ONLY when the topic is literally about pouring/offering something onto a Shivling, Tulsi or Kalash (abhishek, jal chadhana); "pray" when the topic is about worship or prayer; "none" for everything else (rules, habits, facts, stories, remedies, health, festivals). When unsure use "none".
+- `image_query`: 1-4 simple ENGLISH words to search a stock-photo site for the main picture of the whole topic (a concrete thing, e.g. "shivling", "diya lamp", "tulsi plant").
+- `hook`: 4-9 words for the thumbnail, makes people stop scrolling, no emoji.
+- `intro`: voiceover 12-22 words — a curiosity hook that opens the topic.
+- `source`: 1-4 word heading for the overview scene (where the knowledge comes from, e.g. "रुद्र संहिता"), or "" if not about a text.
+- `overview`: voiceover 12-22 words introducing the list of {$count}.
+- `items`: exactly {$count} objects, each:
+    - `name`: 2-4 words shown on screen (e.g. "जल की धारा").
+    - `result`: 2-5 words outcome shown on screen.
+    - `line`: voiceover 14-24 words explaining this item and its traditional meaning.
+    - `icon`: from the icon list — the picture that best shows `result`.
+    - `color`: from the color list — the colour of what is offered (water=blue, milk=white, ghee=gold…) or the mood.
+    - `image_query`: 1-4 simple ENGLISH words to search a stock-photo site for a real picture of THIS item (a concrete object or scene). Always include the topic's main subject word so the search stays on topic (e.g. for a Tulsi topic: "tulsi leaves", "tulsi diya"; for Shivling: "shivling milk"). Never a deity's name alone.
+    - `highlight`: 1-2 important words copied exactly from `line` (they glow gold in subtitles).
+    - `effect`: from the effect list — a background animation that matches this item's mood (petals = devotion/beauty, sparkles = blessing/magic, rays = divine/energy, embers = fire/diya/power, bubbles = water/calm/health, confetti = joy/festival, ripple = peace/meditation). Use different effects across items.
+    - `entry`: from the entry list — how the picture appears. Vary it across items.
+    - `kind`: "do" if this item is something to DO, "dont" if it is something to AVOID (important for style "dos").
+- `outro`: voiceover 14-26 words: a short summary and a genuine question asking viewers which one they choose, in the comments.
+- `question`: the same question in 5-10 words, for the screen.
+- `caption`: 1-2 short lines for the post, max 2 emojis. Never ask to like, share, follow, tag or "comment YES".
+- `hashtags`: 5-8 relevant hashtags. No #viral/#trending/#fyp.
+
+Allowed values:
+{$lists}
+SCHEMA;
+
+        if ($source) {
+            $json = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Translate this reel script into {$langPrompt}. LANGUAGE RULE: every text value must be in {$scriptRule}
+Translate the meaning into proper sentences for an English-speaking viewer — do not transliterate the Hindi.
+Keep the same meaning, the same number of items and the same values for style, theme, setting, hero, action, icon, color, image_query, effect, entry and kind.
+`highlight` words must be copied exactly from the translated `line`. Hashtags may be in English.
+Keep the careful wording: traditions are beliefs ("it is believed", "according to tradition"), never certain promises.
+
+{$json}
+
+{$schema}
+PROMPT;
+        } else {
+            $prompt = <<<PROMPT
+You write short, warm, accurate animated explainer reels for Indian audiences in {$langPrompt}.
+LANGUAGE RULE (most important): every text value must be in {$scriptRule}
+Topic: {$topic}
+
+Content rules:
+- Stay true to the topic and to well-known tradition. If you are not sure that a scripture says something, do not name a verse or chapter — say "it is believed" / "according to tradition" instead.
+- Describe benefits as beliefs or possibilities ("माना जाता है", "it is believed"), never as certain results. Never promise money, a job, marriage, children, cures or success.
+- No fear, curses or threats. No medical advice that replaces a doctor. Nothing to buy, no paid puja, no gemstones, no links or phone numbers.
+- Voiceover lines are read by TTS: no emoji, no symbols, numbers in words where natural.
+
+{$schema}
+PROMPT;
+        }
+
+        $script = $this->normalizeToonKatha($this->callGeminiJson($prompt, 180), $count);
+        if ($source) {
+            $script = $this->keepToonVisuals($script, $source);
+        }
+        // Galat lipi / akshar par do baar tak dobara (har baar kaaran batakar) — phir bhi chhoti galti
+        // bache to script rokte nahi, card par chetavni dikhate hain
+        for ($try = 0; $try < 2 && ($bad = $this->toonScriptIssue($script, $language)); $try++) {
+            $script = $this->normalizeToonKatha($this->callGeminiJson($prompt
+                . "\n\nYOUR PREVIOUS ANSWER WAS REJECTED ({$bad}). Rewrite it fully. Every single letter must be in {$scriptRule}", 180), $count);
+            if ($source) {
+                $script = $this->keepToonVisuals($script, $source);
+            }
+        }
+        if ($bad = $this->toonScriptIssue($script, $language)) {
+            if (! str_starts_with($bad, 'galat akshar')) {
+                throw new \RuntimeException("AI ki script adhuri ya galat bhasha me hai ({$bad}) — dobara \"Script banao\" dabao.");
+            }
+            $script['warning'] = $bad;
+        }
+
+        return $script;
+    }
+
+    /** Anuvaad me dikhne wali cheezein (rang, vastu, icon, tasveer) pehli bhasha jaisi hi — dono video ek jaisi dikhen. */
+    protected function keepToonVisuals(array $script, array $source): array
+    {
+        foreach (['style', 'theme', 'setting', 'hero', 'action', 'image_query'] as $k) {
+            $script[$k] = $source[$k] ?? $script[$k];
+        }
+        foreach ($script['items'] as $i => &$it) {
+            foreach (['icon', 'color', 'image_query', 'effect', 'entry', 'kind'] as $k) {
+                if (isset($source['items'][$i][$k])) {
+                    $it[$k] = $source['items'][$i][$k];
+                }
+            }
+        }
+        unset($it);
+
+        return $script;
+    }
+
+    /** AI ka JSON → saaf script: anjaan values ki jagah default, items ginti tak. */
+    protected function normalizeToonKatha(array $raw, int $count): array
+    {
+        if (array_is_list($raw) && isset($raw[0]) && is_array($raw[0])) {
+            $raw = $raw[0]; // kabhi model object ko array me lapet deta hai
+        }
+        $s = fn ($v) => trim(preg_replace('/\s+/u', ' ', (string) (is_array($v) ? implode(' ', $v) : $v)));
+        $pick = fn ($v, array $allowed) => in_array($s($v), $allowed, true) ? $s($v) : $allowed[0];
+
+        $items = [];
+        foreach (array_slice(is_array($raw['items'] ?? null) ? array_values($raw['items']) : [], 0, $count) as $i => $it) {
+            $it = is_array($it) ? $it : [];
+            $line = $s($it['line'] ?? '');
+            $hl = array_values(array_filter(array_map($s, is_array($it['highlight'] ?? null) ? $it['highlight'] : [$it['highlight'] ?? '']),
+                fn ($w) => $w !== '' && mb_stripos($line, $w) !== false));
+            $items[] = [
+                'name'      => $s($it['name'] ?? ''),
+                'result'    => $s($it['result'] ?? ''),
+                'line'      => $line,
+                'icon'      => $pick($it['icon'] ?? '', self::TOON_ICONS),
+                'color'     => in_array($s($it['color'] ?? ''), self::TOON_COLORS, true) ? $s($it['color']) : self::TOON_COLORS[$i % count(self::TOON_COLORS)],
+                'image_query' => mb_substr($s($it['image_query'] ?? ''), 0, 60),
+                // AI na de to bhi har point alag dikhe — kram se alag effect / entry
+                'effect'    => in_array($s($it['effect'] ?? ''), self::TOON_EFFECTS, true) ? $s($it['effect']) : self::TOON_EFFECTS[1 + $i % (count(self::TOON_EFFECTS) - 1)],
+                'entry'     => in_array($s($it['entry'] ?? ''), self::TOON_ENTRIES, true) ? $s($it['entry']) : self::TOON_ENTRIES[$i % count(self::TOON_ENTRIES)],
+                'kind'      => $s($it['kind'] ?? '') === 'dont' ? 'dont' : 'do',
+                'highlight' => array_slice($hl ?: array_values(array_filter(preg_split('/\s+/u', $s($it['result'] ?? '')),
+                    fn ($w) => mb_strlen($w) > 2 && mb_stripos($line, $w) !== false)), 0, 2),
+            ];
+        }
+
+        $tags = is_array($raw['hashtags'] ?? null) ? $raw['hashtags'] : preg_split('/[\s,]+/u', (string) ($raw['hashtags'] ?? ''));
+        $tags = collect($tags)->map(fn ($t) => '#' . preg_replace('/[^\p{L}\p{M}\p{N}_]/u', '', ltrim(trim((string) $t), '#')))
+            ->filter(fn ($t) => mb_strlen($t) > 2)->reject(fn ($t) => preg_match('/viral|trending|fyp/i', $t))
+            ->unique(fn ($t) => mb_strtolower($t))->take(8)->implode(' ');
+
+        return [
+            'title'    => $s($raw['title'] ?? ''),
+            'subtitle' => $s($raw['subtitle'] ?? ''),
+            'tag'      => $s($raw['tag'] ?? ''),
+            'style'    => $pick($raw['style'] ?? '', self::TOON_STYLES),
+            'theme'    => $pick($raw['theme'] ?? '', self::TOON_THEMES),
+            'setting'  => $pick($raw['setting'] ?? '', self::TOON_SETTINGS),
+            'hero'     => $pick($raw['hero'] ?? '', self::TOON_HEROES),
+            'action'   => (function () use ($raw, $pick, $s) {
+                $action = $pick($raw['action'] ?? '', self::TOON_ACTIONS);
+                // Diye/kitaab/om par dhara girti dikhti thi — wahan pujari haath jode
+                return $action === 'offer' && ! in_array($s($raw['hero'] ?? ''), self::TOON_POURABLE, true) ? 'pray' : $action;
+            })(),
+            'image_query' => mb_substr($s($raw['image_query'] ?? ''), 0, 60),
+            'hook'     => $s($raw['hook'] ?? ''),
+            'intro'    => $s($raw['intro'] ?? ''),
+            'source'   => $s($raw['source'] ?? ''),
+            'overview' => $s($raw['overview'] ?? ''),
+            'items'    => $items,
+            'outro'    => $s($raw['outro'] ?? ''),
+            'question' => $s($raw['question'] ?? ''),
+            'caption'  => trim((string) ($raw['caption'] ?? '')),
+            'hashtags' => $tags,
+        ];
+    }
+
+    /** Script poori aur sahi lipi me? null = theek; warna chhota kaaran. */
+    protected function toonScriptIssue(array $script, string $language): ?string
+    {
+        if ($script['title'] === '' || $script['intro'] === '' || $script['outro'] === '' || count($script['items']) < 3) {
+            return 'title/intro/outro ya items khaali';
+        }
+        $texts = ['intro' => $script['intro'], 'overview' => $script['overview'], 'outro' => $script['outro']];
+        foreach ($script['items'] as $i => $it) {
+            if ($it['name'] === '' || $it['line'] === '') {
+                return 'item ' . ($i + 1) . ' khaali';
+            }
+            $texts['item ' . ($i + 1)] = $it['line'];
+        }
+        // Har akshar target lipi ka (matra bhi). Zyadatar doosri lipi = galat bhasha; ek-do shabd me
+        // ghusa akshar (AI ki galti, jaise "साधಕ", "मिठाس", dohri matra "अपनीि") = "galat akshar"
+        $target = match ($language) { 'english' => 'A-Za-z', 'gujarati' => '\x{0A80}-\x{0AFF}', default => '\x{0900}-\x{097F}' };
+        $all = implode(' ', array_merge($texts, [$script['title'], $script['subtitle'], $script['question'], $script['hook']],
+            array_column($script['items'], 'name'), array_column($script['items'], 'result')));
+        $letters = preg_match_all('/[\p{L}\p{M}]/u', $all);
+        if ($letters > 0 && preg_match_all('/[' . $target . ']/u', $all) / $letters < 0.9) {
+            return 'galat bhasha/lipi';
+        }
+        preg_match_all('/\S+/u', $all, $m);
+        $badWords = array_values(array_unique(array_filter($m[0], fn ($w) => preg_match('/[^' . $target . '\P{L}]|[^' . $target . '\P{M}]/u', $w)
+            || preg_match('/[\x{093E}-\x{094C}\x{0962}\x{0963}\x{0ABE}-\x{0ACC}\x{0AE2}\x{0AE3}]{2}/u', $w))));
+        if ($badWords) {
+            return 'galat akshar: ' . implode(', ', array_slice($badWords, 0, 4));
+        }
+
+        // English = asli English, Roman me likhi Hindi (Hinglish) nahi
+        if ($language === 'english') {
+            $words = preg_split('/\W+/', mb_strtolower(implode(' ', $texts)), -1, PREG_SPLIT_NO_EMPTY);
+            $common = ['the', 'is', 'are', 'of', 'and', 'to', 'in', 'a', 'an', 'it', 'this', 'that', 'your', 'you', 'for', 'with', 'on', 'be', 'which', 'believed', 'brings', 'what', 'its'];
+            $hits = count(array_filter($words, fn ($w) => in_array($w, $common, true)));
+            if ($words && $hits / count($words) < 0.12) {
+                return 'English ki jagah Hinglish';
             }
         }
 

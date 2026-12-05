@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FacebookController;
 use App\Http\Controllers\Admin\InstagramController;
 use App\Http\Controllers\Admin\JanmMahinaController;
+use App\Http\Controllers\Admin\ToonKathaController;
 use App\Http\Controllers\Admin\VarshphalController;
 use App\Http\Controllers\Admin\NuskhaController;
 use App\Http\Controllers\Admin\PremPatraController;
@@ -119,11 +120,20 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('facebook/parts/{part}/photos', [FacebookController::class, 'postPart'])->name('facebook.part.photos');
     Route::post('facebook/parts/{part}/reels', [FacebookController::class, 'postPartReels'])->name('facebook.part.reels');
 
-    // Quiz (MCQ) — alag section
+    // 👮 Quiz = "Gujarat Constable Special 2026" — syllabus par animation wali quiz video (MP4)
     Route::get('quiz', [QuizController::class, 'index'])->name('quiz.index');
     Route::post('quiz/generate', [QuizController::class, 'generate'])->name('quiz.generate');
+    Route::post('quiz/voice', [QuizController::class, 'voice'])->name('quiz.voice');
     Route::post('quiz/save', [QuizController::class, 'save'])->name('quiz.save');
-    Route::post('quiz/timer', [QuizController::class, 'timer'])->name('quiz.timer');
+    Route::post('quiz/guide/generate', [QuizController::class, 'guideGenerate'])->name('quiz.guide.generate'); // 📋 Jaankari (details) video
+    Route::post('quiz/guide/save', [QuizController::class, 'guideSave'])->name('quiz.guide.save');
+    Route::post('quiz/motivation/generate', [QuizController::class, 'motivationGenerate'])->name('quiz.motivation.generate'); // 💪 Motivation video
+    Route::post('quiz/motivation/save', [QuizController::class, 'motivationSave'])->name('quiz.motivation.save');
+    Route::post('quiz/image/search', [QuizController::class, 'imageSearch'])->name('quiz.image.search');
+    Route::post('quiz/image/pick', [QuizController::class, 'imagePick'])->name('quiz.image.pick');
+    Route::post('quiz/image/upload', [QuizController::class, 'imageUpload'])->name('quiz.image.upload');
+    Route::post('quiz/image/ai', [QuizController::class, 'imageAi'])->name('quiz.image.ai');
+    Route::post('quiz/timer', [QuizController::class, 'timer'])->name('quiz.timer'); // purane card wale quiz ki timer reel
     Route::get('quiz/{story}', [QuizController::class, 'show'])->name('quiz.show');
     Route::delete('quiz/{story}', [QuizController::class, 'destroy'])->name('quiz.destroy');
 
@@ -194,6 +204,18 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::delete('varshphal/post-custom/{card}', [VarshphalController::class, 'cancelCustom'])->whereNumber('card')->name('varshphal.post_custom.cancel');
     Route::get('varshphal/{story}', [VarshphalController::class, 'show'])->name('varshphal.show');
     Route::delete('varshphal/{story}', [VarshphalController::class, 'destroy'])->name('varshphal.destroy');
+
+    // 🎬 Animated Katha — koi bhi topic → poori animation wali reel (Hindi + English)
+    Route::get('toon', [ToonKathaController::class, 'index'])->name('toon.index');
+    Route::post('toon/generate', [ToonKathaController::class, 'generate'])->name('toon.generate');
+    Route::post('toon/voice', [ToonKathaController::class, 'voice'])->name('toon.voice');
+    Route::post('toon/save', [ToonKathaController::class, 'save'])->name('toon.save');
+    Route::post('toon/image/search', [ToonKathaController::class, 'imageSearch'])->name('toon.image.search');
+    Route::post('toon/image/pick', [ToonKathaController::class, 'imagePick'])->name('toon.image.pick');
+    Route::post('toon/image/upload', [ToonKathaController::class, 'imageUpload'])->name('toon.image.upload');
+    Route::post('toon/image/ai', [ToonKathaController::class, 'imageAi'])->name('toon.image.ai');
+    Route::get('toon/{story}', [ToonKathaController::class, 'show'])->name('toon.show');
+    Route::delete('toon/{story}', [ToonKathaController::class, 'destroy'])->name('toon.destroy');
 
     // 💌 Prem Patra (love letters — har card alag love theme)
     Route::get('patra', [PremPatraController::class, 'index'])->name('patra.index');

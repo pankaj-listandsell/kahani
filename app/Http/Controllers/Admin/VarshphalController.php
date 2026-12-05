@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\BuildsVoiceReels;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Models\Story;
 use App\Services\GeminiTtsService;
 use App\Services\InstagramService;
-use App\Services\ReelMusic;
 use App\Services\VarshphalService;
 use App\Services\ViralStudioAiService;
 use App\Support\PrebuiltReel;
@@ -29,6 +29,8 @@ use Illuminate\Support\Str;
  */
 class VarshphalController extends Controller
 {
+    use BuildsVoiceReels;
+
     private const TYPE = 'varshphal';
 
     public function index()
@@ -259,38 +261,12 @@ class VarshphalController extends Controller
         }
     }
 
-    /**
-     * Poori narration → ek WAV (Gemini TTS, fail ho to free TTS). Har segment (intro, scenes, outro)
-     * kab shuru hota hai: akshar-gintee se andaaza, phir sabse paas wale pause par chipka do.
-     */
+    /** Poori narration → ek WAV + har segment ka shuru (BuildsVoiceReels). */
     public function voice(Request $request, GeminiTtsService $tts)
     {
-        $data = $request->validate([
-            'language'   => ['required', 'in:hindi,english,gujarati'],
-            'segments'   => ['required', 'array', 'min:2', 'max:20'],
-            'segments.*' => ['required', 'string', 'max:600'],
-        ]);
-        @set_time_limit(300);
-
-        try {
-            $segments = array_map(fn ($s) => trim(preg_replace('/\s+/u', ' ', $s)), $data['segments']);
-            $voice = Setting::get('tts_voice') ?: null;
-            $wav = $tts->speak(implode("\n\n", $segments), $voice, 'rashifal', $data['language']);
-
-            $abs = Storage::disk('public')->path($wav['path']);
-            $starts = $this->segmentStarts($abs, $segments, (float) $wav['seconds']);
-
-            return response()->json([
-                'ok'      => true,
-                'audio'   => $wav['path'],
-                'url'     => asset('storage/' . $wav['path']),
-                'seconds' => round((float) $wav['seconds'], 3),
-                'starts'  => $starts,
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
-        }
+        return $this->narrate($request, $tts, 'rashifal');
     }
+
 
     /** Browser ki video (bina awaaz) + voice WAV → final reel MP4, card bana do. */
     public function save(Request $request)
@@ -369,145 +345,5 @@ class VarshphalController extends Controller
 
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
         }
-    }
-
-    /**
-     * Har segment ka start (seconds). Andaaza akshar-gintee se; phir har seema ko
-     * ±2.5 sec ke andar sabse paas wale pause (≥0.25s chup) ke beech par le jao.
-     */
-    protected function segmentStarts(string $wavAbs, array $segments, float $total): array
-    {
-        $weights = array_map(fn ($s) => max(1, mb_strlen($s)) + 8, $segments);
-        $sum = array_sum($weights);
-        $n = count($segments);
-
-        // Andaaza: akshar-gintee ke hisaab se (poori awaaz ka anupaat)
-        $guess = [];
-        $acc = 0;
-        for ($i = 1; $i < $n; $i++) {
-            $acc += $weights[$i - 1];
-            $guess[$i] = $total * $acc / $sum;
-        }
-
-        // Har seema ke vikalp: koi pause (seema = pause ka ant) ya "pause nahi mila" (andaaza hi).
-        // Lagat = andaaze se doori² − pause ki lambai (vakya ke ant ka pause comma se lamba hota hai).
-        $cands = array_map(fn ($s) => ['t' => $s[1] - 0.08, 'mid' => ($s[0] + $s[1]) / 2, 'len' => $s[1] - $s[0]], $this->silences($wavAbs));
-        $options = [];
-        for ($i = 1; $i < $n; $i++) {
-            $opts = [['t' => $guess[$i], 'cost' => 0.9]];
-            foreach ($cands as $c) {
-                $d = abs($c['mid'] - $guess[$i]);
-                if ($d <= 3.0) {
-                    // Comma ka pause ~0.15-0.25s, segment ke beech ~0.3s+ — lambe pause ko kaafi zyada wazan
-                    $opts[] = ['t' => $c['t'], 'cost' => ($d / 2.5) ** 2 - 10 * max(0, min(0.5, $c['len']) - 0.1)];
-                }
-            }
-            $options[$i] = $opts;
-        }
-
-        // DP: saari seemaayein ek saath — kram me badhti hui, beech me kam se kam 1 sec
-        $best = [0 => [['t' => 0.0, 'cost' => 0.0, 'from' => null]]];
-        for ($i = 1; $i < $n; $i++) {
-            $best[$i] = [];
-            foreach ($options[$i] as $o) {
-                $pick = null;
-                foreach ($best[$i - 1] as $k => $p) {
-                    if ($o['t'] >= $p['t'] + 1.0 && ($pick === null || $p['cost'] < $best[$i - 1][$pick]['cost'])) {
-                        $pick = $k;
-                    }
-                }
-                if ($pick !== null) {
-                    $best[$i][] = ['t' => $o['t'], 'cost' => $best[$i - 1][$pick]['cost'] + $o['cost'], 'from' => $pick];
-                }
-            }
-            if (! $best[$i]) { // kuch fit nahi hua — seedha andaaza
-                return array_merge([0.0], array_map(fn ($g) => round($g, 3), array_values($guess)));
-            }
-        }
-
-        $k = collect($best[$n - 1])->sortBy('cost')->keys()->first();
-        $starts = [];
-        for ($i = $n - 1; $i >= 1; $i--) {
-            $starts[$i] = round(min($total - 0.5, $best[$i][$k]['t']), 3);
-            $k = $best[$i][$k]['from'];
-        }
-        ksort($starts);
-
-        return array_merge([0.0], array_values($starts));
-    }
-
-    /** ffmpeg silencedetect → [[start, end], ...] */
-    protected function silences(string $wavAbs): array
-    {
-        $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
-        $res = Process::timeout(120)->run([$ffmpeg, '-hide_banner', '-i', $wavAbs, '-af', 'silencedetect=noise=-35dB:d=0.12', '-f', 'null', '-']);
-        $log = $res->errorOutput() . $res->output();
-
-        preg_match_all('/silence_start: ([\d.]+)/', $log, $s);
-        preg_match_all('/silence_end: ([\d.]+)/', $log, $e);
-
-        $out = [];
-        foreach ($s[1] as $i => $start) {
-            if (isset($e[1][$i])) {
-                $out[] = [(float) $start, (float) $e[1][$i]];
-            }
-        }
-
-        return $out;
-    }
-
-    /** Video (browser) + voice (+ music agar set ho) → Instagram Reels spec MP4. */
-    protected function muxReel(string $videoAbs, string $wavAbs, string $outAbs, float $lead = 0.0): void
-    {
-        $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
-        $music = ReelMusic::path(auth()->id(), 'ig_reel_music');
-
-        $cmd = [$ffmpeg, '-y', '-i', $videoAbs, '-i', $wavAbs];
-        $filter = '[0:v]scale=720:1280:flags=lanczos,fps=30,format=yuv420p[v];'
-            . '[1:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo'
-            . ($lead > 0 ? ',adelay=' . ($ms = (int) round($lead * 1000)) . '|' . $ms : '') // cover ke dauraan chup
-            . ',apad[sp]';
-        if ($music) {
-            $cmd = array_merge($cmd, ['-stream_loop', '-1', '-i', $music]);
-            $filter .= ';[2:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo,volume=0.08[mus];'
-                . '[sp][mus]amix=inputs=2:duration=first:normalize=0[a]';
-        } else {
-            $filter .= ';[sp]anull[a]';
-        }
-
-        $cmd = array_merge($cmd, [
-            '-filter_complex', $filter,
-            '-map', '[v]', '-map', '[a]', '-shortest',
-            // Instagram Reels spec: H.264 High, closed GOP, yuv420p (tv range), AAC 44.1k stereo
-            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
-            '-profile:v', 'high', '-level', '4.0',
-            '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
-            '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
-            '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
-            '-movflags', '+faststart',
-            $outAbs,
-        ]);
-
-        Storage::disk('public')->makeDirectory('cards');
-        $res = Process::timeout(900)->run($cmd);
-        if (! $res->successful() || ! is_file($outAbs) || filesize($outAbs) < 10000) {
-            // ffmpeg ki asli wajah aakhri lines me hoti hai (shuru me sirf version/config)
-            throw new \RuntimeException('Video jodne me dikkat (ffmpeg): ' . mb_substr(trim($res->errorOutput()), -400));
-        }
-    }
-
-    protected function decodeDataUrl(string $dataUrl): ?array
-    {
-        if (preg_match('/^data:image\/(png|webp|jpeg|jpg);base64,(.+)$/s', trim($dataUrl), $m)) {
-            $binary = base64_decode(str_replace(' ', '+', $m[2]), true);
-            if ($binary === false) {
-                return null;
-            }
-            $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
-
-            return ['ext' => $ext, 'binary' => $binary];
-        }
-
-        return null;
     }
 }

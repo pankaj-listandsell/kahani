@@ -1,0 +1,520 @@
+@extends('layouts.admin')
+@section('title', '🎬 Animated Katha')
+
+@section('content')
+<div class="space-y-6">
+    {{-- Header --}}
+    <div class="bg-gradient-to-r from-indigo-900 via-purple-800 to-amber-700 rounded-2xl p-6 text-white shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <span class="inline-block px-2.5 py-1 bg-white/20 rounded-full text-xs font-semibold uppercase tracking-wider mb-2">🎬 Animated Reel · हिंदी + ગુજરાતી</span>
+                <h1 class="text-2xl font-bold">Animated Katha</h1>
+                <p class="text-indigo-100 text-sm mt-1">Koi bhi topic likho — AI script likhega, aur poori animation (mandir/prakriti, pujari, dhara, icons, kamal) AI awaaz ke saath video banegi.</p>
+            </div>
+            <button id="makeAllBtn" disabled class="bg-white text-purple-800 font-bold px-5 py-2.5 rounded-xl shadow hover:bg-purple-50 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2">
+                <span>⚡</span> Sab ki video banao
+            </button>
+        </div>
+    </div>
+
+    {{-- Controls --}}
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">✍️ Topic</label>
+            <textarea id="topic" rows="2" maxlength="300"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                      placeholder="जैसे: शिवलिंग पर कौन सी धारा चढ़ाने से क्या फल मिलता है (शिव पुराण)"></textarea>
+            <div class="flex flex-wrap gap-2 mt-2 text-xs" id="examples">
+                @foreach ([
+                    'शिवलिंग पर अलग-अलग धारा चढ़ाने का फल (शिव पुराण)',
+                    'हनुमान जी को मंगलवार को क्या चढ़ाएं',
+                    'तुलसी पूजा के 6 नियम',
+                    'दीपक जलाने के नियम — किस दिशा में, कितनी बाती',
+                    'सुबह उठकर करें ये 5 काम',
+                    'गणेश जी की पूजा में ये 5 चीज़ें ज़रूर रखें',
+                ] as $ex)
+                    <button type="button" class="ex px-2.5 py-1 rounded-full border border-purple-200 text-purple-700 hover:bg-purple-50">{{ $ex }}</button>
+                @endforeach
+            </div>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🔢 Kitne point</label>
+                <select id="count" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
+                    @foreach (range(3, 8) as $n)
+                        <option value="{{ $n }}" @selected($n === 5)>{{ $n }} point{{ $n === 5 ? ' (~55 sec)' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🌐 Language</label>
+                <select id="language" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
+                    <option value="hindi,gujarati">Dono — हिंदी + ગુજરાતી</option>
+                    <option value="hindi" selected>हिंदी (Hindi)</option>
+                    <option value="gujarati">ગુજરાતી (Gujarati)</option>
+                </select>
+            </div>
+            <div class="flex items-end">
+                <button id="genBtn" class="w-full bg-gradient-to-r from-purple-700 to-amber-600 hover:from-purple-800 hover:to-amber-700 text-white font-bold py-2 px-4 rounded-lg shadow transition">
+                    <span id="genText">Script banao</span>
+                </button>
+            </div>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+            1) <b>Script banao</b> → preview (▶ dabao, bina awaaz ke dekh lo; ✏️ se text badlo). 2) <b>🎬 Video banao</b> → AI awaaz + animation se final reel, apne aap save aur auto-post me shamil.
+            Video yahi browser tab banata hai (1–2 min/video, Chrome ya Edge) — tab khula rakho.
+            Script me labh "मान्यता है" ki bhasha me aate hain, pakke vaade nahi — post se pehle ek baar padh lijiye.
+        </p>
+
+        <div id="progressBox" class="hidden pt-1">
+            <div class="text-xs font-semibold text-slate-600 mb-1"><span id="progressText"></span></div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div id="progressBar" class="bg-gradient-to-r from-purple-700 to-amber-600 h-2 transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="emptyState" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center text-slate-400">
+        <span class="text-4xl block mb-2">🎬</span>
+        <p class="font-bold text-slate-600">Abhi koi script nahi bani</p>
+        <p class="text-xs mt-1">Topic likho aur "Script banao" dabao.</p>
+    </div>
+
+    <div id="previewGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 hidden"></div>
+
+    {{-- Saved --}}
+    <div class="mt-10 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h3 class="font-bold text-slate-800 flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+            <span>💾</span> Saved Collections ({{ $collections->count() }})
+        </h3>
+        @forelse ($collections as $c)
+            <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-2.5 hover:border-purple-400 transition gap-3">
+                <a href="{{ route('admin.toon.show', $c) }}" class="flex-1 flex items-center justify-between gap-3 group">
+                    <span class="font-bold text-slate-800 group-hover:text-purple-700 transition">🎬 {{ $c->title }}</span>
+                    <span class="text-xs font-semibold px-2.5 py-1 bg-purple-100 text-purple-800 rounded-full">{{ ucfirst($c->status) }}</span>
+                </a>
+                <form method="POST" action="{{ route('admin.toon.destroy', $c) }}" onsubmit="return confirm('Poori collection (saari videos) delete karein?')">
+                    @csrf @method('DELETE')
+                    <button class="text-xs font-semibold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-lg transition">🗑 Delete</button>
+                </form>
+            </div>
+        @empty
+            <p class="text-sm text-slate-500 text-center py-4">Abhi koi video save nahi hai — upar se banayein! 🎬</p>
+        @endforelse
+    </div>
+</div>
+
+@push('scripts')
+@include('admin.partials._canvas_kit')
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.toon._engine')
+<script>
+(function () {
+    const CSRF = document.querySelector('meta[name=csrf-token]').content;
+    const GEN_URL = @json(route('admin.toon.generate'));
+    const VOICE_URL = @json(route('admin.toon.voice'));
+    const SAVE_URL = @json(route('admin.toon.save'));
+    const IMG_SEARCH_URL = @json(route('admin.toon.image.search'));
+    const IMG_PICK_URL = @json(route('admin.toon.image.pick'));
+    const IMG_UPLOAD_URL = @json(route('admin.toon.image.upload'));
+    const IMG_AI_URL = @json(route('admin.toon.image.ai'));
+    const ICONS = @json(\App\Services\ViralStudioAiService::TOON_ICONS);
+    const COLORS = @json(\App\Services\ViralStudioAiService::TOON_COLORS);
+    const HEROES = @json(\App\Services\ViralStudioAiService::TOON_HEROES);
+    const THEMES = @json(\App\Services\ViralStudioAiService::TOON_THEMES);
+    const STYLES = @json(\App\Services\ViralStudioAiService::TOON_STYLES);
+    const EFFECTS = @json(\App\Services\ViralStudioAiService::TOON_EFFECTS);
+    const ENTRIES = @json(\App\Services\ViralStudioAiService::TOON_ENTRIES);
+    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein' };
+
+    const K = window.CanvasKit;
+    const E = window.ToonEngine;
+    const el = id => document.getElementById(id);
+    const LANG_TAG = { hindi: 'HI', gujarati: 'GU' };
+    let items = [];
+    let busy = false;
+
+    document.querySelectorAll('#examples .ex').forEach(b => b.addEventListener('click', () => { el('topic').value = b.textContent.trim(); }));
+
+    const progress = (text, pct) => {
+        el('progressBox').classList.toggle('hidden', text === null);
+        if (text !== null) { el('progressText').textContent = text; el('progressBar').style.width = pct + '%'; }
+    };
+    const post = async (url, body) => {
+        const r = await fetch(url, {
+            method: 'POST',
+            headers: body instanceof FormData
+                ? { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
+                : { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            body: body instanceof FormData ? body : JSON.stringify(body),
+        });
+        let d;
+        try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
+        if (!d.ok) throw new Error(K.saveError(d));
+        return d;
+    };
+
+    // ---------- Script ----------
+    el('genBtn').addEventListener('click', async () => {
+        if (busy) return;
+        const topic = el('topic').value.trim();
+        if (topic.length < 3) { alert('Pehle topic likho.'); return; }
+        const languages = el('language').value.split(',');
+        busy = true;
+        el('genBtn').disabled = true;
+        el('genText').textContent = 'Likh raha hai…';
+        progress(`AI script likh raha hai… (${languages.length > 1 ? 'Hindi, phir Gujarati' : languages[0]}, 30–90 sec)`, 30);
+        try {
+            const d = await post(GEN_URL, { topic, count: parseInt(el('count').value, 10), languages });
+            const group = 'g' + Date.now();
+            const fresh = d.items.map(it => ({ ...it, group, voice: null, videoUrl: null, status: '' }));
+            items = [...items, ...fresh];
+            await K.ensureFonts();
+            renderAll();
+            autoImages(fresh); // peeche chalta hai — script dikh jaati hai, tasveerein aati rehti hain
+            el('makeAllBtn').disabled = !items.some(it => !it.videoUrl);
+            progress(null);
+        } catch (e) {
+            alert('Error: ' + e.message);
+            progress(null);
+        } finally {
+            busy = false;
+            el('genBtn').disabled = false;
+            el('genText').textContent = 'Script banao';
+        }
+    });
+
+    function caption(it) {
+        return [K.str(it.caption).trim(), K.str(it.question).trim()].filter(Boolean).join('\n\n');
+    }
+
+    // ---------- Cards ----------
+    function renderAll() {
+        el('emptyState').classList.toggle('hidden', items.length > 0);
+        const grid = el('previewGrid');
+        grid.classList.toggle('hidden', !items.length);
+        grid.innerHTML = '';
+        items.forEach((it, idx) => grid.appendChild(buildBox(it, idx)));
+    }
+
+    function buildBox(it, idx) {
+        const box = document.createElement('div');
+        box.className = 'bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col';
+        box.innerHTML = `
+            <div class="p-3 bg-purple-50 border-b border-purple-100 flex items-center justify-between gap-2 text-xs font-bold text-purple-900">
+                <span class="truncate">${STYLE_LABEL[it.style] || '🎬'} · ${K.esc(it.title)} · ${LANG_TAG[it.lang] || ''}</span>
+                <button type="button" class="remove shrink-0 text-red-600 hover:underline">✕</button>
+            </div>
+            <div class="p-3 media-slot relative"></div>
+            <div class="px-3 pb-2 flex gap-2">
+                <button type="button" class="play flex-1 text-xs font-bold rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-50 py-2">▶ Preview</button>
+                <button type="button" class="make flex-1 text-xs font-bold rounded-lg bg-purple-700 hover:bg-purple-800 text-white py-2">🎬 Video banao</button>
+            </div>
+            <div class="px-3 pb-2 text-[11px] font-semibold text-slate-500 status"></div>
+            ${it.warning && !it.videoUrl ? `<div class="mx-3 mb-2 px-2 py-1.5 rounded bg-amber-50 border border-amber-200 text-[11px] text-amber-800">⚠️ AI ki chhoti galti — ✏️ Edit me theek karein: ${K.esc(it.warning)}</div>` : ''}
+            <details class="border-t border-slate-100 text-xs">
+                <summary class="px-3 py-2 cursor-pointer font-semibold text-slate-600 hover:bg-slate-50">✏️ Edit script</summary>
+                <div class="p-3 space-y-2 fields"></div>
+            </details>`;
+        const slot = box.querySelector('.media-slot');
+        const status = box.querySelector('.status');
+        it._status = t => { it.status = t; status.textContent = t; };
+        it._status(it.status || (it.videoUrl ? '✅ Video save ho gayi' : ''));
+
+        if (it.videoUrl) {
+            slot.innerHTML = `<video controls playsinline class="w-full rounded-lg" src="${it.videoUrl}"></video>`;
+        } else {
+            const cv = document.createElement('canvas');
+            cv.width = 540; cv.height = 960;
+            cv.className = 'w-full aspect-[9/16] rounded-lg bg-slate-900';
+            slot.appendChild(cv);
+            it._canvas = cv;
+            E.drawCoverAt(cv, it);
+        }
+
+        const playBtn = box.querySelector('.play');
+        playBtn.addEventListener('click', () => {
+            if (it.videoUrl) { slot.querySelector('video')?.play(); return; }
+            if (it._player) { it._player.stop(); return; }
+            const timing = it.voice || E.estimateTiming(E.segments(it));
+            playBtn.textContent = '■ Stop';
+            it._player = E.play(it._canvas, it, timing, it.voice ? it.voice.url : null, () => {
+                it._player = null;
+                playBtn.textContent = '▶ Preview';
+            });
+        });
+        box.querySelector('.make').addEventListener('click', () => makeVideo(it).catch(() => {}));
+        box.querySelector('.remove').addEventListener('click', () => {
+            it._player?.stop();
+            items.splice(idx, 1);
+            el('makeAllBtn').disabled = !items.some(x => !x.videoUrl);
+            renderAll();
+        });
+
+        // Edit — text badla to purani awaaz bekaar (dobara banegi)
+        const fields = box.querySelector('.fields');
+        const changed = () => { it.voice = null; if (it._canvas && !it._player) E.drawCoverAt(it._canvas, it); };
+        if (!it.videoUrl) imageSection(fields, it);
+        const addField = (label, get, set, rows = 2) => {
+            const wrap = document.createElement('label');
+            wrap.className = 'block';
+            wrap.innerHTML = `<span class="font-semibold text-slate-500">${label}</span>
+                <textarea rows="${rows}" class="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-xs"></textarea>`;
+            const ta = wrap.querySelector('textarea');
+            ta.value = K.str(get());
+            ta.addEventListener('input', () => { set(ta.value); changed(); });
+            fields.appendChild(wrap);
+        };
+        const addSelect = (label, options, get, set) => {
+            const wrap = document.createElement('label');
+            wrap.className = 'block';
+            wrap.innerHTML = `<span class="font-semibold text-slate-500">${label}</span>
+                <select class="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-xs">${options.map(o => `<option value="${o}">${o}</option>`).join('')}</select>`;
+            const sel = wrap.querySelector('select');
+            sel.value = get();
+            sel.addEventListener('change', () => { set(sel.value); changed(); });
+            fields.appendChild(wrap);
+        };
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-2 gap-2';
+        fields.appendChild(row);
+        const into = fn => { const before = fields.lastChild; fn(); const added = fields.lastChild; if (added !== before) row.appendChild(added); };
+        into(() => addSelect('🎬 Style', STYLES, () => it.style || 'mandir', v => { it.style = v; }));
+        into(() => addSelect('🎨 Rang', THEMES, () => it.theme, v => { it.theme = v; }));
+        into(() => addSelect('🛕 Jagah', ['temple', 'nature'], () => it.setting, v => { it.setting = v; }));
+        into(() => addSelect('⭐ Beech ki vastu', HEROES, () => it.hero, v => { it.hero = v; }));
+        into(() => addSelect('🙏 Pujari', ['none', 'offer', 'pray'], () => it.action, v => { it.action = v; }));
+        addField('🏷 Upar ka label', () => it.tag, v => { it.tag = v; }, 1);
+        addField('📜 Title', () => it.title, v => { it.title = v; }, 1);
+        addField('Subtitle', () => it.subtitle, v => { it.subtitle = v; }, 1);
+        addField('✨ Hook (cover)', () => it.hook, v => { it.hook = v; }, 1);
+        addField('🎙 Intro (awaaz)', () => it.intro, v => { it.intro = v; }, 3);
+        addField('📖 Overview heading', () => it.source, v => { it.source = v; }, 1);
+        addField('🎙 Overview (awaaz)', () => it.overview, v => { it.overview = v; }, 3);
+        it.items.forEach((x, j) => {
+            const head = document.createElement('div');
+            head.className = 'pt-2 mt-2 border-t border-slate-100 font-bold text-purple-700';
+            head.textContent = `${j + 1}. ${x.name}`;
+            fields.appendChild(head);
+            addField('Screen par naam', () => x.name, v => { x.name = v; }, 1);
+            addField('Nateeja (screen)', () => x.result, v => { x.result = v; }, 1);
+            addField('🎙 Awaaz', () => x.line, v => { x.line = v; }, 3);
+            const r2 = document.createElement('div');
+            r2.className = 'grid grid-cols-2 gap-2';
+            fields.appendChild(r2);
+            addSelect('Icon', ICONS, () => x.icon, v => { x.icon = v; });
+            r2.appendChild(fields.lastChild);
+            addSelect('Dhara ka rang', COLORS, () => x.color, v => { x.color = v; });
+            r2.appendChild(fields.lastChild);
+            const r3 = document.createElement('div');
+            r3.className = 'grid grid-cols-3 gap-2';
+            fields.appendChild(r3);
+            addSelect('✨ Effect', EFFECTS, () => x.effect || 'none', v => { x.effect = v; });
+            r3.appendChild(fields.lastChild);
+            addSelect('Aane ka tareeka', ENTRIES, () => x.entry || 'pop', v => { x.entry = v; });
+            r3.appendChild(fields.lastChild);
+            addSelect('Karein / Na karein', ['do', 'dont'], () => x.kind || 'do', v => { x.kind = v; });
+            r3.appendChild(fields.lastChild);
+            addField('Sunehre shabd (comma se)', () => (x.highlight || []).join(', '), v => { x.highlight = v.split(',').map(s => s.trim()).filter(Boolean); }, 1);
+        });
+        addField('🙏 Outro (awaaz)', () => it.outro, v => { it.outro = v; }, 3);
+        addField('Screen sawaal', () => it.question, v => { it.question = v; }, 1);
+        addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
+        addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
+        return box;
+    }
+
+    // ---------- 🖼 Tasveerein (Pixabay / upload) ----------
+    // pos: -1 = poori story ki tasveer (intro + cover), 0..n = us point ki. Ek group (Hindi + English) me dono ko same.
+    const targetOf = (it, pos) => pos < 0 ? it : it.items[pos];
+    const queryOf = (it, pos) => K.str(targetOf(it, pos).image_query).trim() || (pos < 0 ? K.str(it.title) : K.str(it.items[pos].name));
+    const siblings = it => items.filter(x => x.group === it.group);
+
+    function loadImg(target, url) {
+        target.image = url;
+        if (!url) { target._imgEl = null; return Promise.resolve(); }
+        const img = new Image();
+        target._imgEl = img;
+        return new Promise(res => { img.onload = res; img.onerror = res; img.src = url; });
+    }
+    async function setImage(it, pos, url) {
+        await Promise.all(siblings(it).map(x => targetOf(x, pos) ? loadImg(targetOf(x, pos), url) : null));
+        siblings(it).forEach(x => {
+            if (x._canvas && !x._player) E.drawCoverAt(x._canvas, x);
+        });
+        document.querySelectorAll(`[data-thumb="${it.group}:${pos}"]`).forEach(im => {
+            im.src = url || ''; im.classList.toggle('invisible', !url);
+        });
+    }
+    function imagesReady(it) {
+        const imgs = [it._imgEl, ...it.items.map(x => x._imgEl)].filter(Boolean);
+        return Promise.all(imgs.map(img => img.complete ? null : new Promise(r => { img.onload = r; img.onerror = r; })));
+    }
+    async function searchImages(query) {
+        return (await post(IMG_SEARCH_URL, { query })).results || [];
+    }
+    async function pickImage(fullUrl) {
+        return (await post(IMG_PICK_URL, { url: fullUrl })).url;
+    }
+
+    /** Script bante hi: story + har point ki sabse milti Pixabay tasveer apne aap (Hindi/Gujarati dono me same).
+     *  Tags me search ka koi shabd na mile to tasveer NAHI lagti (galat tasveer se icon wala design behtar). */
+    async function autoImages(fresh) {
+        const it = fresh[0];
+        if (!it) return;
+        const slots = [-1, ...it.items.map((_, j) => j)];
+        let done = 0;
+        for (const pos of slots) {
+            fresh.forEach(x => x._status && x._status(`🖼 Tasveerein aa rahi hain… ${done}/${slots.length}`));
+            try {
+                const q = queryOf(it, pos);
+                const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+                // Tag ka POORA shabd mile ("sweet" ≠ "cottoncandy sweets" ka tukda nahi, "paan" ≠ "japan")
+                const score = h => {
+                    const tagWords = new Set(h.tags.toLowerCase().split(/[\s,]+/).filter(Boolean));
+                    return words.filter(w => tagWords.has(w) || tagWords.has(w + "s") || tagWords.has(w.replace(/s$/, ""))).length;
+                };
+                const need = Math.max(1, words.length - 1); // 2+ shabd ho to zyada se zyada ek chhoote
+                const hits = (await searchImages(q)).map((h, i) => ({ ...h, m: score(h), s: score(h) * 100 - i })).sort((a, b) => b.s - a.s);
+                if (hits[0] && hits[0].m >= need) await setImage(it, pos, await pickImage(hits[0].full));
+            } catch (e) { /* is slot ki tasveer nahi mili — icon wala design chalega */ }
+            done++;
+        }
+        fresh.forEach(x => x._status && x._status(`🖼 ${done} tasveerein lag gayi — pasand na aaye to ✏️ Edit me badlo`));
+    }
+
+    function imageSection(fields, it) {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-2 pb-2 mb-2 border-b border-slate-100';
+        sec.innerHTML = `<div class="font-bold text-slate-700">🖼 Tasveerein <span class="font-normal text-slate-400">(Hindi + Gujarati dono video me)</span></div>`;
+        const slots = [-1, ...it.items.map((_, j) => j)];
+        slots.forEach(pos => {
+            const tgt = targetOf(it, pos);
+            const rowEl = document.createElement('div');
+            rowEl.className = 'border border-slate-200 rounded-lg p-2';
+            rowEl.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <img data-thumb="${it.group}:${pos}" class="w-14 h-14 rounded object-cover bg-slate-100 ${tgt.image ? '' : 'invisible'}" src="${tgt.image || ''}" alt="">
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-slate-600 truncate">${pos < 0 ? '📜 Story (intro + cover)' : (pos + 1) + '. ' + K.esc(tgt.name)}</div>
+                        <div class="flex gap-1 mt-1">
+                            <input type="text" class="q flex-1 min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-[11px]" value="${K.esc(queryOf(it, pos))}" placeholder="search (English)">
+                            <button type="button" class="find px-1.5 rounded border border-purple-300 text-purple-700 hover:bg-purple-50" title="Pixabay par dhoondo">🔍</button>
+                            <button type="button" class="ai px-1.5 rounded border border-amber-300 text-amber-700 hover:bg-amber-50" title="AI se vector tasveer banao (search ke shabdon se)">✨</button>
+                            <label class="px-1.5 rounded border border-slate-300 text-slate-600 hover:bg-slate-50 cursor-pointer" title="Apni tasveer upload karo">⬆<input type="file" accept="image/*" class="up hidden"></label>
+                            <button type="button" class="clear px-1.5 rounded border border-slate-300 text-slate-500 hover:bg-red-50" title="Tasveer hatao (icon wala design)">✕</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-4 gap-1 mt-2 results hidden"></div>
+                <div class="msg text-[11px] text-slate-500"></div>`;
+            const q = rowEl.querySelector('.q'), res = rowEl.querySelector('.results'), msg = rowEl.querySelector('.msg');
+            q.addEventListener('input', () => { tgt.image_query = q.value; });
+            rowEl.querySelector('.find').addEventListener('click', async () => {
+                msg.textContent = '🔍 Dhoondh raha hai…';
+                try {
+                    const hits = await searchImages(q.value.trim() || queryOf(it, pos));
+                    res.innerHTML = '';
+                    res.classList.toggle('hidden', !hits.length);
+                    msg.textContent = hits.length ? 'Pasand ki tasveer par click karo' : 'Kuch nahi mila — doosre shabd likho (English)';
+                    hits.forEach(h => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.innerHTML = `<img src="${h.preview}" class="w-full h-16 object-cover rounded hover:ring-2 hover:ring-purple-500" alt="">`;
+                        b.addEventListener('click', async () => {
+                            msg.textContent = '⏳ Laga raha hai…';
+                            try { await setImage(it, pos, await pickImage(h.full)); msg.textContent = '✅ Lag gayi'; res.classList.add('hidden'); }
+                            catch (e) { msg.textContent = '⚠️ ' + e.message; }
+                        });
+                        res.appendChild(b);
+                    });
+                } catch (e) { msg.textContent = '⚠️ ' + e.message; }
+            });
+            rowEl.querySelector('.ai').addEventListener('click', async ev => {
+                const btn = ev.currentTarget;
+                if (btn.disabled) return;
+                btn.disabled = true;
+                msg.textContent = '✨ AI vector tasveer ban rahi hai… (10–40 sec)';
+                try {
+                    const d = await post(IMG_AI_URL, { subject: q.value.trim() || queryOf(it, pos) });
+                    await setImage(it, pos, d.url);
+                    msg.textContent = '✅ AI tasveer lag gayi';
+                } catch (e) { msg.textContent = '⚠️ ' + e.message; }
+                btn.disabled = false;
+            });
+            rowEl.querySelector('.up').addEventListener('change', async ev => {
+                const file = ev.target.files[0];
+                if (!file) return;
+                msg.textContent = '⏳ Upload ho raha hai…';
+                try {
+                    const fd = new FormData(); fd.append('image', file);
+                    const d = await post(IMG_UPLOAD_URL, fd);
+                    await setImage(it, pos, d.url);
+                    msg.textContent = '✅ Lag gayi';
+                } catch (e) { msg.textContent = '⚠️ ' + e.message; }
+                ev.target.value = '';
+            });
+            rowEl.querySelector('.clear').addEventListener('click', () => { setImage(it, pos, null); msg.textContent = 'Hata di — is point par icon dikhega'; });
+            sec.appendChild(rowEl);
+        });
+        fields.appendChild(sec);
+    }
+
+    // ---------- Voice → video → save ----------
+    async function makeVideo(it) {
+        if (it._making) return;
+        it._making = true;
+        it._player?.stop();
+        try {
+            if (!it.voice) {
+                it._status('🎙 AI awaaz ban rahi hai… (20–60 sec)');
+                const d = await post(VOICE_URL, { language: it.lang, segments: E.segments(it) });
+                it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
+            }
+            await K.ensureFonts();
+            await imagesReady(it);
+            const blob = await E.encode(it, it.voice, pct => it._status(`🎬 Animation video ban rahi hai… ${pct}%`));
+
+            it._status('💾 Awaaz jod kar save ho raha hai…');
+            const fd = new FormData();
+            fd.append('video', blob, `toon.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
+            fd.append('cover', E.coverDataUrl(it));
+            fd.append('audio', it.voice.audio);
+            fd.append('lead', E.COVER_LEAD);
+            fd.append('language', it.lang);
+            fd.append('title', K.str(it.title) || 'Animated Katha');
+            fd.append('text', E.segments(it).join('\n\n'));
+            fd.append('caption', caption(it));
+            fd.append('hashtags', K.str(it.hashtags));
+            const d = await post(SAVE_URL, fd);
+
+            it.videoUrl = d.url;
+            it._status('✅ Video save ho gayi — auto-post me shamil');
+            renderAll();
+        } catch (e) {
+            it._status('⚠️ ' + e.message);
+            throw e;
+        } finally {
+            it._making = false;
+        }
+    }
+
+    el('makeAllBtn').addEventListener('click', async () => {
+        if (busy) return;
+        busy = true;
+        el('makeAllBtn').disabled = true;
+        const todo = items.filter(it => !it.videoUrl);
+        let ok = 0;
+        for (const [n, it] of todo.entries()) {
+            progress(`Video ${n + 1}/${todo.length}: ${it.title} (${LANG_TAG[it.lang]})…`, 100 * n / todo.length);
+            try { await makeVideo(it); ok++; } catch (e) { /* card par error dikh raha hai — agli */ }
+        }
+        progress(`✅ ${ok}/${todo.length} video ban gayi`, 100);
+        setTimeout(() => progress(null), 4000);
+        busy = false;
+        el('makeAllBtn').disabled = !items.some(it => !it.videoUrl);
+    });
+})();
+</script>
+@endpush
+@endsection

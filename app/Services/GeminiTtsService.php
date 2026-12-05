@@ -61,12 +61,28 @@ class GeminiTtsService
             }
             Log::warning('Gemini TTS fail, free TTS fallback', ['error' => $e->getMessage()]);
             $pcm = app(FreeTtsService::class)->fetchPcm($text, $language);
+            $free = true;
         }
 
         $disk->makeDirectory('tts');
         $disk->put($wavPath, $this->wrapWav($pcm));
+        // Free (fallback) awaaz ka nishaan — {@see engineOf()}
+        if (! empty($free)) {
+            $disk->put($wavPath . '.free', '1');
+        } else {
+            $disk->delete($wavPath . '.free');
+        }
 
         return ['path' => $wavPath, 'seconds' => $this->pcmSeconds(strlen($pcm))];
+    }
+
+    /**
+     * Ye WAV kis awaaz se bani — 'gemini' ya 'free' (Google Translate wali fallback awaaz).
+     * Jis video me do alag TTS call lagte hain (Quiz: sawaal + jawab) wahan dono ek hi awaaz ke hon, isliye.
+     */
+    public function engineOf(string $wavPath): string
+    {
+        return Storage::disk('public')->exists($wavPath . '.free') ? 'free' : 'gemini';
     }
 
     /**
@@ -146,6 +162,17 @@ class GeminiTtsService
             // Saaf "sirf padho" wala instruction — lamba/hukm jaisa instruction dene par Gemini TTS
             // "Model tried to generate text" (400) deta hai aur robot-awaaz wale fallback par girta hai
             'rashifal' => "Read the following {$lang} horoscope text aloud exactly as written, in a warm, clear and confident voice "
+                . 'at a steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
+            // Quiz video ka host: hook + sawaal (aur chaho to option / jawab) — josh bhara par saaf
+            'quizhost' => "Read the following {$lang} quiz script aloud exactly as written, in an energetic, clear quiz-host voice "
+                . 'at a steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
+            // Constable "Jaankari" video: ank aur niyam saaf, aaraam se
+            'guide' => "Read the following {$lang} information script aloud exactly as written, in a clear, friendly teacher voice "
+                . 'at a calm, steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
+            // Constable "Motivation" video: josh aur bharosa — coach jaisa
+            'motivation' => "Read the following {$lang} motivational script aloud exactly as written, in a strong, warm and inspiring coach voice "
+                . 'at a steady pace, with a clear pause after each sentence. Do not add, skip or change any words. Text:',
+            'katha' => "Read the following {$lang} explainer aloud exactly as written, in a warm, calm storyteller voice "
                 . 'at a steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
             default   => "Is {$lang} kahani ko ek natural, expressive kahani-sunane wale andaaz me padho:",
         };

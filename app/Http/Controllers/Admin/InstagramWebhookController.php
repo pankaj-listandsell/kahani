@@ -72,6 +72,20 @@ class InstagramWebhookController extends Controller
             "🔮 Dhanyavaad! Aapka naya saal shubh aur safal ho 🙏\n"
             . "✨ Apni rashi ka poora varshphal hamare page par dekhein — aapka saal mangalmay ho 🙏\n"
             . '🙏 Shukriya! Aapki har manokamna is saal poori ho ✨'],
+        'toon' => ['🎬 Animated Katha', ['toon_katha'],
+            "🙏 Dhanyavaad! Aapka jawab padhkar achha laga ✨\n"
+            . "💫 Bahut sundar! Aise hi judein rahiye 🙏\n"
+            . '✨ Shukriya! Aapki pasand jaankar khushi hui 🙏'],
+        // Gujarat Constable Special 2026 — dekhne wale Gujarati hain. Jaankari video par log sawaal poochhte hain…
+        'constable_guide' => ['👮 Constable Jaankari video (Gujarati)', ['constable_guide'],
+            "🙏 આભાર! પૂરી અને તાજી માહિતી માટે OJAS ની સત્તાવાર જાહેરાત જરૂર જુઓ ✅\n"
+            . "👮 તમારી કોમેન્ટ નોંધી લીધી! આવી જ ઉપયોગી માહિતી અને રોજનો ક્વિઝ અહીં મળશે 🙏\n"
+            . '💪 તૈયારી માટે શુભેચ્છા! આ વીડિયો સેવ કરી લો અને મિત્રોને મોકલો 📌'],
+        // …aur motivation video par "હું કરીશ" likhte hain — hausla badhane wala jawab (koi guarantee nahi)
+        'constable_motivation' => ['💪 Constable Motivation video (Gujarati)', ['constable_motivation'],
+            "💪 શાબાશ! આ જ જુસ્સો રાખો — મહેનત ક્યારેય નકામી જતી નથી 🔥\n"
+            . "🔥 બસ આ જ હિંમત જોઈએ! રોજ થોડું આગળ વધો, અમે તમારી સાથે છીએ 👮\n"
+            . '🙌 તમારો જુસ્સો જોઈને આનંદ થયો! તૈયારી ચાલુ રાખો — રોજ નવો ક્વિઝ અહીં મળશે 📚'],
         'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
  *   tts/tmp/      — TTS ke adhoore chunks
  *   tts/*.wav     — voice cache (hatane par dobara banegi → Gemini quota lagega, isliye lamba time)
  *   temp/, videos/ — purane code ki bachi files, ab koi use nahi karta
+ *   toon-img/     — Animated Katha ke scene ki tasveerein (sirf video banate waqt chahiye, video me jal jaati hain)
  *
  * cards/, audio/, bg/, covers/, yoga/ ko KABHI nahi chhoota — wo asli content hai.
  */
@@ -37,8 +38,10 @@ class PruneMedia extends Command
             ['yt', false, $reelsAge, 'mp4'],
             ['tts/tmp', false, 3600, null],
             ['tts', false, max(1, (int) $this->option('tts-days')) * $day, 'wav'],
+            ['tts', false, max(1, (int) $this->option('tts-days')) * $day, 'free'],
             ['temp', true, $day, null],
             ['videos', true, $day, null],
+            ['toon-img', false, 7 * $day, null],
         ];
 
         $disk = Storage::disk('public');

@@ -65,6 +65,58 @@ class ImageService
     }
 
     /**
+     * ✨ Flat vector style AI tasveer (Animated Katha ke scene) — square, neeche ka watermark kaat kar.
+     * Bina key free seema: 1 tasveer / 45 sec per IP — tab saaf message.
+     *
+     * @return string  storage path
+     */
+    public function vector(string $subject, string $folder = 'toon-img'): string
+    {
+        $subject = trim($subject);
+        if ($subject === '') {
+            throw new \RuntimeException('Tasveer ka vishay khaali hai.');
+        }
+        $prompt = "flat vector illustration of {$subject}, Indian devotional theme, simple clean shapes, soft gradients, warm glowing colours, centered subject, minimal cartoon style, no text, no letters, no watermark";
+        $size = 768;
+        $extra = 64; // itna lamba banao, phir neeche se kaat do (watermark wahin hota hai)
+
+        $req = Http::timeout(150);
+        if ($key = config('services.pollinations.key')) {
+            $req = $req->withToken($key);
+        }
+        $res = $req->get('https://image.pollinations.ai/prompt/' . rawurlencode($prompt), [
+            'width' => $size, 'height' => $size + $extra, 'nologo' => 'true', 'model' => 'flux', 'seed' => random_int(1, 999999),
+        ]);
+
+        if ($res->status() === 402 || $res->status() === 429) {
+            throw new \RuntimeException('AI ki free seema: 45 second me 1 tasveer — thoda ruk kar dobara dabaiye.');
+        }
+        if (! $res->successful() || ! str_starts_with((string) $res->header('Content-Type'), 'image/') || strlen($res->body()) < 1000) {
+            throw new \RuntimeException('AI tasveer nahi bani (HTTP ' . $res->status() . ') — thodi der baad try karein.');
+        }
+
+        $src = @imagecreatefromstring($res->body());
+        if (! $src) {
+            throw new \RuntimeException('AI ki tasveer padh nahi paaye.');
+        }
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $side = min($w, $h - (int) round($extra * $h / ($size + $extra)));
+        $out = imagecreatetruecolor($side, $side);
+        imagecopy($out, $src, 0, 0, (int) (($w - $side) / 2), 0, $side, $side); // upar se square — neeche ki patti (watermark) bahar
+        ob_start();
+        imagejpeg($out, null, 90);
+        $bytes = ob_get_clean();
+        imagedestroy($src);
+        imagedestroy($out);
+
+        $filename = trim($folder, '/') . '/' . Str::uuid() . '.jpg';
+        Storage::disk('public')->put($filename, $bytes);
+
+        return $filename;
+    }
+
+    /**
      * Purani image delete karo (agar hai).
      */
     public function delete(?string $path): void

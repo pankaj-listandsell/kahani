@@ -251,9 +251,9 @@
         }[it.lang] || '';
         // Doosri line: dono bhasha ke search shabd + rank (reference reels jaisa)
         const title = {
-            english:  `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | #${it.rank} among the luckiest signs 🏆`,
-            gujarati: `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | ભાગ્યશાળી રાશિઓમાં નંબર ${it.rank} 🏆`,
-            hindi:    `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | भाग्यशाली राशियों में नंबर ${it.rank} 🏆`,
+            english:  `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | Transit ranking: ${it.rank}/12`,
+            gujarati: `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | ગોચર ગણતરીમાં સ્થાન: ${it.rank}/12`,
+            hindi:    `${it.rashi_key} Rashi ${YEAR} | ${it.name_en} Horoscope ${YEAR} | गोचर गणना में स्थान: ${it.rank}/12`,
         }[it.lang] || '';
         // Agla varshphal (Mesh → Meen) — follow/like maangna nahi (Meta reach kaatta hai), sirf jaankari
         const nextIdx = (it.rashi_idx + 1) % 12;
