@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\BuildsVoiceReels;
+use App\Models\PartCard;
+use App\Models\Setting;
+use App\Services\ReelMusic;
+use App\Support\PrebuiltReel;
 use App\Http\Controllers\Controller;
 use App\Models\Part;
 use App\Models\Story;
@@ -20,6 +25,8 @@ use Illuminate\Support\Str;
  */
 class RashifalController extends Controller
 {
+    use BuildsVoiceReels; // muxTimeline / decodeDataUrl (animated rashi video)
+
     public function index()
     {
         $query = Story::withCount('parts')->whereIn('type', ['rashifal', 'rashifal_short', 'rashifal_week'])->orderByDesc('category')->latest();
@@ -174,6 +181,7 @@ class RashifalController extends Controller
             ]);
             $part = $story->parts()->create(['sort_order' => 1, 'body' => $cardsInput[0]['text'] ?? 'Rashifal']);
 
+            $ids = [];
             foreach ($cardsInput as $cardItem) {
                 $decoded = $this->decodeDataUrl($cardItem['image']);
                 if (! $decoded) continue;
@@ -184,17 +192,18 @@ class RashifalController extends Controller
                 $tags = trim((string) ($cardItem['hashtags'] ?? ''));
                 $caption = trim(($cardItem['caption'] ?? '') . ($tags !== '' ? "\n\n" . $tags : ''));
 
-                $part->cards()->create([
+                $ids[$cardItem['order']] = $part->cards()->create([
                     'sort_order' => $cardItem['order'],
                     'image_path' => $path,
                     'text'       => $cardItem['text'],
                     'ig_caption' => $caption !== '' ? $caption : null,
-                ]);
+                ])->id;
             }
 
             return response()->json([
                 'ok'         => true,
                 'collection' => $story->id,
+                'cards'      => $ids, // order (1-12) => card id — animated video isi se judti hai
                 'redirect'   => route('admin.rashifal.show', $story),
             ]);
         } catch (\Throwable $e) {
@@ -472,6 +481,80 @@ class RashifalController extends Controller
             return back()->with('success', ($type === 'rashifal_week' ? '📘 Saptahik video' : '📘 Reel') . " Facebook par post ho gaya (id: {$id}).");
         } catch (\Throwable $e) {
             return back()->with('error', 'Facebook par post nahi hua: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * 🎬 Ek rashi card ki animated video: browser ki MP4 (bina awaaz) + music + sound effect → Reels spec MP4.
+     * Card ab "PrebuiltReel" ban jaata hai (cards/vp-rashi-….jpg + .mp4) — auto-post image ki jagah yahi video
+     * reel ki tarah bhejta hai (wahi din, wahi Mesh→Meen kram). Cover = wahi rashi card (JPEG).
+     */
+    public function cardVideo(Request $request, PartCard $card)
+    {
+        $story = $card->part?->story;
+        abort_unless($story && $story->type === 'rashifal', 404);
+        $this->authorize('update', $story);
+
+        $data = $request->validate([
+            'video'      => ['required', 'file', 'max:204800'],
+            'cover'      => ['required', 'string', 'max:8000000'],
+            'duration'   => ['required', 'numeric', 'between:4,90'],
+            'pops'       => ['nullable', 'array', 'max:8'],
+            'pops.*'     => ['numeric', 'between:0,90'],
+            'whooshes'   => ['nullable', 'array', 'max:8'],
+            'whooshes.*' => ['numeric', 'between:0,90'],
+            'ding'       => ['nullable', 'numeric', 'between:0,90'],
+        ]);
+        @set_time_limit(600);
+
+        if ($card->isPosted() || $card->isFbPosted() || $card->isYtPosted()) {
+            return response()->json(['ok' => false, 'error' => 'Ye card post ho chuka hai — video nahi badli.'], 422);
+        }
+        $cover = $this->decodeDataUrl($data['cover']);
+        if (! $cover) {
+            return response()->json(['ok' => false, 'error' => 'Cover image sahi nahi.'], 422);
+        }
+
+        $disk = Storage::disk('public');
+        $base = PrebuiltReel::PREFIX . 'rashi-' . Str::uuid();
+        $mp4  = $base . '.mp4';
+        $jpg  = $base . '.jpg';
+
+        try {
+            $userId = auth()->id();
+            $tracks = [];
+            $synth  = [];
+            if ((string) Setting::getFor($userId, 'quiz_sfx_enabled', '1') !== '0') {
+                $ding = public_path('audio/sfx/ding.wav');
+                if (isset($data['ding']) && is_file($ding)) {
+                    $tracks[] = ['path' => $ding, 'at' => (float) $data['ding'], 'gain' => 1.1];
+                }
+                foreach (array_values($data['pops'] ?? []) as $i => $t) {
+                    $synth[] = ['kind' => 'pop', 'at' => (float) $t, 'freq' => 620 + $i * 90];
+                }
+                foreach ($data['whooshes'] ?? [] as $t) {
+                    $synth[] = ['kind' => 'whoosh', 'at' => (float) $t];
+                }
+            }
+            // Awaaz nahi hai, isliye music poori video me saaf (thoda ooncha)
+            $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'],
+                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), 0.45);
+            $disk->put($jpg, $cover['binary']);
+
+            $old = $card->image_path;
+            $card->update(['image_path' => $jpg]);
+            if ($old && $old !== $jpg) {
+                $disk->delete($old);
+                if ($oldMp4 = PrebuiltReel::siblingMp4($old)) {
+                    $disk->delete($oldMp4);
+                }
+            }
+
+            return response()->json(['ok' => true, 'url' => asset('storage/' . $mp4) . '?v=' . time()]);
+        } catch (\Throwable $e) {
+            $disk->delete([$mp4, $jpg]);
+
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
         }
     }
 

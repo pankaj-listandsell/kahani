@@ -170,6 +170,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('rashifal/generate', [RashifalController::class, 'generate'])->name('rashifal.generate');
     Route::post('rashifal/festival', [RashifalController::class, 'festival'])->name('rashifal.festival');
     Route::post('rashifal/save', [RashifalController::class, 'save'])->name('rashifal.save');
+    Route::post('rashifal/card/{card}/video', [RashifalController::class, 'cardVideo'])->name('rashifal.card.video'); // 🎬 animated rashi video
     Route::post('rashifal/short', [RashifalController::class, 'saveShort'])->name('rashifal.short.save');
     Route::post('rashifal/short/{part}/preview', [RashifalController::class, 'previewShort'])->name('rashifal.short.preview');
     Route::post('rashifal/short/{part}/upload', [RashifalController::class, 'uploadShort'])->name('rashifal.short.upload');

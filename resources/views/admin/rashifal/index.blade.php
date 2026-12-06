@@ -59,6 +59,11 @@
             <span class="font-semibold text-slate-700">📺 YouTube Shorts pan banavo</span>
             <span class="text-xs text-slate-500">(roj 1 theme Short + 12 ek-rashi Shorts — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
         </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer select-none w-fit">
+            <input id="makeVideos" type="checkbox" checked class="rounded border-slate-300 accent-indigo-600 w-4 h-4">
+            <span class="font-semibold text-slate-700">🎬 12 animated video (MP4) pan banavo</span>
+            <span class="text-xs text-slate-500">(Instagram + Facebook par card ni jagya animation vali reel jase • music + sound • browser ma bane chhe, ~1 min / rashi — tab khulli rakho)</span>
+        </label>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
             <textarea id="ctaText" rows="3" maxlength="1600"
@@ -235,11 +240,15 @@
 
 @push('scripts')
 @include('admin.partials._canvas_kit')
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.partials._reel_encoder')
+@include('admin.rashifal._video_engine')
 <script>
 (function() {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
     const GEN_URL = @json(route('admin.rashifal.generate'));
     const SAVE_URL = @json(route('admin.rashifal.save'));
+    const VIDEO_URL = @json(route('admin.rashifal.card.video', ['card' => '__ID__']));
     const SHORT_URL = @json(route('admin.rashifal.short.save'));
     const FEST_URL = @json(route('admin.rashifal.festival'));
     const WEEK_GEN_URL = @json(route('admin.rashifal.week.generate'));
@@ -2602,6 +2611,66 @@
         return d;
     }
 
+    // ---------- 🎬 Animated video (har rashi ki MP4) ----------
+    const wantVideos = () => !!el('makeVideos') && el('makeVideos').checked && !!window.RashifalVideo;
+    try {
+        const v = localStorage.getItem('rashifal.makeVideos');
+        if (v !== null && el('makeVideos')) el('makeVideos').checked = v === '1';
+    } catch (e) {}
+    el('makeVideos')?.addEventListener('change', () => {
+        try { localStorage.setItem('rashifal.makeVideos', el('makeVideos').checked ? '1' : '0'); } catch (e) {}
+    });
+
+    /** Video engine ke liye is rashi ka data — bhasha, design ke rang, chandra, shubh rang (page ke apne helpers se). */
+    function videoInfo(item) {
+        const i = item._idx, L = tr(), C = ct(), D = DESIGN[itemsLang] || DESIGN.gujarati, ms = moonState(i);
+        drawLang = itemsLang;
+        return {
+            idx: i, name: L.names[i], letters: L.letters[i], head: headText(), date: dateLabel(),
+            sky: D.sky(i), accent: D.accent,
+            labels: { day: C.day, love: L.love, career: L.career, health: L.health, num: L.num, color: L.color, do: C.doL, dont: C.dontL, upay: C.upay },
+            rating: ratingOf(item),
+            scores: { love: scorePct(item, 'love_score'), career: scorePct(item, 'career_score'), health: scorePct(item, 'health_score') },
+            num, colorHex: colorHex(item.lucky_color), moon: ms === 'in' ? C.moonIn : (ms === '8' ? C.moon8 : ''),
+            cta: L.cta, follow: C.follow, note: C.note,
+        };
+    }
+
+    /** Save ho chuke 12 cards ki animated video: browser me encode → server music jod kar card ko MP4 bana deta hai. */
+    async function makeVideos(cardIds, onStep) {
+        const V = window.RashifalVideo, R = window.ReelEncoder, off = document.createElement('canvas');
+        off.width = W; off.height = H;
+        let ok = 0;
+        const failed = [];
+        for (const [n, item] of items.entries()) {
+            const id = cardIds[item._idx + 1];
+            if (!id) continue;
+            const name = tr().names[item._idx];
+            try {
+                const info = videoInfo(item), tl = V.timeline(item, info), cues = V.cues(tl);
+                const blob = await R.encode({ total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t) },
+                    pct => onStep(`🎬 Video ${n + 1}/${items.length} — ${name}… ${pct}%`, (n + pct / 100) / items.length));
+                drawRashi(off, item);   // cover = wahi rashi card
+                const fd = new FormData();
+                fd.append('video', blob, 'rashi.' + (blob.type.includes('webm') ? 'webm' : 'mp4'));
+                fd.append('cover', off.toDataURL('image/jpeg', 0.9));
+                fd.append('duration', cues.duration.toFixed(3));
+                cues.pops.forEach(x => fd.append('pops[]', x.toFixed(3)));
+                cues.whooshes.forEach(x => fd.append('whooshes[]', x.toFixed(3)));
+                fd.append('ding', cues.ding.toFixed(3));
+                onStep(`💾 Video ${n + 1}/${items.length} — ${name}: music jod kar save…`, (n + 1) / items.length);
+                const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
+                let d;
+                try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
+                if (!d.ok) throw new Error(K.saveError(d));
+                ok++;
+            } catch (e) {
+                failed.push(name + ': ' + e.message);   // ye rashi card (image) ki tarah hi post hogi
+            }
+        }
+        return { ok, failed };
+    }
+
     /** Abhi ke items (itemsDate / itemsLang) ke 12 cards bana ke save karo. */
     async function saveCurrent() {
         await K.ensureFonts();
@@ -2642,6 +2711,13 @@
 
         try {
             const d = await saveCurrent();
+            if (wantVideos() && d.cards) {
+                const res = await makeVideos(d.cards, (text, f) => {
+                    el('progressText').textContent = text;
+                    el('progressBar').style.width = Math.round(10 + 88 * f) + '%';
+                });
+                if (res.failed.length) alert(`🎬 ${res.ok} video bani. Ye rashi card (image) ki tarah hi post hongi:\n${res.failed.join('\n')}`);
+            }
             el('progressBar').style.width = '100%';
             setTimeout(() => window.location = d.redirect, 400);
         } catch (e) {
