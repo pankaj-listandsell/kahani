@@ -227,7 +227,9 @@
             const cv = document.createElement('canvas');
             cv.width = 540; cv.height = 960;
             cv.className = 'w-full aspect-[9/16] rounded-lg bg-slate-900';
-            slot.appendChild(cv);
+            slot.appendChild(cv); window.ReelSafe?.attachOverlay(cv, {   // 📱 Reels UI + 🖼 6 frame ki jhalak (cover + video, jaise MP4 me)
+                sheet: () => { const tm = it.voice || E.estimateTiming(E.segments(it)); return { total: tm.seconds + E.COVER_LEAD, draw: (ctx, t) => E.videoFrame(ctx, it, tm, t) }; },
+            });
             it._canvas = cv;
             E.drawCoverAt(cv, it);
         }

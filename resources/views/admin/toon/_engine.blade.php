@@ -51,7 +51,8 @@ window.ToonEngine = (function () {
     const segments = it => [it.intro, it.overview, ...(it.items || []).map(x => x.line), it.outro].map(s => K.str(s).trim() || '…');
 
     // Layout (design coords)
-    const Y = { tag: 108, header: 218, vig: 560, result: 790, floor: 1235, base: 1262, sub: 1585, note: 1838 };
+    // Reels: upar 160 tak "Reels"/camera, 1480 se neeche naam + caption — tag, subtitle aur soochna isi ke andar (ReelSafe.ZONE)
+    const Y = { tag: 182, header: 262, vig: 560, result: 790, floor: 1235, base: 1262, sub: 1368, note: 1462 };
     const HERO_X = 575;
 
     // ---------- Background ----------
@@ -675,7 +676,7 @@ window.ToonEngine = (function () {
     }
 
     // Subtitle: 2 line tak ke tukde, bole ja chuke shabd poore safed, aage wale halke; highlight shabd sunehre
-    const SUB = { maxW: W - 130, maxLines: 2, size: 66, minSize: 40, lh: 1.32 };
+    const SUB = { maxW: 820, maxLines: 2, size: 66, minSize: 40, lh: 1.32 };   // 820: daayein Reels ke button tak na jaye
     function wrapWords(ctx, words, idxs, maxW) {
         const space = ctx.measureText(' ').width;
         const lines = []; let line = [], w = 0;
@@ -1329,6 +1330,7 @@ window.ToonEngine = (function () {
             else S.outro(ctx, it, o);
             if (subs) subtitles(ctx, segs[seg], local, dur, isItem ? it.items[j].highlight || [] : []);
             chrome(ctx, it);
+            fx(ctx, it, st, t);
             return;
         }
 
@@ -1354,6 +1356,13 @@ window.ToonEngine = (function () {
 
         if (subs) subtitles(ctx, segs[seg], local, dur, isItem ? it.items[seg - 2].highlight || [] : []);
         chrome(ctx, it);
+        fx(ctx, it, st, t);
+    }
+
+    /** ✨ Intro → overview, pehli vastu aur outro par transition — har katha ka apna (ReelFx.pick). */
+    function fx(ctx, it, st, t) {
+        if (!window.ReelFx || !st || st.length < 3) return;
+        window.ReelFx.at(ctx, t, [st[1], st[2], st[st.length - 1]].filter(c => c > 0.3), window.ReelFx.pick(K.str(it.title)), { color: theme(it).accent });
     }
 
     // ---------- 🖼 Cover (thumbnail) ----------

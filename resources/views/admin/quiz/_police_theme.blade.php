@@ -444,15 +444,15 @@ window.PoliceTheme = (function () {
     function seriesBadge(ctx) {
         ctx.save();
         ctx.font = K.font(34);
-        const tw = ctx.measureText(TXT.series).width, w = tw + 118, h = 70, x = 540 - w / 2, y = 172 - h / 2;
+        const tw = ctx.measureText(TXT.series).width, w = tw + 118, h = 66, Y = 186, x = 540 - w / 2, y = Y - h / 2;   // Y: Reels ke upar wale "Reels"/camera se neeche (ReelSafe.ZONE.top)
         ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
         rr(ctx, x, y, w, h, h / 2); ctx.fillStyle = 'rgba(5,12,34,0.88)'; ctx.fill();
         ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.stroke();
-        shieldPath(ctx, x + 46, 172, 24); ctx.fillStyle = C.gold; ctx.fill();
-        star5(ctx, x + 46, 170, 11, C.ink);
+        shieldPath(ctx, x + 46, Y, 24); ctx.fillStyle = C.gold; ctx.fill();
+        star5(ctx, x + 46, Y - 2, 11, C.ink);
         ctx.fillStyle = C.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(TXT.series, x + 84, 174);
+        ctx.fillText(TXT.series, x + 84, Y + 2);
         ctx.restore();
     }
     function chip(ctx, text, x, y, sc) {
@@ -502,12 +502,15 @@ window.PoliceTheme = (function () {
         });
         ctx.restore();
     }
-    /** Sabse neeche chhoti soochna (taiyari ke liye — sarkari strot se jaanch lein). */
+    /**
+     * Chhoti soochna (taiyari ke liye — sarkari strot se jaanch lein). Pehle sabse neeche thi, par wahan Reels ka
+     * caption aa jaata hai — ab series badge ke theek neeche (ReelSafe ZONE ke andar).
+     */
     function footNote(ctx) {
         ctx.save();
         ctx.globalAlpha = 0.6; ctx.fillStyle = C.sub; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        K.fitOneLine(ctx, TXT.note, W - 160, 24, 16, 'normal');
-        ctx.fillText(TXT.note, 540, 1852);
+        K.fitOneLine(ctx, TXT.note, 820, 22, 16, 'normal');
+        ctx.fillText(TXT.note, 540, 238);
         ctx.restore();
     }
 

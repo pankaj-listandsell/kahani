@@ -12,7 +12,7 @@
 --}}
 <script>
 window.GuideEngine = (function () {
-    const K = window.CanvasKit, P = window.PoliceTheme;
+    const K = window.CanvasKit, P = window.PoliceTheme, RS = window.ReelSafe;
     const { W, H, C, clamp, lerp, easeOut, easeInOut, easeBack, str, rgba, glowDisc, rr } = P;
 
     // ---------- Text (Gujarati) ----------
@@ -27,11 +27,12 @@ window.GuideEngine = (function () {
 
     // ---------- Layout (design coords) ----------
     const HEAD = { x: 70, y: 540, w: 940, h: 200 };       // sheershak (ant me "comment karo")
-    const TEASER = { x: 110, y: 1335, w: 860, h: 175 };   // cover par intro ki jhalak (yahi badh kar HEAD banta hai)
+    // Neeche wale hisse (y > 1050) daayein 950 tak aur 1480 se upar — Reels ke button / caption (ReelSafe.ZONE)
+    const TEASER = { x: 110, y: 1285, w: 820, h: 175 };   // cover par intro ki jhalak (yahi badh kar HEAD banta hai)
     const EMBLEM = { x: 895, y: 388, r: 104 };            // ★ → mudde ka number → ant me ✓
-    const ROW_X = 70, ROW_W = 940, GAP = 12, ROWS_TOP = 772;
-    const ROWS_BOTTOM = 1512, RUN_BOTTOM = 1392;          // 'run' me neeche daud ki patti ki jagah
-    const LANE = { x: 70, y: 1446, w: 940, h: 68 };
+    const ROW_X = 80, ROW_W = 870, GAP = 12, ROWS_TOP = 772;
+    const ROWS_BOTTOM = 1470, RUN_BOTTOM = 1366;          // 'run' me neeche daud ki patti ki jagah
+    const LANE = { x: 80, y: 1400, w: 870, h: 68 };
     const COVER_SILENT = 1.9, OPEN_IN = 0.45;
     const LEAD = 0.9;                                     // pehle mudde se itna pehle cover → layout ka badlaav shuru
 
@@ -69,9 +70,9 @@ window.GuideEngine = (function () {
             tl.end = Math.max(tl.outAt + 3.0, tl.voiceAt + voice.seconds + 0.6);
         } else {
             // Bina awaaz: padhne layak samay
-            tl.coverEnd = Math.max(2.2, str(g.intro).length / 14 + 1.0);
+            tl.coverEnd = Math.max(2.2, str(g.intro).length / 14 + 1.0, RS.readSec(g.intro));
             let t = tl.coverEnd;
-            pts.forEach(p => { tl.pointAt.push(t); t += Math.max(2.8, str(p.line).length / 13 + 1.0); });
+            pts.forEach(p => { tl.pointAt.push(t); t += Math.max(2.8, str(p.line).length / 13 + 1.0, RS.readSec(p.line) + 0.6); });   // +0.6: patti khulne ka samay
             tl.outAt = t;
             tl.end = tl.outAt + 3.4;
         }
@@ -360,6 +361,8 @@ window.GuideEngine = (function () {
         }
 
         P.footNote(ctx);
+        // ✨ Cover → mudde, aur mudde → "comment karo" par transition (har vishay ka apna — ReelFx.pick)
+        if (!o.still) window.ReelFx?.at(ctx, t, [tl.coverEnd - LEAD + 0.3, tl.outAt], window.ReelFx.pick(str(g.title)), { color: C.gold });
     }
 
     // ---------- Cover (thumbnail) ----------

@@ -579,6 +579,10 @@
             canvas.className = 'w-full aspect-[9/16] rounded-lg';
             box.querySelector('.canvas-slot').appendChild(canvas);
             drawRashi(canvas, item);
+            // 📱 Reels UI + 🖼 is rashi ki animated video ke 6 frame (save se pehle dekh lo)
+            window.ReelSafe?.attachOverlay(canvas, {
+                sheet: () => { const V = window.RashifalVideo, info = videoInfo(item), tl = V.timeline(item, info); return { total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t) }; },
+            });
 
             const fields = box.querySelector('.fields');
             FIELDS.forEach(([key, label, rows]) => {

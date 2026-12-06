@@ -14,7 +14,7 @@
 --}}
 <script>
 window.RashifalVideo = (function () {
-    const K = window.CanvasKit;
+    const K = window.CanvasKit, RS = window.ReelSafe;
     const W = 1080, H = 1920, TAU = Math.PI * 2;
     const SYMBOLS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
     const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -44,21 +44,21 @@ window.RashifalVideo = (function () {
     // =====================================================================
     //  Timeline
     // =====================================================================
-    /** Padhne layak samay: lambai ke hisaab se, min..max ke beech. */
-    const readTime = (text, min, max) => clamp(str(text).length / 13 + 1.3, min, max);
+    /** Padhne layak samay: lambai ke hisaab se (kam se kam ReelSafe.readSec + 0.6 s aane-jaane ka), min..max ke beech. */
+    const readTime = (text, min, max) => clamp(Math.max(str(text).length / 13 + 1.3, RS.readSec(text) + 0.6), min, max);
 
     function timeline(item, info) {
         const tl = { coverEnd: 2.4 };
         let t = tl.coverEnd;
         const add = (key, d) => { tl[key] = t; t += d; };
         add('starsAt', info.moon ? 2.4 : 1.8);
-        add('predAt', readTime(item.prediction, 3.4, 6.5));
+        add('predAt', readTime(item.prediction, 3.4, 9.5));
         add('meterAt', 3.4);
         add('luckyAt', 2.6);
         tl.hasDo = !!(str(item.do) || str(item.dont));
-        if (tl.hasDo) add('doAt', readTime(str(item.do) + ' ' + str(item.dont), 3.0, 4.5));
+        if (tl.hasDo) add('doAt', readTime(str(item.do) + ' ' + str(item.dont), 3.0, 6.5));
         tl.hasUpay = !!str(item.upay);
-        if (tl.hasUpay) add('upayAt', readTime(item.upay, 2.8, 4.5));
+        if (tl.hasUpay) add('upayAt', readTime(item.upay, 2.8, 6.5));
         add('ctaAt', 2.6);
         tl.total = t + 0.2;
         // Drishya ki soochi [shuru, ant, naam] — progress ke bindu aur badlaav isi se
@@ -236,7 +236,9 @@ window.RashifalVideo = (function () {
     // =====================================================================
     //  Drishya (scenes) — har ek ko k (shuru se second) aur d (lambai)
     // =====================================================================
-    const SC = { x: 60, y: 560, w: 960, h: 1060 };     // beech ka card
+    // Beech ka card: 1400 par khatam (neeche Reels ka caption); neeche wale hisse me text daayein 940 tak (button) — ReelSafe.ZONE
+    const SC = { x: 60, y: 480, w: 960, h: 920 };
+    const TXT_R = 940;
     const SCENES = {
         stars(ctx, item, info, k) {
             label(ctx, info, info.labels.day, SC.y + 150);
@@ -254,37 +256,38 @@ window.RashifalVideo = (function () {
             ctx.font = K.font(72); ctx.fillText(info.num(n) + ' / ' + info.num(5), 540, SC.y + 600);
             if (info.moon) {
                 ctx.fillStyle = info.accent;
-                K.fitDraw(ctx, info.moon, 540, SC.y + 790, { maxW: SC.w - 100, maxH: 130, size: 46, minSize: 28, lineHeight: 1.25 });
+                K.fitDraw(ctx, info.moon, 540, SC.y + 790, { maxW: (TXT_R - 540) * 2, maxH: 130, size: 46, minSize: 28, lineHeight: 1.25 });
             }
             ctx.restore();
         },
         pred(ctx, item, info, k, d) {
             label(ctx, info, info.head, SC.y + 90);
-            karaoke(ctx, item.prediction, 540, SC.y + SC.h / 2 + 50, SC.w - 110, SC.h - 260, 76, k, 0.2, d - 0.6, info.accent);
+            karaoke(ctx, item.prediction, 540, SC.y + SC.h / 2 + 50, (TXT_R - 540) * 2, SC.h - 260, 76, k, 0.2, d - 0.6, info.accent);
         },
         meter(ctx, item, info, k) {
             const rows = [['❤️', info.labels.love, info.scores.love, '#f472b6'], ['💼', info.labels.career, info.scores.career, '#60a5fa'], ['🩺', info.labels.health, info.scores.health, '#4ade80']];
             rows.forEach(([icon, name, pct, col], i) => {
-                const y = SC.y + 190 + i * 300, p = easeOut((k - 0.4 - i * 0.45) / 0.9), a = clamp((k - 0.2 - i * 0.45) / 0.3);
+                const y = SC.y + 160 + i * 280, p = easeOut((k - 0.4 - i * 0.45) / 0.9), a = clamp((k - 0.2 - i * 0.45) / 0.3);
                 ctx.save();
                 ctx.globalAlpha = a;
                 ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
                 ctx.font = '72px "Segoe UI Emoji", sans-serif'; ctx.fillText(icon, 120, y);
                 ctx.fillStyle = '#ffffff'; ctx.font = K.font(52); ctx.fillText(String(name).replace(/:$/, ''), 220, y);
                 ctx.textAlign = 'right'; ctx.fillStyle = col; ctx.font = K.font(56);
-                ctx.fillText(info.num(Math.round((pct / 10) * p)) + '/' + info.num(10), 960, y);
-                rr(ctx, 120, y + 70, 840, 48, 24); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+                ctx.fillText(info.num(Math.round((pct / 10) * p)) + '/' + info.num(10), TXT_R - 10, y);
+                const bw = TXT_R - 10 - 120;
+                rr(ctx, 120, y + 70, bw, 48, 24); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
                 if (p > 0) {
-                    const g = ctx.createLinearGradient(120, 0, 960, 0);
+                    const g = ctx.createLinearGradient(120, 0, 120 + bw, 0);
                     g.addColorStop(0, rgba(col, 0.6)); g.addColorStop(1, col);
-                    rr(ctx, 120, y + 70, Math.max(48, 840 * pct / 100 * p), 48, 24); ctx.fillStyle = g; ctx.fill();
+                    rr(ctx, 120, y + 70, Math.max(48, bw * pct / 100 * p), 48, 24); ctx.fillStyle = g; ctx.fill();
                 }
                 ctx.restore();
             });
         },
         lucky(ctx, item, info, k) {
             // Shubh ank: ghoomte ank → ruk kar khulta hai
-            const cx1 = 300, cx2 = 780, cy = SC.y + 470, settle = k >= 1.0;
+            const cx1 = 310, cx2 = 760, cy = SC.y + 430, settle = k >= 1.0;
             const pa = easeBack(k / 0.45), pb = easeBack((k - 0.25) / 0.45);
             ctx.save();
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -314,7 +317,7 @@ window.RashifalVideo = (function () {
                 ctx.restore();
                 ctx.fillStyle = '#ffffff'; ctx.font = K.font(46); ctx.fillText(info.labels.color, cx2, cy + 240);
                 ctx.fillStyle = info.accent;
-                K.fitOneLine(ctx, str(item.lucky_color), 420, 48, 26);
+                K.fitOneLine(ctx, str(item.lucky_color), (TXT_R - cx2) * 2, 48, 26);
                 ctx.fillText(str(item.lucky_color), cx2, cy + 310);
             }
             ctx.restore();
@@ -322,22 +325,22 @@ window.RashifalVideo = (function () {
         do(ctx, item, info, k) {
             [[info.labels.do, item.do, '#22c55e'], [info.labels.dont, item.dont, '#ef4444']].forEach(([lab, text, col], i) => {
                 if (!str(text)) return;
-                const p = easeOut((k - 0.15 - i * 0.5) / 0.45), y = SC.y + 90 + i * 470;
+                const p = easeOut((k - 0.15 - i * 0.5) / 0.45), y = SC.y + 50 + i * 440;
                 ctx.save();
                 ctx.globalAlpha = p; ctx.translate((1 - p) * (i ? 260 : -260), 0);
-                rr(ctx, 110, y, 860, 410, 30); ctx.fillStyle = rgba(col, 0.16); ctx.fill();
+                rr(ctx, 110, y, 860, 400, 30); ctx.fillStyle = rgba(col, 0.16); ctx.fill();
                 ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.stroke();
                 ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 K.fitOneLine(ctx, lab, 780, 50, 28); ctx.fillText(lab, 540, y + 64);
                 ctx.fillStyle = '#ffffff';
-                K.fitDraw(ctx, str(text), 540, y + 240, { maxW: 780, maxH: 260, size: 60, minSize: 32, lineHeight: 1.28 });
+                K.fitDraw(ctx, str(text), 540, y + 235, { maxW: (TXT_R - 540) * 2, maxH: 250, size: 60, minSize: 32, lineHeight: 1.28 });
                 ctx.restore();
             });
         },
         upay(ctx, item, info, k, d) {
             label(ctx, info, info.labels.upay, SC.y + 100);
             // Diya
-            const fx = 540, fy = SC.y + 340, fl = 1 + 0.08 * Math.sin(k * 12);
+            const fx = 540, fy = SC.y + 300, fl = 1 + 0.08 * Math.sin(k * 12);
             glow(ctx, fx, fy - 40, 200, '#fbbf24', 0.45);
             ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(fx, fy + 30, 110, 40, 0, 0, Math.PI); ctx.fill();
             ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.ellipse(fx, fy + 30, 110, 22, 0, 0, TAU); ctx.fill();
@@ -345,7 +348,7 @@ window.RashifalVideo = (function () {
             ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(0, -110); ctx.quadraticCurveTo(44, -30, 0, 0); ctx.quadraticCurveTo(-44, -30, 0, -110); ctx.fill();
             ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.moveTo(0, -70); ctx.quadraticCurveTo(22, -20, 0, 0); ctx.quadraticCurveTo(-22, -20, 0, -70); ctx.fill();
             ctx.restore();
-            karaoke(ctx, item.upay, 540, SC.y + 720, SC.w - 120, 440, 64, k, 0.3, d - 0.5, info.accent);
+            karaoke(ctx, item.upay, 540, SC.y + 650, (TXT_R - 540) * 2, 400, 64, k, 0.3, d - 0.5, info.accent);
         },
         cta(ctx, item, info, k) {
             const p = easeBack(k / 0.5);
@@ -359,7 +362,7 @@ window.RashifalVideo = (function () {
             ctx.beginPath(); ctx.moveTo(540, ay - 50); ctx.lineTo(540, ay + 40); ctx.moveTo(500, ay); ctx.lineTo(540, ay + 40); ctx.lineTo(580, ay); ctx.stroke();
             ctx.save();
             ctx.globalAlpha = clamp((k - 0.6) / 0.4); ctx.fillStyle = info.accent; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            K.fitOneLine(ctx, info.follow, SC.w - 80, 46, 26); ctx.fillText(info.follow, 540, SC.y + 860);
+            K.fitOneLine(ctx, info.follow, (TXT_R - 540) * 2, 46, 26); ctx.fillText(info.follow, 540, SC.y + 840);
             ctx.restore();
         },
     };
@@ -372,8 +375,8 @@ window.RashifalVideo = (function () {
         background(ctx, info, t);
 
         // Cover → upar ka header: medal chhota ho kar baayein upar
-        const mx = lerp(540, 180, m), my = lerp(720, 330, m), mr = lerp(210, 100, m);
-        wheel(ctx, info, mx, my, mr * lerp(2.05, 1.6, m), t, lerp(1, 0.75, m));
+        const mx = lerp(540, 180, m), my = lerp(705, 330, m), mr = lerp(210, 100, m);
+        wheel(ctx, info, mx, my, mr * lerp(1.9, 1.6, m), t, lerp(1, 0.75, m));   // cover par chakra tareekh (268) aur naam (1235) ke beech
         medal(ctx, info, mx, my, mr, t);
 
         // Naam + akshar + tareekh
@@ -383,15 +386,16 @@ window.RashifalVideo = (function () {
         ctx.textAlign = 'center';
         if (m < 0.5) {
             ctx.globalAlpha = 1 - m * 2;
-            ctx.fillStyle = info.accent; ctx.font = K.font(56); ctx.fillText(info.head, 540, 140);
-            ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = K.font(42); ctx.fillText(info.date, 540, 210);
+            // Upar 160px Reels ka "Reels" / camera — sheershak usse neeche
+            ctx.fillStyle = info.accent; ctx.font = K.font(56); ctx.fillText(info.head, 540, 205);
+            ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = K.font(42); ctx.fillText(info.date, 540, 268);
             ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 14; ctx.font = K.font(150);
-            ctx.strokeText(info.name, 540, 1290); ctx.fillStyle = '#ffffff'; ctx.fillText(info.name, 540, 1290);
+            ctx.strokeText(info.name, 540, 1235); ctx.fillStyle = '#ffffff'; ctx.fillText(info.name, 540, 1235);
             ctx.fillStyle = info.accent;
-            K.fitOneLine(ctx, info.letters, 900, 46, 26); ctx.fillText(info.letters, 540, 1410);
+            K.fitOneLine(ctx, info.letters, 820, 46, 26); ctx.fillText(info.letters, 540, 1338);
             // Cover par aaj ke sitare bhi (pehla frame hi poora cover lage)
             const n = clamp(parseInt(info.rating, 10) || 3, 1, 5);
-            for (let i = 0; i < 5; i++) star5(ctx, 540 + (i - 2) * 96, 1540, 40, i < n ? info.accent : 'rgba(255,255,255,0.2)');
+            for (let i = 0; i < 5; i++) star5(ctx, 540 + (i - 2) * 96, 1408, 38, i < n ? info.accent : 'rgba(255,255,255,0.2)');
         } else {
             ctx.globalAlpha = (m - 0.5) * 2; ctx.textAlign = align;
             ctx.fillStyle = '#ffffff'; ctx.font = K.font(96); ctx.fillText(info.name, 370, 280);
@@ -421,16 +425,19 @@ window.RashifalVideo = (function () {
                 const on = t >= s.at, x = 540 + (i - (n - 1) / 2) * 46;
                 ctx.globalAlpha = m;
                 ctx.fillStyle = on ? info.accent : 'rgba(255,255,255,0.3)';
-                ctx.beginPath(); ctx.arc(x, SC.y + SC.h + 55, on ? 11 : 8, 0, TAU); ctx.fill();
+                ctx.beginPath(); ctx.arc(x, SC.y + SC.h + 26, on ? 11 : 8, 0, TAU); ctx.fill();
             });
             ctx.globalAlpha = 1;
         }
 
-        // Neeche chhoti soochna (jyotish = anumaan)
+        // Chhoti soochna (jyotish = anumaan) — 1480 se upar, warna Reels ka caption dhak leta hai
         ctx.save();
         ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        K.fitDraw(ctx, info.note, 540, 1850, { maxW: 940, maxH: 70, size: 24, minSize: 16, lineHeight: 1.3, weight: 'normal' });
+        K.fitDraw(ctx, info.note, 540, 1460, { maxW: 820, maxH: 30, size: 22, minSize: 15, lineHeight: 1.2, weight: 'normal' });
         ctx.restore();
+
+        // ✨ Cover → drishya, meter aur aakhri "comment karo" par transition — har rashi / din ka alag (ReelFx.pick)
+        window.ReelFx?.at(ctx, t, [tl.coverEnd - 0.2, tl.meterAt, tl.ctaAt], window.ReelFx.pick(info.name + info.date), { color: info.accent });
     }
 
     return { timeline, cues, frame };

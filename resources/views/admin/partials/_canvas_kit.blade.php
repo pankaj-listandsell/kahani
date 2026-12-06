@@ -175,3 +175,5 @@ window.CanvasKit = window.CanvasKit || (function () {
     return { STACK, font, ensureFonts, reset, wrapLines, fit, drawLines, fitDraw, fitOneLine, layoutRich, fitRich, drawRich, esc, str, saveError };
 })();
 </script>
+@include('admin.partials._reel_safe')
+@include('admin.partials._reel_fx')

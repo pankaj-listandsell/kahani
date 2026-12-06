@@ -352,7 +352,9 @@
             const cv = document.createElement('canvas');
             cv.width = 540; cv.height = 960;
             cv.className = 'w-full aspect-[9/16] rounded-lg bg-slate-900';
-            slot.appendChild(cv);
+            slot.appendChild(cv); window.ReelSafe?.attachOverlay(cv, {   // 📱 Reels UI + 🖼 6 frame ki jhalak (wahi timeline jo preview / video me)
+                sheet: () => { it.readOptions = el('voiceMode').value === 'all'; applyThink(it); const tl = E.timeline(it, it.voice && it.voiceSig === voiceSig(it) ? it.voice : null); return { total: tl.total, draw: (ctx, t) => E.frame(ctx, it, tl, t) }; },
+            });
             it._canvas = cv;
             E.drawCoverAt(cv, it);
         }

@@ -12,7 +12,7 @@ window.KundliEngine = (function () {
     // ---------- Rang / naam ----------
     const C = {
         bg: '#f4ecdd', bgHi: '#fbf6ec', bgLo: '#e8dbc3', ink: '#3d2a1c', brown: '#5b3a1e', orange: '#c2410c',
-        muted: '#c4b59e', line: '#9a8263', frame: '#c8b28c', chart: '#fcf8f0', num: '#a8967d', gold: '#d4a017',
+        muted: '#c4b59e', mutedText: '#8f7d63', line: '#9a8263', frame: '#c8b28c', chart: '#fcf8f0', num: '#a8967d', gold: '#d4a017',
     };
     const TONE = {
         good:  { fill: 'rgba(47,133,90,0.30)',  stroke: '#2f855a', pill: '#2f7d4f', icon: '+' },
@@ -94,9 +94,10 @@ window.KundliEngine = (function () {
     const easeBack = t => { t = clamp(t); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 
     // ---------- Kundli geometry (North Indian) ----------
-    // Layout (1920 height): rashi tag 150 · title 250 · date 340 · pill 420 · kundli 500–1380 · result 1475 · subtitle 1600–1700 · note 1800
-    const S = 880, X0 = (W - S) / 2, Y0 = 500;
-    const Y = { tag: 150, title: 255, date: 342, pill: 420, result: 1475, sub: 1610, note: 1800 };
+    // Layout (1920 height): chips 182 · title 272 · date 352 · pill 426 · kundli 470–1170 · result 1222 · subtitle 1290–1430 · note 1455
+    // Sab kuch 160–1480 ke beech: upar Reels ka "Reels"/camera, neeche naam + caption, daayein button (ReelSafe.ZONE)
+    const S = 700, X0 = (W - S) / 2, Y0 = 470;
+    const Y = { tag: 182, title: 272, date: 352, pill: 426, result: 1222, sub: 1352, note: 1455 };
 
     // Upar ke chips — scene ka kshetra bhar jaata hai (reference reel jaisa)
     const AREAS = [
@@ -383,7 +384,7 @@ window.KundliEngine = (function () {
         ctx.restore();
         if (pillText) {
             const T = TONE[tone] || TONE.mixed;
-            pill(ctx, pillText, W / 2, Y.pill + dy, { bg: T.fill.replace(/[\d.]+\)$/, '0.14)'), fg: T.stroke, border: T.stroke, size: 34, padX: 32, alpha: easeOut(a) });
+            pill(ctx, pillText, W / 2, Y.pill + dy, { bg: T.fill.replace(/[\d.]+\)$/, '0.14)'), fg: shade(T.stroke, -0.25), border: T.stroke,   /* fg gaadha: contrast 3:1+ */ size: 34, padX: 32, alpha: easeOut(a) });
         }
     }
 
@@ -392,7 +393,7 @@ window.KundliEngine = (function () {
      * Awaaz ke saath subtitle: vakya ke poore tukde (2 line tak), bole gaye shabd gaadhe,
      * abhi wala narangi, aage wale halke. Text kabhi kat-ta nahi — jagah kam ho to font chhota.
      */
-    const SUB = { maxW: W - 120, maxLines: 2, size: 64, minSize: 40, lh: 1.32 };
+    const SUB = { maxW: 820, maxLines: 2, size: 64, minSize: 40, lh: 1.32 };   // 820: daayein Reels ke button tak na jaye
     function wrapWords(ctx, words, idxs, maxW) {
         const space = ctx.measureText(' ').width;
         const lines = []; let line = [], w = 0;
@@ -450,7 +451,7 @@ window.KundliEngine = (function () {
             const lw = ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0);
             let x = (W - lw) / 2;
             ln.forEach(i => {
-                ctx.fillStyle = i < cur ? C.ink : i === cur ? C.orange : C.muted;
+                ctx.fillStyle = i < cur ? C.ink : i === cur ? C.orange : C.mutedText;   // aage ke shabd halke par padhne layak (contrast 3:1+)
                 ctx.fillText(words[i], x, top + li * lh + (1 - fade) * 10);
                 x += ctx.measureText(words[i]).width + space;
             });
@@ -461,7 +462,7 @@ window.KundliEngine = (function () {
     /** Neeche ek saaf, padhne layak note-pill (page ka naam nahi — sirf jaankari ka strot). */
     function footer(ctx, it) {
         const note = 'ⓘ  ' + L(it.lang).note.replace(/^\*\s*/, '');
-        pill(ctx, note, W / 2, Y.note, { bg: 'rgba(255,250,240,0.9)', fg: '#6b4a2b', border: 'rgba(160,125,80,0.45)', size: 30, padX: 34 });
+        pill(ctx, note, W / 2, Y.note, { bg: 'rgba(255,250,240,0.9)', fg: '#6b4a2b', border: 'rgba(160,125,80,0.45)', size: 24, padX: 28 });
     }
 
     // ---------- Scenes ----------
@@ -817,13 +818,13 @@ window.KundliEngine = (function () {
             ctx.globalAlpha *= b;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillStyle = C.orange; ctx.font = K.font(40);
-            ctx.fillText('📅 ' + Lx.bestMonths, W / 2, 1060);
+            ctx.fillText('📅 ' + Lx.bestMonths, W / 2, 1035);
             ctx.fillStyle = C.ink;
             K.fitOneLine(ctx, it.best_months, W - 200, 56, 30);
-            ctx.fillText(it.best_months, W / 2, 1135);
+            ctx.fillText(it.best_months, W / 2, 1105);
             ctx.restore();
         }
-        pill(ctx, Lx.ask, W / 2, 1260, { bg: C.brown, size: 38, padX: 40, scale: easeBack((local - 1.7) / 0.4) });
+        pill(ctx, Lx.ask, W / 2, 1205, { bg: C.brown, size: 38, padX: 40, scale: easeBack((local - 1.7) / 0.4) });
     }
 
     /** Ek frame: t (sec) par poora drawing (ctx pehle se 1080×1920 scale par). */
@@ -847,6 +848,8 @@ window.KundliEngine = (function () {
 
         if (subtitles) karaoke(ctx, segs[seg], local, dur);
         footer(ctx, it);
+        // ✨ Intro → pehla grah, aur upay (outro) par transition — har rashi ka apna (ReelFx.pick)
+        if (window.ReelFx && st.length > 2) window.ReelFx.at(ctx, t, [st[1], st[st.length - 1]], window.ReelFx.pick(K.str(it.rashi_key) + 'vp'), { color: C.gold });
     }
 
     // ---------- 🖼 Cover (thumbnail) ----------
@@ -868,7 +871,7 @@ window.KundliEngine = (function () {
         ctx.restore();
 
         // Upar: "Tula Rashi · 2027"
-        pill(ctx, `${it.rashi_key} Rashi · ${api.YEAR}`, W / 2, 150, { bg: C.orange, size: 34, padX: 36 });
+        pill(ctx, `${it.rashi_key} Rashi · ${api.YEAR}`, W / 2, 195, { bg: C.orange, size: 34, padX: 36 });
 
         // Bada rashi chinh — sunehra gola
         const cy = 440, r = 165;
@@ -916,17 +919,16 @@ window.KundliEngine = (function () {
 
         // Chhoti kundli (poori kundli ko 0.5 scale par) + Chandra
         ctx.save();
-        ctx.translate(W / 2, 1410); ctx.scale(0.5, 0.5); ctx.translate(-W / 2, -(Y0 + S / 2));
+        ctx.translate(W / 2, 1238); ctx.scale(0.4, 0.4); ctx.translate(-W / 2, -(Y0 + S / 2));
         chart(ctx, it, 1, 1);
         highlight(ctx, 1, 'good', 0.6);
         const m = layout(null).chandra;
         token(ctx, 'chandra', m[0], m[1], 1.2, it.lang, 1);
         ctx.restore();
 
-        // Neeche sawaal
+        // Neeche sawaal — 1420 par: Reels ke caption ke upar, aur profile grid (3:4) me bhi dikhe
         // Har rashi ka apna hook (AI, ganit ke strongest scenes se) — na ho to aam sawaal
-        pill(ctx, K.str(it.hook).trim() ? K.str(it.hook).trim() + ' 👇' : Lx.coverHook, W / 2, 1735, { bg: C.brown, size: 42, padX: 44 });
-        footer(ctx, it);
+        pill(ctx, K.str(it.hook).trim() ? K.str(it.hook).trim() + ' 👇' : Lx.coverHook, W / 2, 1420, { bg: C.brown, size: 42, padX: 44 });
     }
 
     /** Video ka frame: pehle COVER_LEAD sec cover (aakhri 0.25 sec me intro me ghulta), phir animation. */

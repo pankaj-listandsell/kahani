@@ -309,7 +309,9 @@
             const cv = document.createElement('canvas');
             cv.width = 540; cv.height = 960;
             cv.className = 'w-full aspect-[9/16] rounded-lg';
-            slot.appendChild(cv);
+            slot.appendChild(cv); window.ReelSafe?.attachOverlay(cv, {   // 📱 Reels UI + 🖼 6 frame ki jhalak
+                sheet: () => { const tm = it.voice || E.estimateTiming(E.segments(it)); return { total: tm.seconds, draw: (ctx, t) => E.frame(ctx, it, tm, t) }; },
+            });
             it._canvas = cv;
             E.drawCoverAt(cv, it); // poster = video ka cover (thumbnail)
         }

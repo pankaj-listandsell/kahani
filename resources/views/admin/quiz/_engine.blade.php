@@ -11,7 +11,7 @@
 --}}
 <script>
 window.QuizEngine = (function () {
-    const K = window.CanvasKit, P = window.PoliceTheme;
+    const K = window.CanvasKit, P = window.PoliceTheme, RS = window.ReelSafe;
     const { W, H, C, clamp, lerp, easeOut, easeIn, easeInOut, easeBack, str, rgba, glowDisc, rr } = P;
 
     // ---------- Text (Gujarati — pariksha isi bhasha me hai) ----------
@@ -35,10 +35,11 @@ window.QuizEngine = (function () {
     const ansIdx = it => clamp('ABCD'.indexOf(String(it.answer || 'A').toUpperCase()), 0, 3);
 
     // ---------- Layout (design coords) ----------
+    // Neeche wale hisse (y > 1050) daayein 950 tak — wahan Reels ke like/comment/share button aate hain (ReelSafe.ZONE)
     const PANEL = { x: 70, y: 540, w: 940, h: 350 };      // sawaal
-    const TEASER = { x: 110, y: 1335, w: 860, h: 175 };   // hook ke dauraan sawaal ki jhalak (yahi badh kar PANEL banta hai)
-    const ROW_X = 70, ROW_W = 940, ROW_H = 112, ROW_Y = [925, 1055, 1185, 1315];
-    const CARD = { x: 70, y: 1068, w: 940, h: 364 };      // tathya / "comment karo"
+    const TEASER = { x: 110, y: 1285, w: 820, h: 175 };   // hook ke dauraan sawaal ki jhalak (yahi badh kar PANEL banta hai)
+    const ROW_X = 80, ROW_W = 870, ROW_H = 112, ROW_Y = [925, 1055, 1185, 1315];
+    const CARD = { x: 80, y: 1068, w: 870, h: 364 };      // tathya / "comment karo"
     const EMBLEM = { x: 895, y: 388, r: 104 };            // "?" wala shield → jawab par ✓
     const OPT_GAP = 0.42, OPT_IN = 0.45, HOOK_SILENT = 1.3;
 
@@ -82,9 +83,10 @@ window.QuizEngine = (function () {
             }
         } else {
             tl.voiceAt = null;
-            tl.hookEnd = hasHook ? Math.max(1.9, hook.length / 14 + 1.0) : HOOK_SILENT;
+            // Bina awaaz: padhne layak samay (kam se kam ReelSafe.readSec — 0.5 s + 0.3 s har shabd)
+            tl.hookEnd = hasHook ? Math.max(1.9, hook.length / 14 + 1.0, RS.readSec(hook)) : HOOK_SILENT;
             tl.qStart = tl.hookEnd;
-            tl.qEnd = tl.qStart + Math.max(2.4, q.length / 15 + 1.0);
+            tl.qEnd = tl.qStart + Math.max(2.4, q.length / 15 + 1.0, RS.readSec(q));
         }
         if (!tl.optAt) {
             tl.optAt = [0, 1, 2, 3].map(i => tl.qEnd + 0.1 + i * OPT_GAP);
@@ -106,7 +108,7 @@ window.QuizEngine = (function () {
         } else {
             tl.voiceBAt = null;
             tl.reasonAt = reason ? tl.expAt + 0.55 : null;
-            tl.reasonEnd = reason ? tl.reasonAt + Math.max(1.4, reason.length / 16) : tl.expAt + 1.2;
+            tl.reasonEnd = reason ? tl.reasonAt + Math.max(1.4, reason.length / 16, RS.readSec(reason)) : tl.expAt + 1.2;
             tl.outAt = tl.reasonEnd + (reason ? 0.9 : 0.2);
             tl.end = tl.outAt + 2.8;
         }
@@ -219,7 +221,7 @@ window.QuizEngine = (function () {
         ctx.fillStyle = C.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         K.fitOneLine(ctx, T.ctaTitle, r.w - 80, 58, 34);
         ctx.fillText(T.ctaTitle, cx, r.y + 76);
-        [[T.ctaYes, C.good, -1], [T.ctaNo, C.bad, 1]].forEach(([label, col, d], i) => {
+        [[T.ctaYes, C.goodDk, -1], [T.ctaNo, C.bad, 1]]   /* goodDk: safed text saaf padhe (contrast) */.forEach(([label, col, d], i) => {
             const sc = easeBack((e - 0.15 - i * 0.15) / 0.4) * (1 + 0.05 * Math.sin(e * 6 + i * Math.PI));
             if (sc <= 0.01) return;
             ctx.save();
@@ -353,6 +355,8 @@ window.QuizEngine = (function () {
         }
 
         P.footNote(ctx);
+        // ✨ Bade badlaav par transition (har sawaal ka apna — ReelFx.pick)
+        if (!still) window.ReelFx?.at(ctx, t, [tl.hookEnd, tl.outAt], window.ReelFx.pick(str(it.question)), { color: C.gold });
     }
 
     // ---------- Cover (thumbnail) = hook wala drishya, sab kuch apni jagah ----------

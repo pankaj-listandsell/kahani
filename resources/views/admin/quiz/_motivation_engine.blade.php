@@ -20,7 +20,7 @@
 --}}
 <script>
 window.MotivationEngine = (function () {
-    const K = window.CanvasKit, P = window.PoliceTheme, I = window.PoliceIcons;
+    const K = window.CanvasKit, P = window.PoliceTheme, I = window.PoliceIcons, RS = window.ReelSafe;
     const { W, H, C, clamp, lerp, easeOut, easeIn, easeInOut, easeBack, str, rgba, glowDisc, rr } = P;
     const TAU = Math.PI * 2;
 
@@ -74,11 +74,11 @@ window.MotivationEngine = (function () {
             tl.end = Math.max(tl.outAt + 3.0, vEnd + 0.6);
         } else {
             // Bina awaaz: padhne layak samay
-            tl.coverEnd = Math.max(2.2, str(g.title).length / 12 + 1.1);
+            tl.coverEnd = Math.max(2.2, str(g.title).length / 12 + 1.1, RS.readSec(g.title));
             let t = tl.coverEnd;
-            lines.forEach(l => { tl.lineAt.push(t); t += Math.max(2.8, lineText(l).length / 12 + 1.1); });
+            lines.forEach(l => { tl.lineAt.push(t); t += Math.max(2.8, lineText(l).length / 12 + 1.1, RS.readSec(lineText(l)) + 0.5); });   // +0.5: icon badalne ka samay
             tl.punchAt = t;
-            tl.outAt = tl.punchAt + Math.max(2.6, str(g.punch).length / 11 + 1.3);
+            tl.outAt = tl.punchAt + Math.max(2.6, str(g.punch).length / 11 + 1.3, RS.readSec(g.punch) + 0.5);
             tl.end = tl.outAt + 3.4;
         }
         tl.lineEnd = lines.map((l, i) => (i + 1 < n ? tl.lineAt[i + 1] : tl.punchAt));
@@ -487,13 +487,13 @@ window.MotivationEngine = (function () {
                     if (!s.punch) {
                         ctx.save();
                         ctx.globalAlpha *= 1 - clamp((t - (s.end - 0.24)) / 0.24);
-                        kinetic(ctx, s.text, 540, 1090, 940, 560, 112, t, s.at + 0.05, s.end - 0.5, { base: '#ffffff', hi: C.gold, outline: SKY });
+                        kinetic(ctx, s.text, 540, 1090, 800, 560, 112, t,   /* 800: daayein Reels button tak na jaye */ s.at + 0.05, s.end - 0.5, { base: '#ffffff', hi: C.gold, outline: SKY });
                         ctx.restore();
                     } else {
                         const cta = easeInOut(S.ko / 0.45), z = lerp(1, 0.72, cta);
                         ctx.save();
                         ctx.translate(540, lerp(1090, 960, cta)); ctx.scale(z, z);
-                        kinetic(ctx, s.text, 0, 0, 940, 520, 124, t, s.at + 0.05, Math.min(tl.outAt, s.at + 2.2) - 0.4, { base: C.gold, hi: '#fff3c4', outline: SKY, allHi: false });
+                        kinetic(ctx, s.text, 0, 0, 800, 520, 124, t, s.at + 0.05, Math.min(tl.outAt, s.at + 2.2) - 0.4, { base: C.gold, hi: '#fff3c4', outline: SKY, allHi: false });
                         ctx.restore();
                         if (S.ko > 0) ctaPill(ctx, g, 540, 1300, S.ko);
                     }
@@ -646,7 +646,7 @@ window.MotivationEngine = (function () {
                 icons(ctx, g, tl, t, 540, 590, 0.8, 'zoom', a);
                 ctx.save();
                 ctx.globalAlpha *= a;
-                caption(ctx, g, tl, t, { x: 50, y: 880, w: 980, h: 520 }, {
+                caption(ctx, g, tl, t, { x: 100, y: 880, w: 880, h: 520 }, {   // 100–980 → text 150–930 (Reels button se door)
                     base: '#ffffff', hi: '#fb923c', dim: 0.36, outline: '#000000', size: 86, punch: '#fbbf24', punchSize: 110, slam: true,
                     cta: { fill: OR, ink: '#160a05' },
                 });
@@ -672,6 +672,8 @@ window.MotivationEngine = (function () {
     /** t (sec) par poori drawing (ctx pehle se 1080×1920 scale par). o.still = true → cover (thumbnail). */
     function frame(ctx, g, tl, t, o = {}) {
         (LOOKS[g.look] || LOOKS.police).draw(ctx, g, tl, t, o);
+        // ✨ Cover → pehli line, aur aakhri (yaadgaar) line par transition — har video ka apna (ReelFx.pick)
+        if (!o.still) window.ReelFx?.at(ctx, t, [tl.coverEnd - LEAD + 0.3, tl.punchAt], window.ReelFx.pick(str(g.title) + (g.look || '')), { color: C.gold });
     }
 
     // ---------- Cover (thumbnail) ----------
