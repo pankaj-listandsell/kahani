@@ -61,15 +61,19 @@ class ToonKathaController extends Controller
             'count'       => ['required', 'integer', 'between:3,8'],
             'languages'   => ['required', 'array', 'min:1', 'max:2'],
             'languages.*' => ['in:hindi,gujarati'],
+            'mode'        => ['nullable', 'in:katha,kahani'],   // kahani = 📖 Bhakti Kahani (cartoon baal bhakt)
         ]);
         @set_time_limit(420);
 
         try {
             $langs = array_values(array_intersect(['hindi', 'gujarati'], $data['languages']));
+            $kahani = ($data['mode'] ?? 'katha') === 'kahani';
             $items = [];
             $first = null;
             foreach ($langs as $lang) {
-                $script = $ai->generateToonKatha($data['topic'], $lang, (int) $data['count'], $first);
+                $script = $kahani
+                    ? $ai->generateBhaktiKahani($data['topic'], $lang, (int) $data['count'], $first)
+                    : $ai->generateToonKatha($data['topic'], $lang, (int) $data['count'], $first);
                 $first ??= $script;
                 $items[] = ['lang' => $lang] + $script;
             }

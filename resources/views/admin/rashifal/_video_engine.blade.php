@@ -126,14 +126,19 @@ window.RashifalVideo = (function () {
                 ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 2.5;
                 ctx.beginPath(); ctx.arc(x, y, 5 + p.s * 12, 0, TAU); ctx.stroke();
             });
-            ctx.globalAlpha = 0.18;
-            [0, 1].forEach(k => {
-                ctx.fillStyle = k ? '#22d3ee' : '#38bdf8'; ctx.beginPath(); ctx.moveTo(0, H);
-                for (let x = 0; x <= W; x += 20) ctx.lineTo(x, H - 150 + k * 60 + Math.sin(x * 0.012 + t * (1.4 + k * 0.5)) * 22);
-                ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-            });
         }
         ctx.globalAlpha = 1;
+
+        // 🏔 Neeche tattva ka drishya, 3 parten (parallax): 🔥 pahaad · 🌿 jungle · 🌬 baadal · 💧 lehrein
+        const PX = window.ReelParallax;
+        if (PX) {
+            const dark = '#04050d', base = el === 3 ? '#1e6f9f' : c3;
+            PX.scene(ctx, t, {
+                kind: ['mountains', 'forest', 'clouds', 'waves'][el], top: el === 3 ? 1500 : 1440, gap: el === 3 ? 95 : 115,
+                colors: [PX.mix(base, dark, 0.3), PX.mix(base, dark, 0.55), PX.mix(base, dark, 0.8)],
+                mist: PX.mix(c2, '#ffffff', 0.35), speed: 0.8, seed: info.idx + 1, alpha: el === 2 ? 0.9 : 1,
+            });
+        }
     }
 
     /** Ghoomta rashi-chakra (12 chinh); is rashi ka chinh chamakta hai. */

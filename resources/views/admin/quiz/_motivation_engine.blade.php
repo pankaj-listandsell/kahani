@@ -355,21 +355,24 @@ window.MotivationEngine = (function () {
         sg.addColorStop(0, '#fffbe6'); sg.addColorStop(1, '#f6c453');
         ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(540, sy, 250, 0, TAU); ctx.fill();
 
-        const hillY = (x, y, amp, ph) => y - amp * (0.5 + 0.5 * Math.sin(x * 0.006 + ph)) - amp * 0.3 * Math.sin(x * 0.017 + ph * 2);
-        const hill = (y, amp, col, ph) => {
+        // 🏔 Parallax: pahadiyan alag speed se sarakti hain (door dheere, paas tez) — daudta khiladi paas wali par
+        const hillY = (x, y, amp, ph, sp = 0) => { const X = x + S.at * sp; return y - amp * (0.5 + 0.5 * Math.sin(X * 0.006 + ph)) - amp * 0.3 * Math.sin(X * 0.017 + ph * 2); };
+        const hill = (y, amp, col, ph, sp = 0) => {
             ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
-            for (let x = 0; x <= W; x += 30) ctx.lineTo(x, hillY(x, y, amp, ph));
+            for (let x = 0; x <= W; x += 30) ctx.lineTo(x, hillY(x, y, amp, ph, sp));
             ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
         };
-        hill(1400, 120, '#3a1d5c', 0.6);
+        const NEAR = 34;
+        hill(1330, 150, '#7a3f7e', 1.7, 6);
+        hill(1400, 120, '#3a1d5c', 0.6, 14);
         [0, 1, 2].forEach(i => {                // udte panchhi
             const x = ((S.at * 26 + i * 380) % 1300) - 110, y = 360 + i * 54 + Math.sin(S.at * 1.5 + i) * 10, f = Math.sin(S.at * 7 + i) * 9;
             ctx.strokeStyle = 'rgba(20,12,46,0.75)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
             ctx.beginPath(); ctx.moveTo(x - 20, y - f); ctx.quadraticCurveTo(x - 8, y - 8, x, y); ctx.quadraticCurveTo(x + 8, y - 8, x + 20, y - f); ctx.stroke();
         });
-        hill(1500, 90, INK, 2.1);
+        hill(1500, 90, INK, 2.1, NEAR);
         const rx = lerp(110, 950, S.prog);      // pahadi par khiladi — video ke saath aage
-        P.runner(ctx, rx, hillY(rx, 1500, 90, 2.1) + 6, 0.72, S.at, S.punch);
+        P.runner(ctx, rx, hillY(rx, 1500, 90, 2.1, NEAR) + 6, 0.72, S.at, S.punch);
 
         P.seriesBadge(ctx);
         segments(ctx, g, tl, t, 254, '#fff3c4', 'rgba(255,255,255,0.28)', m);
@@ -445,6 +448,8 @@ window.MotivationEngine = (function () {
         glowDisc(ctx, mx, my, mr * 3.2, '#fdf6d8', 0.28);
         ctx.fillStyle = '#fdf6d8'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
         ctx.fillStyle = '#071027'; ctx.beginPath(); ctx.arc(mx - mr * 0.42, my - mr * 0.14, mr * 0.9, 0, TAU); ctx.fill();
+        // Door ka shehar (parallax, jalti khidkiyan) — paas wale gharon ke peeche
+        if (window.ReelParallax) window.ReelParallax.scene(ctx, S.at, { kind: 'city', top: 1400, gap: 55, colors: ['#13285a', '#0d1d44', '#091532'], mist: '#3b5ba8', lights: true, speed: 0.6, seed: 7 });
         // Neeche gharon ki parchhaiyan — ek khidki me roshni (raat ko padhai)
         const blocks = [[0, 1560, 170], [170, 1500, 150], [320, 1590, 190], [510, 1470, 170], [680, 1560, 160], [840, 1510, 240]];
         ctx.fillStyle = '#040a1c';
@@ -617,6 +622,8 @@ window.MotivationEngine = (function () {
             ctx.fillStyle = i % 3 ? OR : C.gold; ctx.beginPath(); ctx.arc(x, y, 2 + d.s * 5, 0, TAU); ctx.fill();
         });
         ctx.globalAlpha = 1;
+        // 🏔 Aag ki roshni me pahaadon ki parten (parallax)
+        if (window.ReelParallax) window.ReelParallax.scene(ctx, S.at, { kind: 'mountains', top: 1500, gap: 110, colors: ['#4a1a10', '#2c100a', '#160705'], mist: '#f97316', speed: 0.9, seed: 5 });
 
         // Har nayi line par halka jhatka
         let shake = 0;

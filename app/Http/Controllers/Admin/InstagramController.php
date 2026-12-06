@@ -192,8 +192,10 @@ class InstagramController extends Controller
         // Khaali chhoda = purana token rakho (page par token dikhta nahi); "hatao" tick = disconnect
         if ($request->boolean('ig_access_token_remove')) {
             Setting::put('ig_access_token', null);
+            \App\Support\IgTokenAlert::clear(auth()->id());
         } elseif (filled($token = $clean($data['ig_access_token'] ?? null))) {
             Setting::put('ig_access_token', $token);
+            \App\Support\IgTokenAlert::clear(auth()->id());   // naya token = purani chetavni hatao (agli jaanch phir dekhegi)
             // Naya token = abhi-abhi bana (60 din); refresh 48 ghante baad se shuru (IG 24h se purana token hi refresh karta hai)
             Setting::put('ig_token_refreshed_at', now()->toIso8601String());
         }

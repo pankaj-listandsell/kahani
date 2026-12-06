@@ -367,6 +367,9 @@ window.PoliceTheme = (function () {
         ctx.restore();
         rr(ctx, 540 - 28, by - 3, 56, bh + 6, 8); ctx.fillStyle = '#cbd5e1'; ctx.fill();
 
+        // 🏙 Neeche shehar ki 3 parten (parallax) — door wali dheere, paas wali tez, jalti khidkiyan
+        if (window.ReelParallax) window.ReelParallax.scene(ctx, t, { kind: 'city', top: 1440, gap: 100, colors: ['#17306a', '#0f2252', '#09163a'], mist: '#3b5ba8', lights: true, speed: 0.8, seed: 3 });
+
         // Uthte sunehre sitare
         PARTS.forEach(q => {
             const y = ((q.y * H - t * 28 * q.v) % H + H) % H;

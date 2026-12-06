@@ -113,7 +113,7 @@ class QuizReelService
         $tiers      = [[720, 1280], [540, 960], [480, 854]];
         $lastErr    = '';
         $sfxEnabled = (string) Setting::getFor($userId, 'quiz_sfx_enabled', '1') !== '0';
-        $bgmTrack   = (string) Setting::getFor($userId, 'quiz_bgm_track', 'suspense');
+        $bgmTrack   = (ReelMusic::OFF ? 'none' : (string) Setting::getFor($userId, 'quiz_bgm_track', 'suspense'));
 
         foreach ($tiers as [$w, $h]) {
             $cmd = $this->buildCommand(
@@ -217,7 +217,7 @@ class QuizReelService
         $timers = [$base, $base, min(self::MAX_TIMER, $base + 2)];
 
         $sfx      = (string) Setting::getFor($userId, 'quiz_sfx_enabled', '1') !== '0';
-        $bgmTrack = (string) Setting::getFor($userId, 'quiz_bgm_track', 'suspense');
+        $bgmTrack = (ReelMusic::OFF ? 'none' : (string) Setting::getFor($userId, 'quiz_bgm_track', 'suspense'));
         $motion   = ReelMotion::enabled($userId);
         $ffmpeg   = config('services.ffmpeg.path', 'ffmpeg');
 

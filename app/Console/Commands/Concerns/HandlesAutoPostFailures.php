@@ -4,6 +4,7 @@ namespace App\Console\Commands\Concerns;
 
 use App\Models\PartCard;
 use App\Models\Setting;
+use App\Support\IgTokenAlert;
 use Illuminate\Support\Carbon;
 
 /**
@@ -142,6 +143,9 @@ trait HandlesAutoPostFailures
     protected function recordSuccess(int $uid, string $prefix, Carbon $now): void
     {
         Setting::putFor($uid, "{$prefix}_auto_last_post_at", $now->toIso8601String());
+        if ($prefix === 'ig') {
+            IgTokenAlert::clear($uid);   // post ho gaya = token theek
+        }
 
         if ((int) Setting::getFor($uid, "{$prefix}_auto_fail_count", '0') !== 0) {
             Setting::putFor($uid, "{$prefix}_auto_fail_count", '0');
@@ -150,6 +154,11 @@ trait HandlesAutoPostFailures
 
     protected function recordFailure(int $uid, string $prefix, PartCard $card, \Throwable $e, Carbon $now): void
     {
+        // Token cancel / expire → panel me lal chetavni (pehle sirf log me jaata tha)
+        if ($prefix === 'ig') {
+            IgTokenAlert::record($uid, $e->getMessage());
+        }
+
         // Ye slot use ho gaya — har minute naya card try (aur fail) nahi hoga
         Setting::putFor($uid, "{$prefix}_auto_last_post_at", $now->toIso8601String());
 

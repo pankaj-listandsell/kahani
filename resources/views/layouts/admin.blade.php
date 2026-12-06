@@ -118,6 +118,25 @@
                     </form>
                 </div>
             @endif
+            @php $igAlert = \App\Support\IgTokenAlert::get(auth()->id()); @endphp
+            @if ($igAlert)
+                {{-- 🔴 Instagram token cancel / expire — auto-post ruka hua hai (instagram:refresh-tokens / auto-post likhte hain) --}}
+                <div class="mb-4 rounded-lg bg-red-50 border-2 border-red-400 text-red-900 px-4 py-3">
+                    <div class="flex items-start justify-between gap-3 flex-wrap">
+                        <div class="min-w-0">
+                            <div class="font-bold">🔴 Instagram token kaam nahi kar raha — auto-post ruka hua hai</div>
+                            <div class="text-sm mt-1">{{ $igAlert['reason'] }}</div>
+                            <div class="text-xs mt-1 text-red-700/80 break-words">
+                                Meta ka jawab: "{{ \Illuminate\Support\Str::limit($igAlert['message'], 180) }}"
+                                @if ($igAlert['at']) · {{ \Illuminate\Support\Carbon::parse($igAlert['at'])->diffForHumans() }} @endif
+                            </div>
+                        </div>
+                        @unless (request()->routeIs('admin.instagram.index'))
+                            <a href="{{ route('admin.instagram.index') }}" class="shrink-0 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-3 py-2">Naya token daalo →</a>
+                        @endunless
+                    </div>
+                </div>
+            @endif
             @if (session('success'))
                 <div class="mb-4 rounded-lg bg-green-100 border border-green-300 text-green-800 px-4 py-3">{{ session('success') }}</div>
             @endif

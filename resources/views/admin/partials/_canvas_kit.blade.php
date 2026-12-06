@@ -177,3 +177,4 @@ window.CanvasKit = window.CanvasKit || (function () {
 </script>
 @include('admin.partials._reel_safe')
 @include('admin.partials._reel_fx')
+@include('admin.partials._reel_parallax')

@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  *  2. voice    → poori narration ek TTS call me (Gemini ka din ka quota bachane ke liye);
  *                scene kahan badalta hai wo awaaz ke pause (silencedetect) se
  *  3. browser kundli animation ko frame-by-frame MP4 me encode karta hai (WebCodecs)
- *  4. save     → ffmpeg: browser video + voice (+ halka music) → cards/vp-….mp4 (PrebuiltReel)
+ *  4. save     → ffmpeg: browser video + voice (bina music) → cards/vp-….mp4 (PrebuiltReel)
  * Auto-post IG / FB / YouTube par yahi MP4 jaata hai (collection = random order).
  */
 class VarshphalController extends Controller

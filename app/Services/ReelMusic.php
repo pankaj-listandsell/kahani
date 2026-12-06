@@ -11,11 +11,19 @@ use Illuminate\Support\Facades\Storage;
  *   2) dusre platform ka upload kiya music
  *   3) project ka built-in track — Reel settings ka "🎵 Background Music" (quiz_bgm_track)
  * "None" chuna ho aur kuch upload na ho to null (silent).
+ *
+ * 🔇 OFF = true: kisi bhi video / reel / short me background music nahi (user ki maang, Dec 2026).
+ * Wapas chalu karna ho to OFF = false — baaki sab settings (upload, track) waise hi pade hain.
  */
 class ReelMusic
 {
+    public const OFF = true;
+
     public static function path(?int $userId, string $primaryKey): ?string
     {
+        if (self::OFF) {
+            return null;
+        }
         $disk = Storage::disk('public');
 
         foreach (array_unique([$primaryKey, 'ig_reel_music', 'yt_music']) as $key) {

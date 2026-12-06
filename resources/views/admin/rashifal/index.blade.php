@@ -62,7 +62,7 @@
         <label class="flex items-center gap-2 text-sm cursor-pointer select-none w-fit">
             <input id="makeVideos" type="checkbox" checked class="rounded border-slate-300 accent-indigo-600 w-4 h-4">
             <span class="font-semibold text-slate-700">🎬 12 animated video (MP4) pan banavo</span>
-            <span class="text-xs text-slate-500">(Instagram + Facebook par card ni jagya animation vali reel jase • music + sound • browser ma bane chhe, ~1 min / rashi — tab khulli rakho)</span>
+            <span class="text-xs text-slate-500">(Instagram + Facebook par card ni jagya animation vali reel jase • sound effect • browser ma bane chhe, ~25 sec / rashi — tab khulli rakho • "Agle 7 din" ma pan lagu)</span>
         </label>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
@@ -74,7 +74,7 @@
             <button id="weekBtn" class="shrink-0 bg-gradient-to-r from-fuchsia-600 to-purple-700 hover:from-fuchsia-700 hover:to-purple-800 text-white font-bold py-2 px-4 rounded-lg shadow transition disabled:opacity-50">
                 📅 Agle 7 din banao
             </button>
-            <p class="text-xs text-slate-500">Upar ki date se 7 din ka rashifal ek click me ban ke <b>seedha save</b> ho jayega (pehle se save din skip). Har din usi din auto-post hoga. Page band mat karna — 3-7 minute lag sakte hain.</p>
+            <p class="text-xs text-slate-500">Upar ki date se 7 din ka rashifal ek click me ban ke <b>seedha save</b> ho jayega (pehle se save din skip). Har din usi din auto-post hoga. Page band mat karna — 3-7 minute lag sakte hain; <b>🎬 video</b> tick hoy to har din ni 12 video pan bane (~35-40 minute).</p>
         </div>
 
         <div id="progressBox" class="hidden pt-2">
@@ -2662,7 +2662,7 @@
                 cues.pops.forEach(x => fd.append('pops[]', x.toFixed(3)));
                 cues.whooshes.forEach(x => fd.append('whooshes[]', x.toFixed(3)));
                 fd.append('ding', cues.ding.toFixed(3));
-                onStep(`💾 Video ${n + 1}/${items.length} — ${name}: music jod kar save…`, (n + 1) / items.length);
+                onStep(`💾 Video ${n + 1}/${items.length} — ${name}: sound jod kar save…`, (n + 1) / items.length);
                 const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
                 let d;
                 try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
@@ -2741,12 +2741,14 @@
             d.setDate(d.getDate() + i);
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         });
-        if (!confirm(`${days[0]} se ${days[6]} tak 7 din ka rashifal banake save karein?`)) return;
+        const vids = wantVideos();
+        if (!confirm(`${days[0]} se ${days[6]} tak 7 din ka rashifal banake save karein?` + (vids ? '\n\n🎬 Har din ki 12 animated video bhi banegi (~35-40 minute) — tab khula rakhein.' : ''))) return;
 
         const btns = ['weekBtn', 'genBtn', 'saveBtn'].map(el);
         btns.forEach(b => b.disabled = true);
         el('progressBox').classList.remove('hidden');
-        const done = [], skipped = [], failed = [];
+        const done = [], skipped = [], failed = [], videoFailed = [];
+        let videoOk = 0;
 
         for (const [i, day] of days.entries()) {
             el('progressText').textContent = `Din ${i + 1}/7 (${day}) — AI likh raha hai…`;
@@ -2762,8 +2764,17 @@
                 itemsFestival = d.festival || ''; // tyohar wala din apne aap festival theme me
                 itemsPanchang = d.panchang || null;
                 el('progressText').textContent = `Din ${i + 1}/7 (${day}) — save ho raha hai…`;
-                await saveCurrent();
+                const saved = await saveCurrent();
                 done.push(day);
+                // 🎬 Is din ke 12 cards ki animated video (card save ho chuke — video fail ho to card image ki tarah post hoga)
+                if (vids && saved && saved.cards) {
+                    const res = await makeVideos(saved.cards, (text, f) => {
+                        el('progressText').textContent = `Din ${i + 1}/7 (${day}) — ${text}`;
+                        el('progressBar').style.width = Math.round(((i + f) / 7) * 100) + '%';
+                    });
+                    videoOk += res.ok;
+                    res.failed.forEach(x => videoFailed.push(day + ' · ' + x));
+                }
             } catch (e) {
                 failed.push(day + ': ' + e.message);
             }
@@ -2772,6 +2783,7 @@
         el('progressBar').style.width = '100%';
         alert(
             `✅ Save hua: ${done.length} din` +
+            (vids ? `\n🎬 Video bani: ${videoOk}` + (videoFailed.length ? `\n⚠ Video nahi bani (card image ki tarah post hoga):\n${videoFailed.slice(0, 12).join('\n')}` : '') : '') +
             (skipped.length ? `\n⏭ Pehle se tha (skip): ${skipped.join(', ')}` : '') +
             (failed.length ? `\n⚠ Fail (dobara try karo):\n${failed.join('\n')}` : '')
         );

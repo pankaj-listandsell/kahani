@@ -164,18 +164,26 @@ window.ToonEngine = (function () {
             cloud(ctx, x, y, sc * s * 1.4, th.cloud);
         });
 
-        // Pahadiyan
+        // 🏔 Parallax: door ke pahaad (aasmaan me ghule) dheere, pahadiyan thodi tez, aage mandir / ped halke hilte — gehraai
+        if (window.ReelParallax) {
+            const PX = window.ReelParallax;
+            PX.scene(ctx, t, { kind: 'mountains', top: 1010, gap: 30, colors: [PX.mix(th.hill, th.sky[2], 0.6), PX.mix(th.hill, th.sky[2], 0.45), PX.mix(th.hill, th.sky[2], 0.3)], speed: 0.35, seed: 2 });
+        }
+        const hx = t * 12;
         ctx.fillStyle = th.hill;
         ctx.beginPath(); ctx.moveTo(0, Y.floor);
-        for (let x = 0; x <= W; x += 60) ctx.lineTo(x, 1090 + Math.sin(x / 140) * 40 + Math.sin(x / 57) * 14);
+        for (let x = 0; x <= W; x += 30) ctx.lineTo(x, 1090 + Math.sin((x + hx) / 140) * 40 + Math.sin((x + hx) / 57) * 14);
         ctx.lineTo(W, Y.floor); ctx.closePath(); ctx.fill();
 
+        ctx.save();
+        ctx.translate(Math.sin(t * 0.22) * 16, 0);   // paas wali part — camera ka halka jhool
         if (it.setting === 'nature') {
             [[70, 1.15], [210, 0.8], [880, 0.85], [1010, 1.2]].forEach(([x, s]) => tree(ctx, x, Y.floor + 5, s, th.temple));
         } else {
             [[110, 70, 230], [235, 60, 170], [370, 95, 330], [790, 95, 320], [920, 62, 180], [1035, 72, 240]].forEach(([x, w, h], i) =>
                 shikhar(ctx, x, Y.floor + 5, w, h, th.temple, th.accent, t, i));
         }
+        ctx.restore();
 
         // Zameen
         const fl = ctx.createLinearGradient(0, Y.floor, 0, H);
@@ -1307,6 +1315,10 @@ window.ToonEngine = (function () {
     };
 
     const STYLES = { granth: GRANTH, countdown: COUNTDOWN, dos: DOS };
+    // 📖 Bhakti Kahani (cartoon baal bhakt) — alag file (_kahani), yahan ke helpers ke saath
+    if (window.ToonKahaniFactory) {
+        STYLES.kahani = window.ToonKahaniFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme });
+    }
 
     /** Ek frame: t (sec) par poori drawing (ctx pehle se 1080×1920 scale par). */
     function frame(ctx, it, timing, t, { subtitles: subs = true } = {}) {

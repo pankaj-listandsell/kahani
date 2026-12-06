@@ -814,6 +814,141 @@ PROMPT;
         return $script;
     }
 
+    /** 📖 Bhakti Kahani ke drishya (engine me har ek ka apna animated scene — cartoon baal bhakt ke saath). */
+    public const KAHANI_SCENES = ['walk', 'temple', 'river', 'monkeys', 'night', 'village', 'sunrise', 'pray'];
+
+    /**
+     * Topic → 📖 Bhakti Kahani: ek chhote (kaalpanik) baal bhakt ki apni, original kahani — har item = ek drishya.
+     * Script ka dhaancha Animated Katha jaisa hi (intro, overview, items, outro) — awaaz, save, auto-post sab wahi.
+     * Fark: style = 'kahani', har item me `scene` (KAHANI_SCENES), aur `child` = boy | girl.
+     * $source = pehli bhasha ki kahani (anuvaad — scene / child wahi rehte hain).
+     */
+    public function generateBhaktiKahani(string $topic, string $language = 'hindi', int $count = 5, ?array $source = null): array
+    {
+        $count = max(3, min(8, $count));
+        $langPrompt = $this->langPrompt($language);
+        $scriptRule = $language === 'gujarati'
+            ? 'Gujarati script (ગુજરાતી લિપિ) ONLY — natural spoken Gujarati. No Hindi/Devanagari, no English words, no Roman letters.'
+            : 'Hindi in Devanagari script ONLY. No English words, no Roman letters.';
+        $scenes = implode('|', self::KAHANI_SCENES);
+
+        $schema = <<<SCHEMA
+Return ONLY one raw JSON object with keys:
+- `title`: 2-5 word story title (e.g. "नन्हा भक्त और बंदर").
+- `subtitle`: 2-4 word subtitle.
+- `tag`: 1-3 word label shown on top (e.g. "भक्ति कहानी").
+- `child`: "boy" or "girl" — the little devotee of the story.
+- `theme`: one of night|saffron|crimson|forest (overall colour mood).
+- `hook`: 4-9 words for the thumbnail that makes people stop scrolling, no emoji.
+- `intro`: voiceover 12-22 words — opens the story with curiosity ("एक छोटे से गाँव में…").
+- `source`: 1-3 word heading for the second scene (e.g. "एक नन्हा भक्त"), or "".
+- `overview`: voiceover 12-22 words introducing the child and what they love.
+- `items`: exactly {$count} story scenes in order, each:
+    - `scene`: where this happens, from: {$scenes}
+        walk = walking through a forest path · temple = offering a flower at a small forest shrine · river = sitting by a river, calm, praying
+        monkeys = sharing food with monkeys · night = a diya under the stars · village = in the village with people · sunrise = folded hands to the rising sun · pray = praying at the shrine
+      Use at least 3 different scenes; never the same scene twice in a row.
+    - `name`: 2-4 words scene title shown on screen.
+    - `result`: 2-5 words — the feeling or small lesson of this scene.
+    - `line`: voiceover 14-24 words narrating what happens in this scene (simple, warm, visual).
+    - `highlight`: 1-2 important words copied exactly from `line`.
+    - `effect`: one of petals|sparkles|rays|embers|bubbles|confetti|ripple (mood).
+- `outro`: voiceover 14-26 words: the moral of the story in one line + a genuine question to viewers for the comments.
+- `question`: the same question in 5-10 words, for the screen.
+- `caption`: 1-2 short lines for the post, max 2 emojis. Never ask to like, share, follow, tag or "comment YES".
+- `hashtags`: 5-8 relevant hashtags. No #viral/#trending/#fyp.
+SCHEMA;
+
+        if ($source) {
+            $json = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Translate this children's devotional story script into {$langPrompt}. LANGUAGE RULE: every text value must be in {$scriptRule}
+Keep the same meaning, the same number of scenes and the same values for child, theme, scene and effect.
+`highlight` words must be copied exactly from the translated `line`. Hashtags may be in English.
+
+{$json}
+
+{$schema}
+PROMPT;
+        } else {
+            $prompt = <<<PROMPT
+You write short, warm, ORIGINAL animated devotional stories (about 50-70 seconds) for Indian families in {$langPrompt}.
+LANGUAGE RULE (most important): every text value must be in {$scriptRule}
+Story idea / topic: {$topic}
+
+Story rules:
+- The hero is a small fictional child devotee (no name of a real person, saint, actor or film/TV character; you may give a simple village name like "मोहन" / "गौरी").
+- Write a NEW story — do not retell a film, TV serial or a copyrighted story. Gods appear only as a shrine, a murti, a bell or a feeling of blessing — never speaking, never as a person on screen.
+- Show values through actions: kindness, sharing, patience, honesty, devotion, respect for nature and elders.
+- No fear, curses, miracles that promise money/cures, or threats. Nothing to buy, no links.
+- Voiceover lines are read by TTS: no emoji, no symbols, numbers in words.
+
+{$schema}
+PROMPT;
+        }
+
+        $tries = 0;
+        $bad = null;
+        do {
+            $raw = $this->callGeminiJson($prompt . ($tries ? "\n\nYOUR PREVIOUS ANSWER WAS REJECTED ({$bad}). Rewrite it fully. Every single letter must be in {$scriptRule}" : ''), 180);
+            $script = $this->kahaniFromRaw($raw, $count, $source);
+            $bad = $this->toonScriptIssue($script, $language);
+        } while ($bad && ! str_starts_with($bad, 'galat akshar') && ++$tries < 3);
+
+        if ($bad) {
+            if (! str_starts_with($bad, 'galat akshar')) {
+                throw new \RuntimeException("AI ki kahani adhuri ya galat bhasha me hai ({$bad}) — dobara \"Script banao\" dabao.");
+            }
+            $script['warning'] = $bad;
+        }
+
+        return $script;
+    }
+
+    /** AI ka JSON → Animated Katha jaisi script + kahani ki cheezein (style, scene, child). */
+    protected function kahaniFromRaw(array $raw, int $count, ?array $source): array
+    {
+        if (array_is_list($raw) && isset($raw[0]) && is_array($raw[0])) {
+            $raw = $raw[0];
+        }
+        $script = $this->normalizeToonKatha($raw, $count);
+        $s = fn ($v) => trim((string) (is_array($v) ? implode(' ', $v) : $v));
+        $rawItems = is_array($raw['items'] ?? null) ? array_values($raw['items']) : [];
+
+        $script['style'] = 'kahani';
+        $script['setting'] = 'nature';
+        $script['action'] = 'none';
+        $script['child'] = in_array($s($raw['child'] ?? ''), ['boy', 'girl'], true) ? $s($raw['child']) : 'boy';
+        $prev = null;
+        foreach ($script['items'] as $i => &$it) {
+            $scene = $s($rawItems[$i]['scene'] ?? '');
+            if (! in_array($scene, self::KAHANI_SCENES, true) || $scene === $prev) {
+                // Anjaan ya lagatar dohraya scene → kram se agla (kahani ek jaisi na dikhe)
+                $scene = self::KAHANI_SCENES[($i * 3 + 1) % count(self::KAHANI_SCENES)];
+                if ($scene === $prev) {
+                    $scene = self::KAHANI_SCENES[($i * 3 + 2) % count(self::KAHANI_SCENES)];
+                }
+            }
+            $it['scene'] = $prev = $scene;
+        }
+        unset($it);
+
+        if ($source) {   // anuvaad: dikhne wali cheezein pehli bhasha jaisi
+            $script['child'] = $source['child'] ?? $script['child'];
+            $script['theme'] = $source['theme'] ?? $script['theme'];
+            foreach ($script['items'] as $i => &$it) {
+                foreach (['scene', 'effect', 'icon', 'color'] as $k) {
+                    if (isset($source['items'][$i][$k])) {
+                        $it[$k] = $source['items'][$i][$k];
+                    }
+                }
+            }
+            unset($it);
+        }
+
+        return $script;
+    }
+
     /** Anuvaad me dikhne wali cheezein (rang, vastu, icon, tasveer) pehli bhasha jaisi hi — dono video ek jaisi dikhen. */
     protected function keepToonVisuals(array $script, array $source): array
     {

@@ -37,7 +37,14 @@
                 @endforeach
             </div>
         </div>
-        <div class="grid sm:grid-cols-3 gap-4">
+        <div class="grid sm:grid-cols-4 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎭 Kis tarah ki video</label>
+                <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
+                    <option value="katha">🎬 Animated Katha (gyaan / niyam)</option>
+                    <option value="kahani">📖 Bhakti Kahani (cartoon baal bhakt)</option>
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🔢 Kitne point</label>
                 <select id="count" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
@@ -107,6 +114,7 @@
 @push('scripts')
 @include('admin.partials._canvas_kit')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.toon._kahani')
 @include('admin.toon._engine')
 <script>
 (function () {
@@ -125,7 +133,8 @@
     const STYLES = @json(\App\Services\ViralStudioAiService::TOON_STYLES);
     const EFFECTS = @json(\App\Services\ViralStudioAiService::TOON_EFFECTS);
     const ENTRIES = @json(\App\Services\ViralStudioAiService::TOON_ENTRIES);
-    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein' };
+    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani' };
+    const KAHANI_SCENES = @json(\App\Services\ViralStudioAiService::KAHANI_SCENES);
 
     const K = window.CanvasKit;
     const E = window.ToonEngine;
@@ -165,13 +174,13 @@
         el('genText').textContent = 'Likh raha hai…';
         progress(`AI script likh raha hai… (${languages.length > 1 ? 'Hindi, phir Gujarati' : languages[0]}, 30–90 sec)`, 30);
         try {
-            const d = await post(GEN_URL, { topic, count: parseInt(el('count').value, 10), languages });
+            const d = await post(GEN_URL, { topic, count: parseInt(el('count').value, 10), languages, mode: el('mode').value });
             const group = 'g' + Date.now();
             const fresh = d.items.map(it => ({ ...it, group, voice: null, videoUrl: null, status: '' }));
             items = [...items, ...fresh];
             await K.ensureFonts();
             renderAll();
-            autoImages(fresh); // peeche chalta hai — script dikh jaati hai, tasveerein aati rehti hain
+            autoImages(fresh.filter(x => x.style !== 'kahani')); // kahani me tasveer nahi (sab cartoon) · peeche chalta hai — script dikh jaati hai, tasveerein aati rehti hain
             el('makeAllBtn').disabled = !items.some(it => !it.videoUrl);
             progress(null);
         } catch (e) {
@@ -281,7 +290,8 @@
         row.className = 'grid grid-cols-2 gap-2';
         fields.appendChild(row);
         const into = fn => { const before = fields.lastChild; fn(); const added = fields.lastChild; if (added !== before) row.appendChild(added); };
-        into(() => addSelect('🎬 Style', STYLES, () => it.style || 'mandir', v => { it.style = v; }));
+        into(() => addSelect('🎬 Style', it.style === 'kahani' ? [...STYLES, 'kahani'] : STYLES, () => it.style || 'mandir', v => { it.style = v; }));
+        if (it.style === 'kahani') into(() => addSelect('👦 Baal bhakt', ['boy', 'girl'], () => it.child || 'boy', v => { it.child = v; }));
         into(() => addSelect('🎨 Rang', THEMES, () => it.theme, v => { it.theme = v; }));
         into(() => addSelect('🛕 Jagah', ['temple', 'nature'], () => it.setting, v => { it.setting = v; }));
         into(() => addSelect('⭐ Beech ki vastu', HEROES, () => it.hero, v => { it.hero = v; }));
@@ -301,6 +311,7 @@
             addField('Screen par naam', () => x.name, v => { x.name = v; }, 1);
             addField('Nateeja (screen)', () => x.result, v => { x.result = v; }, 1);
             addField('🎙 Awaaz', () => x.line, v => { x.line = v; }, 3);
+            if (it.style === 'kahani') addSelect('🎭 Drishya', KAHANI_SCENES, () => x.scene || 'walk', v => { x.scene = v; });
             const r2 = document.createElement('div');
             r2.className = 'grid grid-cols-2 gap-2';
             fields.appendChild(r2);
