@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\BuildsVoiceReels;
 use App\Http\Controllers\Controller;
+use App\Models\PartCard;
 use App\Models\Story;
+use App\Services\GeminiTtsService;
 use App\Services\InstagramService;
 use App\Services\ViralStudioAiService;
+use App\Support\PrebuiltReel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -16,6 +20,8 @@ use Illuminate\Support\Str;
  */
 class SalahController extends Controller
 {
+    use BuildsVoiceReels; // 🎬 animated video: AI awaaz (narrate) + ffmpeg (muxReel)
+
     /** Story type, route-name prefix, view folder aur label — subclass (jaise RomanceController) inhe badalti hai. */
     protected string $type = 'salah';
     protected string $route = 'admin.salah';
@@ -127,19 +133,23 @@ class SalahController extends Controller
             'cards.*.image'   => ['required', 'string'],
             // 2-3 card ki kahani: ek kahani ke saare bhaag ka same group (1, 2, …)
             'cards.*.group'   => ['nullable', 'integer', 'min:1'],
+            // 🎬 Animated video wali collection (image = video ka cover; MP4 baad me cardVideo jodta hai)
+            'video'           => ['nullable', 'boolean'],
         ]);
+        $isVideo = (bool) ($data['video'] ?? false);
 
         try {
             $cardsInput = $data['cards'];
 
             $story = Story::create([
                 'user_id'  => auth()->id(),
-                'title'    => $this->label . ' — ' . Str::limit($data['category'] ?? 'Mix', 40) . ' — ' . now()->format('d M'),
+                'title'    => ($isVideo ? '🎬 ' . $this->label . ' Video' : $this->label) . ' — ' . Str::limit($data['category'] ?? 'Mix', 40) . ' — ' . now()->format('d M'),
                 'type'     => $this->type,
                 'category' => $data['category'] ?? null,
                 'language' => $data['language'] ?? 'gujarati',
                 'status'   => 'published',
-                'tts_mode' => 'music', // naye cards: Reel Audio pehle se "Music only" (page par badal sakte ho)
+                // card: Reel Audio pehle se "Music only" (page par badal sakte ho); video me awaaz pehle se judi hai
+                'tts_mode' => $isVideo ? 'voice' : 'music',
                 'platforms' => $this->defaultPlatforms,
             ]);
             // Group ho to har kahani = alag part (body "series:N") — auto-post uske bhaag kram me bhejta hai.
@@ -160,6 +170,7 @@ class SalahController extends Controller
                 return $parts[$g];
             };
 
+            $ids = [];
             foreach ($cardsInput as $cardItem) {
                 $decoded = $this->decodeDataUrl($cardItem['image']);
                 if (! $decoded) continue;
@@ -170,20 +181,86 @@ class SalahController extends Controller
                 $tags = trim((string) ($cardItem['hashtags'] ?? ''));
                 $caption = trim(($cardItem['caption'] ?? '') . ($tags !== '' ? "\n\n" . $tags : ''));
 
-                $partFor($cardItem)->cards()->create([
+                $card = $partFor($cardItem)->cards()->create([
                     'sort_order' => $cardItem['order'],
                     'image_path' => $path,
                     'text'       => $cardItem['text'],
                     'ig_caption' => $caption !== '' ? $caption : null,
                 ]);
+                $ids[$cardItem['order']] = $card->id;
             }
 
             return response()->json([
                 'ok'         => true,
                 'collection' => $story->id,
+                'cards'      => $ids, // order => card id — animated video isi se judti hai
                 'redirect'   => route($this->route . '.show', $story),
             ]);
         } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /** 🎙 Video ki AI awaaz: saare tukde ek WAV me + har tukde ka shuru (BuildsVoiceReels). */
+    public function voice(Request $request, GeminiTtsService $tts)
+    {
+        return $this->narrate($request, $tts, $this->type === 'romance' ? 'romance' : 'salah');
+    }
+
+    /**
+     * 🎬 Browser ki animation (bina awaaz) + AI awaaz → Reels MP4. Card ki image ab video ka cover
+     * (cards/vp-….jpg) ban jaati hai, bagal me .mp4 — auto-post card ki jagah seedha ye video bhejta hai.
+     */
+    public function cardVideo(Request $request, PartCard $card)
+    {
+        $story = $card->part?->story;
+        abort_unless($story && $story->type === $this->type, 404);
+        $this->authorize('update', $story);
+
+        $data = $request->validate([
+            'video'    => ['required', 'file', 'max:204800'],
+            'cover'    => ['required', 'string', 'max:8000000'],
+            'audio'    => ['nullable', 'string', 'regex:#^tts/[a-f0-9]{40}\.wav$#'],
+            'lead'     => ['nullable', 'numeric', 'between:0,3'],
+            'duration' => ['required', 'numeric', 'between:3,180'],
+        ]);
+        @set_time_limit(900);
+
+        if ($card->isPosted() || $card->isFbPosted() || $card->isYtPosted()) {
+            return response()->json(['ok' => false, 'error' => 'Ye card post ho chuka hai — video nahi badli.'], 422);
+        }
+        $cover = $this->decodeDataUrl($data['cover']);
+        if (! $cover) {
+            return response()->json(['ok' => false, 'error' => 'Cover image sahi nahi.'], 422);
+        }
+
+        $disk = Storage::disk('public');
+        $base = PrebuiltReel::PREFIX . $this->type . '-' . Str::uuid();
+        $mp4 = $base . '.mp4';
+        $jpg = $base . '.jpg';
+
+        try {
+            $video = $request->file('video')->getRealPath();
+            if (! empty($data['audio']) && $disk->exists($data['audio'])) {
+                $this->muxReel($video, $disk->path($data['audio']), $disk->path($mp4), (float) ($data['lead'] ?? 0));
+            } else {
+                $this->muxTimeline($video, $disk->path($mp4), (float) $data['duration'], []); // awaaz nahi bani — chup video
+            }
+            $disk->put($jpg, $cover['binary']);
+
+            $old = $card->image_path;
+            $card->update(['image_path' => $jpg]);
+            if ($old && $old !== $jpg) {
+                $disk->delete($old);
+                if ($oldMp4 = PrebuiltReel::siblingMp4($old)) {
+                    $disk->delete($oldMp4);
+                }
+            }
+
+            return response()->json(['ok' => true, 'url' => asset('storage/' . $mp4) . '?v=' . time()]);
+        } catch (\Throwable $e) {
+            $disk->delete([$mp4, $jpg]);
+
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
         }
     }

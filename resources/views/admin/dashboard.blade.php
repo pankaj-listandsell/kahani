@@ -136,13 +136,6 @@
             <p class="text-[11px] text-emerald-100">Save-worthy Cards</p>
         </div>
     </a>
-    <a href="{{ route('admin.patra.index') }}" class="flex items-center gap-3 p-3.5 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white rounded-xl shadow-sm transition">
-        <span class="text-2xl">💌</span>
-        <div>
-            <p class="font-bold text-sm">Prem Patra</p>
-            <p class="text-[11px] text-rose-100">Love Letter Cards</p>
-        </div>
-    </a>
 </div>
 
 {{-- Recent Content --}}

@@ -174,6 +174,12 @@ class GeminiTtsService
                 . 'at a steady pace, with a clear pause after each sentence. Do not add, skip or change any words. Text:',
             'katha' => "Read the following {$lang} explainer aloud exactly as written, in a warm, calm storyteller voice "
                 . 'at a steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
+            // Salah video: reader ka sawaal + samadhan — samajhdaar, apnapan bhari counsellor jaisi awaaz
+            'salah' => "Read the following {$lang} advice script aloud exactly as written, in a caring, warm and clear counsellor voice "
+                . 'at a calm, steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
+            // Adult Kahani video: dheemi, bhavuk kahani-sunane wali awaaz
+            'romance' => "Read the following {$lang} short story aloud exactly as written, in a soft, emotional storyteller voice "
+                . 'at a natural, steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
             default   => "Is {$lang} kahani ko ek natural, expressive kahani-sunane wale andaaz me padho:",
         };
     }

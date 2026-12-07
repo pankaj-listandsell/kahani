@@ -33,7 +33,6 @@
         ['route' => 'admin.janm_mahina.index', 'active' => 'admin.janm_mahina.*',  'icon' => '🎂', 'label' => 'Janm Mahina Swabhav'],
         ['route' => 'admin.varshphal.index',   'active' => 'admin.varshphal.*',    'icon' => '🔮', 'label' => 'Varshphal 2027'],
         ['route' => 'admin.toon.index',        'active' => 'admin.toon.*',         'icon' => '🎬', 'label' => 'Animated Katha'],
-        ['route' => 'admin.patra.index',       'active' => 'admin.patra.*',        'icon' => '💌', 'label' => 'Prem Patra'],
         ['route' => 'admin.instagram.index','active' => 'admin.instagram.*', 'icon' => '📸', 'label' => 'Instagram'],
         ['route' => 'admin.youtube.index',  'active' => 'admin.youtube.*',   'icon' => '▶️', 'label' => 'YouTube'],
         ['route' => 'admin.facebook.index', 'active' => 'admin.facebook.*',  'icon' => '📘', 'label' => 'Facebook'],

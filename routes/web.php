@@ -141,6 +141,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('salah', [SalahController::class, 'index'])->name('salah.index');
     Route::post('salah/generate', [SalahController::class, 'generate'])->name('salah.generate');
     Route::post('salah/save', [SalahController::class, 'save'])->name('salah.save');
+    Route::post('salah/voice', [SalahController::class, 'voice'])->name('salah.voice');
+    Route::post('salah/card/{card}/video', [SalahController::class, 'cardVideo'])->whereNumber('card')->name('salah.card.video');
     Route::get('salah/{story}', [SalahController::class, 'show'])->name('salah.show');
     Route::delete('salah/{story}', [SalahController::class, 'destroy'])->name('salah.destroy');
 
@@ -148,6 +150,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('romance', [RomanceController::class, 'index'])->name('romance.index');
     Route::post('romance/generate', [RomanceController::class, 'generate'])->name('romance.generate');
     Route::post('romance/save', [RomanceController::class, 'save'])->name('romance.save');
+    Route::post('romance/voice', [RomanceController::class, 'voice'])->name('romance.voice');
+    Route::post('romance/card/{card}/video', [RomanceController::class, 'cardVideo'])->whereNumber('card')->name('romance.card.video');
     Route::get('romance/{story}', [RomanceController::class, 'show'])->name('romance.show');
     Route::delete('romance/{story}', [RomanceController::class, 'destroy'])->name('romance.destroy');
 

@@ -80,7 +80,15 @@
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
             </div>
         </div>
-        <div class="grid sm:grid-cols-5 gap-4">
+        <div class="grid sm:grid-cols-6 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎬 Kya banana hai</label>
+                <select id="outputMode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
+                    <option value="card" selected>🖼 Sirf Card</option>
+                    <option value="video">🎬 Animated Video</option>
+                    <option value="both">🖼 + 🎬 Dono (alag-alag)</option>
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎨 Card Design</label>
                 <select id="design" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
@@ -178,11 +186,17 @@
 @push('scripts')
 @include('admin.partials._canvas_kit')
 @include('admin.partials._category_multi')
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.partials._reel_encoder')
+@include('admin.salah._video_engine')
+@include('admin.salah._video_studio')
 <script>
 (function() {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
     const GEN_URL = @json(route('admin.romance.generate'));
     const SAVE_URL = @json(route('admin.romance.save'));
+    const VOICE_URL = @json(route('admin.romance.voice'));
+    const VIDEO_URL = @json(route('admin.romance.card.video', ['card' => '__ID__']));
 
     const K = window.CanvasKit;
     const W = 1080, H = 1920;
@@ -209,6 +223,8 @@
     const partLabel = item => tr().part + ' ' + num(item.part) + '/' + num(item.total);
     const num = n => String(n).replace(/\d/g, d => tr().digits[d]);
     const brandName = () => el('brand').value.trim() || tr().brand;
+    // 🎬 Animated video (card ke saath / card ki jagah)
+    const studio = window.SalahVideoStudio({ kind: 'romance', voiceUrl: VOICE_URL, videoUrl: VIDEO_URL, lang: () => itemsLang, brand: brandName });
 
     // Brand naam yaad rakho (sirf is browser me)
     try { el('brand').value = localStorage.getItem('romanceBrand') || ''; } catch (e) {}
@@ -304,6 +320,7 @@
             canvas.className = 'w-full aspect-[9/16] rounded-lg';
             box.querySelector('.canvas-slot').appendChild(canvas);
             drawSalah(canvas, item);
+            studio.attach(box.querySelector('.canvas-slot'), canvas, item, () => drawSalah(canvas, item));
 
             const fields = box.querySelector('.fields');
             (item.style === 'kahani' ? KAHANI_FIELDS : FIELDS).forEach(([key, label, rows]) => {
@@ -794,23 +811,44 @@
 
         el('progressBar').style.width = '75%';
 
+        const out = studio.mode(); // card | video | both
         try {
-            const r = await fetch(SAVE_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                body: JSON.stringify({ language: itemsLang, category: itemsCategory, cards: cardsToSave })
-            });
-            const d = await r.json();
-            if (!d.ok) throw new Error(K.saveError(d));
-
+            let redirect = null;
+            // 🖼 Card collection (pehle jaisa)
+            if (out !== 'video') {
+                const d = await saveCards(cardsToSave, false);
+                redirect = d.redirect;
+            }
+            // 🎬 Video collection: pehle cover ke saath card bano, phir har card ki video
+            if (out !== 'card') {
+                el('progressText').textContent = '🎬 Video collection ban rahi hai…';
+                const d = await saveCards(cardsToSave.map((c, i) => ({ ...c, image: studio.cover(items[i]) })), true);
+                const res = await studio.makeAll(items, d.cards || {}, (text, f) => {
+                    el('progressText').textContent = text;
+                    el('progressBar').style.width = Math.round(100 * f) + '%';
+                });
+                if (res.fails.length) alert(`${res.ok} video ban gayi, ${res.fails.length} me dikkat (card ${res.fails.join(', ')}) — wo card cover image ke roop me save hain.`);
+                redirect = d.redirect;
+            }
             el('progressBar').style.width = '100%';
-            setTimeout(() => window.location = d.redirect, 400);
+            setTimeout(() => window.location = redirect, 400);
         } catch (e) {
             alert('Save error: ' + e.message);
             btn.disabled = false;
             el('progressBox').classList.add('hidden');
         }
     });
+
+    async function saveCards(cards, video) {
+        const r = await fetch(SAVE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            body: JSON.stringify({ language: itemsLang, category: itemsCategory, cards, video })
+        });
+        const d = await r.json();
+        if (!d.ok) throw new Error(K.saveError(d));
+        return d;
+    }
 
     // ---------- Bulk Delete ----------
     const selectAll = el('selectAll');

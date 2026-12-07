@@ -54,21 +54,33 @@
                                 <span class="text-[11px] font-bold text-amber-600">{{ $icon }} Card {{ $i + 1 }}</span>
                             </label>
                         </div>
+                        @php $prebuilt = \App\Support\PrebuiltReel::path($card); @endphp
                         <div class="media-slot">
+                            @if ($prebuilt)
+                                {{-- 🎬 Animated video (cover = poster) — auto-post yahi MP4 bhejta hai --}}
+                                <video controls playsinline preload="none" poster="{{ asset('storage/' . $card->image_path) }}"
+                                       src="{{ asset('storage/' . $prebuilt) }}" class="w-full rounded-lg border border-slate-100"></video>
+                            @else
                             <a href="{{ asset('storage/' . $card->image_path) }}" target="_blank">
                                 <img src="{{ asset('storage/' . $card->image_path) }}" class="w-full rounded-lg border border-slate-100" alt="Card">
                             </a>
+                            @endif
                         </div>
                         <div class="flex items-center justify-center gap-2 mt-2 text-xs">
                             <span class="{{ $card->isPosted() ? '' : 'opacity-25 grayscale' }}" title="Instagram">📸</span>
                             <span class="{{ $card->isYtPosted() ? '' : 'opacity-25 grayscale' }}" title="YouTube">▶️</span>
                             <span class="{{ $card->isFbPosted() ? '' : 'opacity-25 grayscale' }}" title="Facebook">📘</span>
                         </div>
+                        @if ($prebuilt)
+                            <a href="{{ asset('storage/' . $prebuilt) }}" download
+                               class="block mt-2 text-center text-[11px] bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold rounded px-2 py-1.5">⬇ Video (MP4)</a>
+                        @else
                         <button type="button"
                                 class="gen-reel mt-2 w-full text-[11px] bg-amber-600 hover:bg-amber-700 text-white font-bold rounded px-2 py-1.5"
                                 data-url="{{ route('admin.cards.reel', $card) }}">▶ Generate Reel</button>
                         <a href="{{ asset('storage/' . $card->image_path) }}" download
                            class="block text-center text-[11px] text-amber-600 hover:underline mt-1 font-medium">⬇ Image</a>
+                        @endif
                         <button type="button" onclick="if(confirm('Ye card delete karein?')) document.getElementById('card-del-{{ $card->id }}').submit();"
                                 class="w-full text-[11px] text-red-600 hover:bg-red-50 rounded px-2 py-1 mt-1 font-semibold">
                             🗑 Remove
