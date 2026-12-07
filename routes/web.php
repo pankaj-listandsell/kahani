@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\DharmikController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\StoryController;
 use App\Http\Controllers\Admin\QuizController;
+use App\Http\Controllers\Admin\GrowthController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\YoutubeController;
 use Illuminate\Support\Facades\Auth;
@@ -136,6 +137,14 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('quiz/timer', [QuizController::class, 'timer'])->name('quiz.timer'); // purane card wale quiz ki timer reel
     Route::get('quiz/{story}', [QuizController::class, 'show'])->name('quiz.show');
     Route::delete('quiz/{story}', [QuizController::class, 'destroy'])->name('quiz.destroy');
+
+    // 📈 Growth Tips Video — FB / Instagram settings, phone screen par step-by-step
+    Route::get('growth', [GrowthController::class, 'index'])->name('growth.index');
+    Route::post('growth/generate', [GrowthController::class, 'generate'])->name('growth.generate');
+    Route::post('growth/voice', [GrowthController::class, 'voice'])->name('growth.voice');
+    Route::post('growth/save', [GrowthController::class, 'save'])->name('growth.save');
+    Route::get('growth/{story}', [GrowthController::class, 'show'])->name('growth.show');
+    Route::delete('growth/{story}', [GrowthController::class, 'destroy'])->name('growth.destroy');
 
     // 💬 Salah Studio (Reader ka sawaal + expert jawab — advice text cards)
     Route::get('salah', [SalahController::class, 'index'])->name('salah.index');

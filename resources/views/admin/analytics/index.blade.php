@@ -7,7 +7,7 @@
         'status' => '📱 Status', 'fact' => '🤯 Facts', 'ukhana' => '🧩 Ukhana', 'quiz' => '🎯 Quiz',
         'yoga' => '🧘 Yoga', 'puzzle' => '🔍 Puzzle', 'mind_reader' => '🔮 Mind Reader',
         'this_or_that' => '⚖️ This or That', 'name_secret' => '🔤 Name Secrets',
-        'janm_mahina' => '🎂 Janm Mahina', 'varshphal' => '🔮 Varshphal', 'toon_katha' => '🎬 Animated Katha', 'constable_guide' => '👮 Constable Jaankari', 'constable_motivation' => '💪 Constable Motivation',
+        'janm_mahina' => '🎂 Janm Mahina', 'varshphal' => '🔮 Varshphal', 'toon_katha' => '🎬 Animated Katha', 'constable_guide' => '👮 Constable Jaankari', 'constable_motivation' => '💪 Constable Motivation', 'growth_tips' => '📈 Growth Tips',
     ];
     $n = fn ($v) => number_format((int) $v);
 @endphp

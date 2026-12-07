@@ -86,6 +86,11 @@ class InstagramWebhookController extends Controller
             "💪 શાબાશ! આ જ જુસ્સો રાખો — મહેનત ક્યારેય નકામી જતી નથી 🔥\n"
             . "🔥 બસ આ જ હિંમત જોઈએ! રોજ થોડું આગળ વધો, અમે તમારી સાથે છીએ 👮\n"
             . '🙌 તમારો જુસ્સો જોઈને આનંદ થયો! તૈયારી ચાલુ રાખો — રોજ નવો ક્વિઝ અહીં મળશે 📚'],
+        // Growth Tips video — log poochhte hain "setting nahi mili / kaam karega?"
+        'growth_tips' => ['📈 Growth Tips video', ['growth_tips'],
+            "🙌 Dhanyavaad! Setting ON karke 2-3 din reel daaliye, fark khud dikhega 📈\n"
+            . "👍 Setting na mile to Settings me search karke dekhiye 🔍 App update bhi kar lijiye\n"
+            . '🙏 Shukriya! Aisi aur kaam ki settings ke liye follow kijiye ✨'],
         'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"

@@ -24,6 +24,7 @@
         ['route' => 'admin.analytics.index','active' => 'admin.analytics.*', 'icon' => '📊', 'label' => 'Analytics'],
         ['route' => 'admin.stories.index',  'active' => 'admin.stories.*',   'icon' => '📚', 'label' => 'Stories'],
         ['route' => 'admin.quiz.index',        'active' => 'admin.quiz.*',         'icon' => '👮', 'label' => 'Constable Special 2026'],
+        ['route' => 'admin.growth.index',      'active' => 'admin.growth.*',       'icon' => '📈', 'label' => 'Growth Tips Video'],
         ['route' => 'admin.salah.index',       'active' => 'admin.salah.*',        'icon' => '💬', 'label' => 'Salah (Q&A)'],
         ['route' => 'admin.romance.index',     'active' => 'admin.romance.*',      'icon' => '🔞', 'label' => 'Adult Kahani (1 Card)'],
         ['route' => 'admin.rashifal.index',    'active' => 'admin.rashifal.*',     'icon' => '🔯', 'label' => 'Aaj nu Rashifal'],
