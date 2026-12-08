@@ -56,7 +56,7 @@ Route::get('/privacy-policy', function () {
 | Admin routes — sirf logged-in admin (middleware 'auth')
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(function () {
     // Dashboard & Analytics
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics.index');

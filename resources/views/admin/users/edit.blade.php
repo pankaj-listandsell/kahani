@@ -42,6 +42,8 @@
                 @endif
             </div>
 
+            @include('admin.users._menus', ['user' => $user])
+
             <div class="flex items-center justify-between pt-2">
                 <a href="{{ route('admin.users.index') }}" class="text-sm text-slate-500 hover:underline">← Cancel</a>
                 <button class="bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg px-5 py-2.5">Save Changes</button>

@@ -19,31 +19,8 @@
 <body class="bg-slate-100 text-slate-800">
 
 @php
-    $nav = [
-        ['route' => 'admin.dashboard',      'active' => 'admin.dashboard',   'icon' => '🏠', 'label' => 'Dashboard'],
-        ['route' => 'admin.analytics.index','active' => 'admin.analytics.*', 'icon' => '📊', 'label' => 'Analytics'],
-        ['route' => 'admin.stories.index',  'active' => 'admin.stories.*',   'icon' => '📚', 'label' => 'Stories'],
-        ['route' => 'admin.quiz.index',        'active' => 'admin.quiz.*',         'icon' => '👮', 'label' => 'Constable Special 2026'],
-        ['route' => 'admin.growth.index',      'active' => 'admin.growth.*',       'icon' => '📈', 'label' => 'Growth Tips Video'],
-        ['route' => 'admin.salah.index',       'active' => 'admin.salah.*',        'icon' => '💬', 'label' => 'Salah (Q&A)'],
-        ['route' => 'admin.romance.index',     'active' => 'admin.romance.*',      'icon' => '🔞', 'label' => 'Adult Kahani (1 Card)'],
-        ['route' => 'admin.rashifal.index',    'active' => 'admin.rashifal.*',     'icon' => '🔯', 'label' => 'Aaj nu Rashifal'],
-        ['route' => 'admin.dharmik.index',     'active' => 'admin.dharmik.*',      'icon' => '🙏', 'label' => 'Dharmik Card'],
-        ['route' => 'admin.panchang.index',   'active' => 'admin.panchang.*',     'icon' => '📅', 'label' => 'Aaj nu Panchang'],
-        ['route' => 'admin.nuskha.index',      'active' => 'admin.nuskha.*',       'icon' => '🌿', 'label' => 'Nuskhe & Recipe'],
-        ['route' => 'admin.janm_mahina.index', 'active' => 'admin.janm_mahina.*',  'icon' => '🎂', 'label' => 'Janm Mahina Swabhav'],
-        ['route' => 'admin.varshphal.index',   'active' => 'admin.varshphal.*',    'icon' => '🔮', 'label' => 'Varshphal 2027'],
-        ['route' => 'admin.toon.index',        'active' => 'admin.toon.*',         'icon' => '🎬', 'label' => 'Animated Katha'],
-        ['route' => 'admin.instagram.index','active' => 'admin.instagram.*', 'icon' => '📸', 'label' => 'Instagram'],
-        ['route' => 'admin.youtube.index',  'active' => 'admin.youtube.*',   'icon' => '▶️', 'label' => 'YouTube'],
-        ['route' => 'admin.facebook.index', 'active' => 'admin.facebook.*',  'icon' => '📘', 'label' => 'Facebook'],
-        ['route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'icon' => '⚙️', 'label' => 'Settings'],
-    ];
-
-    // Users menu sirf admin ko dikhe
-    if (auth()->user()?->isAdmin()) {
-        $nav[] = ['route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => '👥', 'label' => 'Users'];
-    }
+    // User-wise menu — poori list app/Support/Menu.php me hai (Users menu sirf admin ko)
+    $nav = \App\Support\Menu::forUser(auth()->user());
 @endphp
 
 <div class="min-h-screen flex">

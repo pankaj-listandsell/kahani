@@ -24,6 +24,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'menus',
     ];
 
     /**
@@ -46,6 +47,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'menus' => 'array',
         ];
     }
 
@@ -55,6 +57,18 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * Kya ye user ye menu dekh/khol sakta hai. Admin aur menus=null (purane users) → sab.
+     */
+    public function canSeeMenu(string $key): bool
+    {
+        if ($this->isAdmin() || $this->menus === null) {
+            return true;
+        }
+
+        return in_array($key, $this->menus, true);
     }
 
     /**

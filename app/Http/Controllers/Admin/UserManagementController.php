@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Menu;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -29,8 +30,11 @@ class UserManagementController extends Controller
             'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'role'     => ['required', Rule::in(['admin', 'user'])],
+            'menus'    => ['nullable', 'array'],
+            'menus.*'  => [Rule::in(Menu::restrictableKeys())],
         ]);
 
+        $validated['menus'] = $this->menusFrom($request, $validated);
         User::create($validated);
 
         return redirect()->route('admin.users.index')
@@ -49,6 +53,8 @@ class UserManagementController extends Controller
             'email'    => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:8'],
             'role'     => ['required', Rule::in(['admin', 'user'])],
+            'menus'    => ['nullable', 'array'],
+            'menus.*'  => [Rule::in(Menu::restrictableKeys())],
         ]);
 
         // Khud ko admin se hata kar lock-out mat hone do.
@@ -60,6 +66,7 @@ class UserManagementController extends Controller
             'name'  => $validated['name'],
             'email' => $validated['email'],
             'role'  => $validated['role'],
+            'menus' => $this->menusFrom($request, $validated),
         ];
 
         if (! empty($validated['password'])) {
@@ -70,6 +77,18 @@ class UserManagementController extends Controller
 
         return redirect()->route('admin.users.index')
             ->with('success', "User '{$user->name}' update ho gaya.");
+    }
+
+    /**
+     * Form se menu access: admin ya "Saare menu" tick → null (sab), warna sirf chune hue menu keys.
+     */
+    private function menusFrom(Request $request, array $validated): ?array
+    {
+        if ($validated['role'] === 'admin' || $request->input('menus_all') === '1') {
+            return null;
+        }
+
+        return array_values(array_unique($validated['menus'] ?? []));
     }
 
     public function destroy(User $user)
