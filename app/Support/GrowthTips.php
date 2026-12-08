@@ -16,7 +16,7 @@ namespace App\Support;
  *   toggle   — list; target wali line ka switch ON hota hai
  *   choice   — vikalp (radio); target chuna jaata hai, phir button
  *   status   — har line par hara ✓ (Account status jaisi jaanch)
- *   list     — saadi list; target wali line par tap
+ *   list     — saadi list; target wali line par tap (nums: false = aage ke nakli number nahi)
  *   insights — din ke ghante ka bar chart; sabse ooncha bar chamakta hai
  *
  * Naya tip: yahan ek entry. Naya screen prakaar: engine me function + upar ki list.
@@ -157,6 +157,116 @@ class GrowthTips
                 ['what' => 'Profile par ••• (teen bindu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'more']],
                 ['what' => 'Settings ke search me likho: followers', 'screen' => ['kind' => 'search', 'title' => 'Settings & privacy', 'query' => 'followers', 'result' => 'Followers and public content', 'sub' => 'Who can follow me']],
                 ['what' => '"Who can follow me" me Public chuno', 'screen' => ['kind' => 'choice', 'title' => 'Who can follow me', 'note' => 'Followers see your public posts in their feed.', 'options' => ['Public', 'Friends'], 'target' => 0, 'button' => 'Save']],
+            ],
+        ],
+
+        // 🌍 Har desh me kaam ke tips (Dec 2026 — Meta AI translation se reels doosri bhasha / desh tak)
+        'ig_translate' => [
+            'platform' => 'ig', 'label' => 'Instagram: Meta AI translation (reel doosri bhasha me)', 'hook' => 'graph', 'badge' => 'Translate ✓',
+            'facts' => 'Reel share karte waqt "Translate your voice with Meta AI" ON karo to Meta AI aapki awaaz ko doosri bhasha (English, Spanish, Portuguese, Hindi) me dub kar deta hai. Doosre deshon ke log apni bhasha me sunte hain — naye log, naye followers. Sabse achha tab chalta hai jab reel me sirf ek ki awaaz ho aur music kam ho.',
+            'steps' => [
+                ['what' => 'Nayi reel banao aur share wali screen par jao', 'screen' => ['kind' => 'profile', 'target' => 'plus']],
+                ['what' => 'Share se pehle "Translate your voice with Meta AI" ON karo', 'screen' => ['kind' => 'toggle', 'title' => 'New reel', 'section' => 'Meta AI', 'target' => 1, 'rows' => [
+                    ['label' => 'Also share to Facebook', 'desc' => 'Your reel will be shared to Facebook.', 'on' => true],
+                    ['label' => 'Translate with Meta AI', 'desc' => 'Translate your voice so viewers hear it in their language.'],
+                ]]],
+            ],
+        ],
+        'fb_translate' => [
+            'platform' => 'fb', 'label' => 'Facebook: Meta AI translation (reel doosre desh tak)', 'hook' => 'graph', 'badge' => 'Translate ✓',
+            'facts' => 'Facebook par reel banate waqt "Translate your voice with Meta AI" ON karo. Meta AI awaaz ko doosri bhasha me dub karta hai aur reel us bhasha ke logon ko bhi dikhti hai. Kabhi-kabhi Facebook iske liye extra bonus bhi deta hai. Reel me ek hi awaaz ho aur sound effect na ho to sabse achha.',
+            'steps' => [
+                ['what' => 'Create (＋) me "Reel" chuno', 'screen' => ['kind' => 'list', 'nums' => false, 'title' => 'Create', 'section' => 'What do you want to share?', 'target' => 2, 'rows' => [
+                    'Post', 'Story', 'Reel', 'Live',
+                ]]],
+                ['what' => 'Share se pehle "Translate your voice with Meta AI" ON karo', 'screen' => ['kind' => 'toggle', 'title' => 'New reel', 'section' => 'Meta AI', 'target' => 1, 'rows' => [
+                    ['label' => 'Share to your Page', 'desc' => 'Your reel will be public.', 'on' => true],
+                    ['label' => 'Translate with Meta AI', 'desc' => 'Translate your voice so viewers hear it in their language.'],
+                ]]],
+            ],
+        ],
+        'ig_tags' => [
+            'platform' => 'ig', 'label' => 'Instagram: sab log tag / mention kar sakein', 'hook' => 'graph', 'badge' => 'Tags ✓',
+            'facts' => 'Jab koi aapko apni post ya story me tag / mention karta hai to uske saare followers aapka naam dekhte hain — muft ka prachar. Agar tag sirf "people you follow" tak band hai to ye mauka chala jaata hai. "Allow tags from everyone" rakho.',
+            'steps' => [
+                ['what' => 'Profile kholo, upar 3 line (menu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'menu']],
+                ['what' => 'Search me likho: tags', 'screen' => ['kind' => 'search', 'title' => 'Settings and activity', 'query' => 'tags', 'result' => 'Tags and mentions', 'sub' => 'Who can tag you']],
+                ['what' => '"Allow tags from everyone" chuno', 'screen' => ['kind' => 'choice', 'title' => 'Tags and mentions', 'note' => 'Who can tag you', 'options' => ['Allow tags from everyone', 'Allow tags from people you follow', "Don't allow tags"], 'target' => 0, 'button' => 'Done']],
+            ],
+        ],
+        'ig_hidden_words' => [
+            'platform' => 'ig', 'label' => 'Instagram: gande comments apne-aap chhupao', 'hook' => 'graph', 'badge' => 'Clean ✓',
+            'facts' => 'Gande ya spam comments dekh kar naye log page chhod dete hain. "Hidden words" me "Hide comments" ON karne se aise comments apne-aap chhup jaate hain — page saaf dikhta hai, log zyada der rukte aur follow karte hain.',
+            'steps' => [
+                ['what' => 'Profile kholo, upar 3 line (menu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'menu']],
+                ['what' => 'Search me likho: hidden words', 'screen' => ['kind' => 'search', 'title' => 'Settings and activity', 'query' => 'hidden words', 'result' => 'Hidden words', 'sub' => 'Offensive words and phrases']],
+                ['what' => '"Hide comments" ON karo', 'screen' => ['kind' => 'toggle', 'title' => 'Hidden words', 'section' => 'Offensive words and phrases', 'target' => 0, 'rows' => [
+                    ['label' => 'Hide comments', 'desc' => 'Comments that may be offensive will be hidden.'],
+                    ['label' => 'Advanced comment filtering', 'desc' => 'Also hide comments that may be spam or low quality.'],
+                ]]],
+            ],
+        ],
+        'ig_2fa' => [
+            'platform' => 'ig', 'label' => 'Instagram: Two-factor (account hack se bachao)', 'hook' => 'graph', 'badge' => 'Safe ✓',
+            'facts' => 'Mehnat se banaya page hack ho gaya to saare followers chale jaate hain. Two-factor authentication ON ho to password chori hone par bhi koi login nahi kar sakta — har naye login par aapke phone par code aata hai.',
+            'steps' => [
+                ['what' => 'Profile kholo, upar 3 line (menu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'menu']],
+                ['what' => 'Search me likho: two-factor', 'screen' => ['kind' => 'search', 'title' => 'Settings and activity', 'query' => 'two-factor', 'result' => 'Two-factor authentication', 'sub' => 'Password and security']],
+                ['what' => 'Tarika chuno (Authentication app ya SMS) aur Next dabao', 'screen' => ['kind' => 'choice', 'title' => 'Two-factor authentication', 'note' => 'Choose your security method', 'options' => ['Authentication app', 'SMS or WhatsApp'], 'target' => 0, 'button' => 'Next']],
+            ],
+        ],
+        'ig_login_activity' => [
+            'platform' => 'ig', 'label' => 'Instagram: anjaan phone se account log out', 'hook' => 'graph', 'badge' => 'Safe ✓',
+            'facts' => '"Where you\'re logged in" me dikhta hai ki aapka account kin-kin phone / computer par khula hai. Koi anjaan device dikhe to turant Log out karo aur password badlo — page chori hone se bachta hai.',
+            'steps' => [
+                ['what' => 'Profile kholo, upar 3 line (menu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'menu']],
+                ['what' => 'Search me likho: logged in', 'screen' => ['kind' => 'search', 'title' => 'Settings and activity', 'query' => 'logged in', 'result' => "Where you're logged in", 'sub' => 'Password and security']],
+                ['what' => 'Anjaan device par tap karke Log out karo', 'screen' => ['kind' => 'list', 'nums' => false, 'title' => "Where you're logged in", 'section' => 'Devices', 'target' => 2, 'rows' => [
+                    'This phone · Active now', 'Laptop · Mumbai', 'Unknown phone · Other city', 'Tablet · 2 weeks ago',
+                ]]],
+            ],
+        ],
+        'ig_schedule' => [
+            'platform' => 'ig', 'label' => 'Instagram: reel schedule karo (sahi time par apne-aap)', 'hook' => 'graph', 'badge' => 'Scheduled ✓',
+            'facts' => 'Followers jis time sabse zyada online hote hain usi time reel jaaye to pehle ghante me zyada views milte hain. "Schedule" se reel pehle bana ke rakh do — tay time par Instagram khud post kar deta hai, aapko us waqt phone kholne ki zaroorat nahi. (Professional account chahiye.)',
+            'steps' => [
+                ['what' => 'Nayi reel banao aur share wali screen par jao', 'screen' => ['kind' => 'profile', 'target' => 'plus']],
+                ['what' => '"More options" me "Schedule this post" ON karo aur time chuno', 'screen' => ['kind' => 'toggle', 'title' => 'More options', 'section' => 'Schedule', 'target' => 0, 'rows' => [
+                    ['label' => 'Schedule this post', 'desc' => 'Choose a date and time to share automatically.'],
+                    ['label' => 'Hide like count', 'desc' => 'Only you will see the total likes.'],
+                ]]],
+            ],
+        ],
+        'fb_remix' => [
+            'platform' => 'fb', 'label' => 'Facebook: Reels remix ON (naye logon tak)', 'hook' => 'graph', 'badge' => 'Remix ✓',
+            'facts' => 'Facebook par remix ON ho to log aapki reel ke saath apni reel bana sakte hain. Har remix me aapka naam aur reel dikhti hai — bina kharche naye log aapke page tak aate hain.',
+            'steps' => [
+                ['what' => 'Profile par ••• (teen bindu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'more']],
+                ['what' => 'Settings ke search me likho: remix', 'screen' => ['kind' => 'search', 'title' => 'Settings & privacy', 'query' => 'remix', 'result' => 'Reels', 'sub' => 'Allow remixing']],
+                ['what' => '"Allow remixing" ON karo', 'screen' => ['kind' => 'toggle', 'title' => 'Reels', 'section' => 'Remixing', 'target' => 0, 'rows' => [
+                    ['label' => 'Allow remixing', 'desc' => 'Others can remix your reels and use your audio.'],
+                    ['label' => 'Allow downloads', 'desc' => 'People can download your public reels.'],
+                ]]],
+            ],
+        ],
+        'fb_2fa' => [
+            'platform' => 'fb', 'label' => 'Facebook: Two-factor (page hack se bachao)', 'hook' => 'graph', 'badge' => 'Safe ✓',
+            'facts' => 'Facebook page hack hone ka sabse bada kaaran kamzor password hai. Two-factor authentication ON ho to har naye login par aapke phone par code aata hai — password chori ho jaaye tab bhi koi andar nahi aa sakta, aur page ki kamaai surakshit rehti hai.',
+            'steps' => [
+                ['what' => 'Profile par ••• (teen bindu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'more']],
+                ['what' => 'Settings ke search me likho: two-factor', 'screen' => ['kind' => 'search', 'title' => 'Settings & privacy', 'query' => 'two-factor', 'result' => 'Two-factor authentication', 'sub' => 'Password and security']],
+                ['what' => 'Tarika chuno (Authentication app ya SMS) aur Next dabao', 'screen' => ['kind' => 'choice', 'title' => 'Two-factor authentication', 'note' => 'Choose your security method', 'options' => ['Authentication app', 'SMS or WhatsApp'], 'target' => 0, 'button' => 'Next']],
+            ],
+        ],
+        'fb_login_activity' => [
+            'platform' => 'fb', 'label' => 'Facebook: anjaan phone se account log out', 'hook' => 'graph', 'badge' => 'Safe ✓',
+            'facts' => '"Where you\'re logged in" me dikhta hai ki aapka Facebook kin phone / computer par khula hai. Koi anjaan device dikhe to turant Log out karo aur password badlo — page aur uski kamaai chori hone se bachti hai.',
+            'steps' => [
+                ['what' => 'Profile par ••• (teen bindu) par tap', 'screen' => ['kind' => 'profile', 'target' => 'more']],
+                ['what' => 'Settings ke search me likho: logged in', 'screen' => ['kind' => 'search', 'title' => 'Settings & privacy', 'query' => 'logged in', 'result' => "Where you're logged in", 'sub' => 'Password and security']],
+                ['what' => 'Anjaan device par tap karke Log out karo', 'screen' => ['kind' => 'list', 'nums' => false, 'title' => "Where you're logged in", 'section' => 'Devices', 'target' => 2, 'rows' => [
+                    'This phone · Active now', 'Laptop · Mumbai', 'Unknown phone · Other city', 'Tablet · 2 weeks ago',
+                ]]],
             ],
         ],
     ];

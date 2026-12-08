@@ -54,7 +54,7 @@
                 🎙 Awaaz
                 <select id="voiceOn" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
                     <option value="1" selected>AI awaaz ke saath</option>
-                    <option value="0">Bina awaaz (sirf music)</option>
+                    <option value="0">Bina awaaz (chup video)</option>
                 </select>
             </label>
             <span id="status" class="hidden text-sm font-semibold text-pink-700"></span>

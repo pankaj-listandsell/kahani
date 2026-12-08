@@ -339,7 +339,8 @@ window.GrowthEngine = (function () {
                     const y = this.rowY(sc, i), isT = i === (sc.target || 0);
                     if (isT && st.glow > 0) { ctx.fillStyle = `rgba(255,216,77,${.22 + .14 * Math.sin(st.glow * 8)})`; rr(ox + 10, y - 36, S.w - 20, 72, 14); ctx.fill(); }
                     text(str(r), ox + 28, y, 22, '#111', isT ? 700 : 500);
-                    text(['1.2K', '342', '5.2K', '86'][i % 4], ox + S.w - 64, y, 20, '#666', 600, 'right'); chevron(ox + S.w - 34, y, 8, '#999');
+                    if (sc.nums !== false) text(['1.2K', '342', '5.2K', '86'][i % 4], ox + S.w - 64, y, 20, '#666', 600, 'right');
+                    chevron(ox + S.w - 34, y, 8, '#999');
                 });
             },
         },

@@ -85,6 +85,27 @@ trait HandlesAutoPostFailures
             $weights[$type] = $perf[$type] ?? 1.0;
         }
 
+        // 🇧🇷 FB translation bonus: awaaz wali video cards alag group me, zyada weight (card / photo wale apne normal weight par)
+        if ($prefix === 'fb' && \App\Support\FbDubBoost::active()) {
+            foreach (\App\Support\FbDubBoost::TYPES as $type) {
+                if (empty($byType[$type])) {
+                    continue;
+                }
+                $videos = array_values(array_filter($byType[$type], fn ($c) => \App\Support\PrebuiltReel::is($c)));
+                if (! $videos) {
+                    continue;
+                }
+                $rest = array_values(array_filter($byType[$type], fn ($c) => ! \App\Support\PrebuiltReel::is($c)));
+                $byType["{$type}#video"] = $videos;
+                $weights["{$type}#video"] = $weights[$type] * \App\Support\FbDubBoost::WEIGHT;
+                if ($rest) {
+                    $byType[$type] = $rest;
+                } else {
+                    unset($byType[$type], $weights[$type]);
+                }
+            }
+        }
+
         $r = mt_rand() / mt_getrandmax() * array_sum($weights);
         foreach ($weights as $type => $w) {
             $r -= $w;
