@@ -17,24 +17,18 @@ class ViralStudioAiService
     /**
      * 💬 SALAH: Reader ka sawaal + expert jawab + 4 samadhan (advice column card).
      */
-    /** Salah ke patr me sheher — poore Gujarat se (AI warna har baar Ahmedabad/Surat hi likhta hai). */
+    /** Salah / Adult Kahani ke patr me jagah — Gujarat ke saare 34 jille (Vav-Tharad 2025 me bana). */
     public const GUJARAT_CITIES = [
-        'અમદાવાદ', 'સુરત', 'વડોદરા', 'રાજકોટ', 'ભાવનગર', 'જામનગર', 'જૂનાગઢ', 'ગાંધીનગર', 'આણંદ', 'નડિયાદ',
-        'ભરૂચ', 'અંકલેશ્વર', 'વાપી', 'વલસાડ', 'નવસારી', 'મહેસાણા', 'પાટણ', 'પાલનપુર', 'ડીસા', 'હિંમતનગર',
-        'મોડાસા', 'ગોધરા', 'દાહોદ', 'પોરબંદર', 'ગોંડલ', 'જેતપુર', 'મોરબી', 'સુરેન્દ્રનગર', 'અમરેલી', 'બોટાદ',
-        'ભુજ', 'ગાંધીધામ', 'અંજાર', 'માંડવી', 'દ્વારકા', 'વેરાવળ', 'કેશોદ', 'ઉના', 'મહુવા', 'પાલિતાણા',
-        'વિસનગર', 'કલોલ', 'ઊંઝા', 'સિદ્ધપુર', 'ખંભાત', 'પેટલાદ', 'બારડોલી', 'વ્યારા', 'રાજપીપળા', 'ધોરાજી',
-        'ઉપલેટા', 'વાંકાનેર', 'લીંબડી', 'ધ્રાંગધ્રા', 'સાવરકુંડલા', 'ધંધુકા', 'વિરમગામ', 'ઝાલોદ', 'છોટા ઉદેપુર', 'લુણાવાડા',
+        'અમદાવાદ', 'અમરેલી', 'આણંદ', 'અરવલ્લી', 'બનાસકાંઠા', 'ભરૂચ', 'ભાવનગર', 'બોટાદ', 'છોટા ઉદેપુર',
+        'દાહોદ', 'ડાંગ', 'દેવભૂમિ દ્વારકા', 'ગાંધીનગર', 'ગીર સોમનાથ', 'જામનગર', 'જૂનાગઢ', 'ખેડા',
+        'કચ્છ', 'મહીસાગર', 'મહેસાણા', 'મોરબી', 'નર્મદા', 'નવસારી', 'પંચમહાલ', 'પાટણ', 'પોરબંદર',
+        'રાજકોટ', 'સાબરકાંઠા', 'સુરત', 'સુરેન્દ્રનગર', 'તાપી', 'વડોદરા', 'વલસાડ', 'વાવ-થરાદ',
     ];
 
-    /** Hindi / Hinglish ke liye — poore Bharat ke shahar (Gujarat sirf Gujarati page par). */
+    /** Hindi / Hinglish ke liye — Bharat ke main sheher (Gujarat sirf Gujarati page par, teerth-sthal nahi). */
     public const INDIA_CITIES = [
         'Delhi', 'Mumbai', 'Jaipur', 'Lucknow', 'Kanpur', 'Patna', 'Bhopal', 'Indore', 'Pune', 'Nagpur',
-        'Varanasi', 'Prayagraj', 'Agra', 'Meerut', 'Dehradun', 'Chandigarh', 'Ludhiana', 'Amritsar', 'Jodhpur', 'Udaipur',
-        'Kota', 'Ajmer', 'Gwalior', 'Jabalpur', 'Raipur', 'Ranchi', 'Jamshedpur', 'Dhanbad', 'Gaya', 'Muzaffarpur',
-        'Gorakhpur', 'Bareilly', 'Aligarh', 'Mathura', 'Haridwar', 'Rishikesh', 'Shimla', 'Jammu', 'Kolkata', 'Bhubaneswar',
-        'Hyderabad', 'Bengaluru', 'Chennai', 'Nashik', 'Aurangabad', 'Mysuru', 'Kochi', 'Noida', 'Gurugram', 'Faridabad',
-        'Ghaziabad', 'Rohtak', 'Hisar', 'Panipat', 'Bikaner', 'Ujjain', 'Sagar', 'Bilaspur', 'Siliguri', 'Guwahati',
+        'Kolkata', 'Hyderabad', 'Bengaluru', 'Chennai', 'Chandigarh', 'Noida', 'Gurugram',
     ];
 
     /**
@@ -59,7 +53,18 @@ class ViralStudioAiService
     /** Bhasha ke hisaab se shahar: Gujarati = Gujarat, Hindi/Hinglish = poora Bharat. */
     protected function citiesFor(string $language, int $count)
     {
-        return collect($language === 'gujarati' ? self::GUJARAT_CITIES : self::INDIA_CITIES)->shuffle()->take(max(1, $count))->values();
+        // Cards sheharon se zyaada hon to dobara shuffle karke aage jodo — par lagaatar do card me same sheher nahi
+        $list = $language === 'gujarati' ? self::GUJARAT_CITIES : self::INDIA_CITIES;
+        $out = [];
+        while (count($out) < max(1, $count)) {
+            $batch = collect($list)->shuffle()->values()->all();
+            if ($out && $batch[0] === end($out) && count($batch) > 1) {
+                [$batch[0], $batch[1]] = [$batch[1], $batch[0]];
+            }
+            $out = array_merge($out, $batch);
+        }
+
+        return collect(array_slice($out, 0, max(1, $count)));
     }
 
     public function generateSalah(int $count = 3, string $language = 'gujarati', string $category = 'Parenting', string $topic = '', string $style = 'normal', int $parts = 1): array
@@ -108,7 +113,7 @@ class ViralStudioAiService
         $cityLine = 'Cities for `asker` (use them in this order, one per card; write the name in the output language/script): '
             . $cities->map(fn ($c, $i) => 'card ' . ($i + 1) . ' = ' . $c)->implode(', ')
             . '. Use the same city inside the letter (`question`) where a city is mentioned. '
-            . ($guj ? 'Do NOT default to Ahmedabad/Surat.' : 'Do NOT default to Delhi/Mumbai, and do not use Gujarat as the setting.');
+            . ($guj ? 'Use exactly the city given for each card.' : 'Use exactly the city given for each card, and do not use Gujarat as the setting.');
 
         $audience = $guj ? 'Gujarati' : 'Indian (Hindi-speaking, from all over India)';
 
