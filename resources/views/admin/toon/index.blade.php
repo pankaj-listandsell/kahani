@@ -20,18 +20,20 @@
     {{-- Controls --}}
     <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">✍️ Topic</label>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">✍️ Topic <span class="normal-case font-normal text-slate-400">(optional — khaali chhodo to AI khud bhagwan ki rochak katha chunega)</span></label>
             <textarea id="topic" rows="2" maxlength="300"
                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                      placeholder="जैसे: शिवलिंग पर कौन सी धारा चढ़ाने से क्या फल मिलता है (शिव पुराण)"></textarea>
+                      placeholder="Khaali chhodo = 🤖 AI khud chunega · ya likho, jaise: हनुमान जी को सिंदूर क्यों चढ़ाते हैं"></textarea>
             <div class="flex flex-wrap gap-2 mt-2 text-xs" id="examples">
                 @foreach ([
-                    'शिवलिंग पर अलग-अलग धारा चढ़ाने का फल (शिव पुराण)',
-                    'हनुमान जी को मंगलवार को क्या चढ़ाएं',
-                    'तुलसी पूजा के 6 नियम',
-                    'दीपक जलाने के नियम — किस दिशा में, कितनी बाती',
-                    'सुबह उठकर करें ये 5 काम',
-                    'गणेश जी की पूजा में ये 5 चीज़ें ज़रूर रखें',
+                    'हनुमान जी को सिंदूर क्यों चढ़ाते हैं',
+                    'गणेश जी का सिर हाथी का क्यों है',
+                    'शिव जी ने विष क्यों पिया — नीलकंठ की कथा',
+                    'मंदिर में घंटी क्यों बजाते हैं — असली कारण',
+                    'मकर संक्रांति पर क्या दान करें',
+                    'खरमास में शुभ काम क्यों नहीं करते',
+                    'तुलसी जी को विष्णु प्रिया क्यों कहते हैं',
+                    'कृष्ण ने बांसुरी क्यों बजाई — राधा की कथा',
                 ] as $ex)
                     <button type="button" class="ex px-2.5 py-1 rounded-full border border-purple-200 text-purple-700 hover:bg-purple-50">{{ $ex }}</button>
                 @endforeach
@@ -41,16 +43,22 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎭 Kis tarah ki video</label>
                 <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
-                    <option value="katha">🎬 Animated Katha (gyaan / niyam)</option>
+                    <option value="story" selected>📜 Katha (sawaal → kahani → upay)</option>
+                    <option value="katha">🔢 Point wise (gyaan / niyam)</option>
                     <option value="kahani">📖 Bhakti Kahani (cartoon baal bhakt)</option>
                 </select>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🔢 Kitne point</label>
-                <select id="count" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
-                    @foreach (range(3, 8) as $n)
-                        <option value="{{ $n }}" @selected($n === 5)>{{ $n }} point{{ $n === 5 ? ' (~55 sec)' : '' }}</option>
-                    @endforeach
+            <div id="designWrap" class="hidden">
+                {{-- Sirf Point wise ke liye · ginti AI topic ke hisaab se khud tay karta hai (3-8) --}}
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎨 Design</label>
+                <select id="design" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
+                    <option value="">🤖 Auto (topic ke hisaab se)</option>
+                    <option value="mandala">✨ Divya Mandala</option>
+                    <option value="poster">🟧 Bold Poster</option>
+                    <option value="countdown">🔢 Countdown</option>
+                    <option value="dos">✅❌ Karein / Na karein</option>
+                    <option value="granth">📜 Granth</option>
+                    <option value="mandir">🛕 Mandir</option>
                 </select>
             </div>
             <div>
@@ -114,7 +122,10 @@
 @push('scripts')
 @include('admin.partials._canvas_kit')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.partials._reel_deities')
 @include('admin.toon._kahani')
+@include('admin.toon._story')
+@include('admin.toon._designer')
 @include('admin.toon._engine')
 <script>
 (function () {
@@ -133,7 +144,11 @@
     const STYLES = @json(\App\Services\ViralStudioAiService::TOON_STYLES);
     const EFFECTS = @json(\App\Services\ViralStudioAiService::TOON_EFFECTS);
     const ENTRIES = @json(\App\Services\ViralStudioAiService::TOON_ENTRIES);
-    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani' };
+    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani', mandala: '✨ Divya Mandala', poster: '🟧 Bold Poster', story: '📜 Katha' };
+    const STORY_SCENES = @json(\App\Services\ViralStudioAiService::STORY_SCENES);
+    const STORY_ACTIONS = @json(\App\Services\ViralStudioAiService::STORY_ACTIONS);
+    const PERSONAS = @json(collect(\App\Services\GeminiTtsService::PERSONAS)->map(fn ($p) => $p[2]), JSON_UNESCAPED_UNICODE);   // key → label
+    const STORY_CAST = Object.keys(@json(\App\Services\ViralStudioAiService::storyCast(), JSON_UNESCAPED_UNICODE));
     const KAHANI_SCENES = @json(\App\Services\ViralStudioAiService::KAHANI_SCENES);
 
     const K = window.CanvasKit;
@@ -144,6 +159,8 @@
     let busy = false;
 
     document.querySelectorAll('#examples .ex').forEach(b => b.addEventListener('click', () => { el('topic').value = b.textContent.trim(); }));
+    // 🎨 Design sirf Point wise me
+    el('mode').addEventListener('change', () => el('designWrap').classList.toggle('hidden', el('mode').value !== 'katha'));
 
     const progress = (text, pct) => {
         el('progressBox').classList.toggle('hidden', text === null);
@@ -167,20 +184,23 @@
     el('genBtn').addEventListener('click', async () => {
         if (busy) return;
         const topic = el('topic').value.trim();
-        if (topic.length < 3) { alert('Pehle topic likho.'); return; }
+        const mode = el('mode').value;
+        // 📜 Katha me topic optional (AI khud chunega); baaki modes me zaroori
+        if (mode !== 'story' && topic.length < 3) { alert('Is mode me topic likho (ya 📜 Katha chuno — usme bina topic bhi chalega).'); return; }
         const languages = el('language').value.split(',');
         busy = true;
         el('genBtn').disabled = true;
         el('genText').textContent = 'Likh raha hai…';
         progress(`AI script likh raha hai… (${languages.length > 1 ? 'Hindi, phir Gujarati' : languages[0]}, 30–90 sec)`, 30);
         try {
-            const d = await post(GEN_URL, { topic, count: parseInt(el('count').value, 10), languages, mode: el('mode').value });
+            const d = await post(GEN_URL, { topic, count: 0, languages, mode });   // 0 = AI topic ke hisaab se ginti chune
             const group = 'g' + Date.now();
-            const fresh = d.items.map(it => ({ ...it, group, voice: null, videoUrl: null, status: '' }));
+            const design = mode === 'katha' ? el('design').value : '';   // khaali = AI ka chuna style
+            const fresh = d.items.map(it => ({ ...it, ...(design ? { style: design } : {}), group, voice: null, videoUrl: null, status: '' }));
             items = [...items, ...fresh];
-            await K.ensureFonts();
+            await Promise.all([K.ensureFonts(), window.ReelDeities ? window.ReelDeities.load() : null]);
             renderAll();
-            autoImages(fresh.filter(x => x.style !== 'kahani')); // kahani me tasveer nahi (sab cartoon) · peeche chalta hai — script dikh jaati hai, tasveerein aati rehti hain
+            autoImages(fresh.filter(x => x.style !== 'kahani' && x.style !== 'story')); // kahani / katha me tasveer nahi (sab vector kirdaar) · peeche chalta hai
             el('makeAllBtn').disabled = !items.some(it => !it.videoUrl);
             progress(null);
         } catch (e) {
@@ -290,9 +310,11 @@
         row.className = 'grid grid-cols-2 gap-2';
         fields.appendChild(row);
         const into = fn => { const before = fields.lastChild; fn(); const added = fields.lastChild; if (added !== before) row.appendChild(added); };
+        if (it.style === 'story') { storyFields(it, fields, into, addField, addSelect); return box; }
         into(() => addSelect('🎬 Style', it.style === 'kahani' ? [...STYLES, 'kahani'] : STYLES, () => it.style || 'mandir', v => { it.style = v; }));
         if (it.style === 'kahani') into(() => addSelect('👦 Baal bhakt', ['boy', 'girl'], () => it.child || 'boy', v => { it.child = v; }));
         into(() => addSelect('🎨 Rang', THEMES, () => it.theme, v => { it.theme = v; }));
+        into(() => addSelect('🎙 Aawaz', Object.keys(PERSONAS), () => it.persona || 'kathavachak', v => { it.persona = v; }));
         into(() => addSelect('🛕 Jagah', ['temple', 'nature'], () => it.setting, v => { it.setting = v; }));
         into(() => addSelect('⭐ Beech ki vastu', HEROES, () => it.hero, v => { it.hero = v; }));
         into(() => addSelect('🙏 Pujari', ['none', 'offer', 'pray'], () => it.action, v => { it.action = v; }));
@@ -335,6 +357,49 @@
         addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
         addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
         return box;
+    }
+
+    /** 📜 Katha ke edit fields — sawaal, bhagwan, drishya (jagah / kirdaar / bolne wala / bubble), upay, seekh. */
+    function storyFields(it, fields, into, addField, addSelect) {
+        const csv = a => (a || []).join(', ');
+        const keys = s => s.split(',').map(x => x.trim()).filter(k => STORY_CAST.includes(k)).slice(0, 3);
+        into(() => addSelect('🎨 Rang', THEMES, () => it.theme, v => { it.theme = v; }));
+        into(() => addSelect('🎙 Aawaz', Object.keys(PERSONAS), () => it.persona || 'kathavachak', v => { it.persona = v; }));
+        into(() => addSelect('🙏 Mukhya bhagwan', ['none', ...STORY_CAST.filter(k => window.ReelDeities && ReelDeities.info(k) && ReelDeities.info(k).type === 'deity')], () => it.deity || 'none', v => { it.deity = v; }));
+        addField('❓ Bada sawaal (shuru me)', () => it.question_hook, v => { it.question_hook = v; }, 1);
+        addField('🏷 Upar ka label', () => it.tag, v => { it.tag = v; }, 1);
+        addField('📜 Title', () => it.title, v => { it.title = v; }, 1);
+        addField('✨ Hook (cover)', () => it.hook, v => { it.hook = v; }, 1);
+        addField('🎙 Intro (awaaz)', () => it.intro, v => { it.intro = v; }, 3);
+        addField('🔍 Doosre drishya ka heading', () => it.source, v => { it.source = v; }, 1);
+        addField('🎙 Overview (awaaz)', () => it.overview, v => { it.overview = v; }, 3);
+        addField('👥 Kirdaaron ke naam (key=naam, comma se)', () => Object.entries(it.characters || {}).map(([k, v]) => `${k}=${v}`).join(', '), v => {
+            it.characters = Object.fromEntries(v.split(',').map(p => p.split('=').map(s => s.trim())).filter(([k, n]) => STORY_CAST.includes(k) && n));
+        }, 1);
+        it.items.forEach((x, j) => {
+            const head = document.createElement('div');
+            head.className = 'pt-2 mt-2 border-t border-slate-100 font-bold text-purple-700';
+            head.textContent = `${x.type === 'upay' ? '✨ Upay' : '🎬 Drishya ' + (j + 1)} · ${x.name}`;
+            fields.appendChild(head);
+            const r = document.createElement('div');
+            r.className = 'grid grid-cols-3 gap-2';
+            fields.appendChild(r);
+            addSelect('🏞 Jagah', STORY_SCENES, () => x.scene || 'temple', v => { x.scene = v; }); r.appendChild(fields.lastChild);
+            addSelect('🎭 Kya ho raha', STORY_ACTIONS, () => x.action || 'talk', v => { x.action = v; }); r.appendChild(fields.lastChild);
+            addSelect('✨ Effect', EFFECTS, () => x.effect || 'none', v => { x.effect = v; }); r.appendChild(fields.lastChild);
+            addField(`👥 Kirdaar (1-3, comma se: ${STORY_CAST.join(', ')})`, () => csv(x.cast), v => { x.cast = keys(v); }, 1);
+            addField('🗣 Kaun bolega (key ya narrator)', () => x.speaker || 'narrator', v => { x.speaker = (x.cast || []).includes(v.trim()) ? v.trim() : 'narrator'; }, 1);
+            addField('💬 Bubble me (chhota)', () => x.say, v => { x.say = v; }, 1);
+            addField('Screen caption', () => x.name, v => { x.name = v; }, 1);
+            addField('🎙 Awaaz', () => x.line, v => { x.line = v; }, 3);
+            if (x.type === 'upay') addField('✅ Upay ke kadam (har line ek)', () => (x.points || []).join('\n'), v => { x.points = v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3); }, 3);
+            addField('Sunehre shabd (comma se)', () => (x.highlight || []).join(', '), v => { x.highlight = v.split(',').map(s => s.trim()).filter(Boolean); }, 1);
+        });
+        addField('🙏 Seekh (screen)', () => it.moral, v => { it.moral = v; }, 1);
+        addField('🎙 Outro (awaaz)', () => it.outro, v => { it.outro = v; }, 3);
+        addField('Screen sawaal', () => it.question, v => { it.question = v; }, 1);
+        addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
+        addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
     }
 
     // ---------- 🖼 Tasveerein (Pixabay / upload) ----------
@@ -481,7 +546,7 @@
         try {
             if (!it.voice) {
                 it._status('🎙 AI awaaz ban rahi hai… (20–60 sec)');
-                const d = await post(VOICE_URL, { language: it.lang, segments: E.segments(it) });
+                const d = await post(VOICE_URL, { language: it.lang, segments: E.segments(it), persona: it.persona || null });   // 🎙 kahani ke hisaab se aawaz
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
             }
             await K.ensureFonts();

@@ -1,0 +1,74 @@
+{
+  "krishna": {
+    "name": "श्री कृष्ण",
+    "type": "deity"
+  },
+  "radha": {
+    "name": "राधा रानी",
+    "type": "deity"
+  },
+  "shiv": {
+    "name": "महादेव",
+    "type": "deity"
+  },
+  "parvati": {
+    "name": "माता पार्वती",
+    "type": "deity"
+  },
+  "ganesh": {
+    "name": "श्री गणेश",
+    "type": "deity"
+  },
+  "hanuman": {
+    "name": "हनुमान जी",
+    "type": "deity"
+  },
+  "ram": {
+    "name": "श्री राम",
+    "type": "deity"
+  },
+  "sita": {
+    "name": "माता सीता",
+    "type": "deity"
+  },
+  "lakshmi": {
+    "name": "माता लक्ष्मी",
+    "type": "deity"
+  },
+  "durga": {
+    "name": "माँ दुर्गा",
+    "type": "deity"
+  },
+  "saraswati": {
+    "name": "माँ सरस्वती",
+    "type": "deity"
+  },
+  "vishnu": {
+    "name": "भगवान विष्णु",
+    "type": "deity"
+  },
+  "boy": {
+    "name": "लड़का",
+    "type": "human"
+  },
+  "girl": {
+    "name": "लड़की",
+    "type": "human"
+  },
+  "lady": {
+    "name": "महिला",
+    "type": "human"
+  },
+  "man": {
+    "name": "पुरुष",
+    "type": "human"
+  },
+  "dada": {
+    "name": "दादाजी",
+    "type": "human"
+  },
+  "dadi": {
+    "name": "दादीजी",
+    "type": "human"
+  }
+}

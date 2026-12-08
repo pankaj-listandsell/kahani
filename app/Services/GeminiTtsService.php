@@ -32,8 +32,30 @@ class GeminiTtsService
      * @return array{path:string, seconds:float}
      * @throws \RuntimeException
      */
-    public function speak(string $text, ?string $voice = null, string $style = 'story', string $language = 'hindi'): array
+    /**
+     * 🎙 Kirdaar-aawazein — video ki kahani ke hisaab se (AI chunta hai, editor me badal sakte ho).
+     * key => [Gemini voice, andaaz (chhota — lamba instruction dene par TTS 400 deta hai), label]
+     * Koi bhi engine: $tts->speak($text, null, 'katha', $lang, 'veer').
+     */
+    public const PERSONAS = [
+        'kathavachak' => ['Charon', 'deep, warm and calm male storyteller', '🙏 Kathavachak (gehri purush aawaz)'],
+        'pujari'      => ['Algenib', 'deep, resonant and devotional elderly male', '🔔 Pujari (gambhir, bhaktimay)'],
+        'veer'        => ['Fenrir', 'powerful, energetic and heroic male', '🔥 Veer (josh — Hanuman, yuddh)'],
+        'sutradhar'   => ['Iapetus', 'clear, confident and friendly male narrator', '🎙 Sutradhar (saaf, samjhane wali)'],
+        'josh'        => ['Puck', 'cheerful, upbeat and lively male', '🎉 Josh (tyohaar, khushi)'],
+        'mata'        => ['Sulafat', 'warm, loving and motherly female', '🌺 Mata (mamta bhari — Devi katha)'],
+        'sakhi'       => ['Despina', 'sweet, smooth and melodious female', '🪈 Sakhi (madhur — Radha-Krishna)'],
+        'dadi'        => ['Gacrux', 'mature and affectionate grandmother-like female', '👵 Dadi (kahani sunane wali)'],
+        'bal'         => ['Leda', 'bright, youthful and innocent female', '🧒 Bal (bachchon ki kahani)'],
+        'shant'       => ['Vindemiatrix', 'soft, gentle and peaceful female', '🕉 Shant (dhyan, mantra)'],
+    ];
+
+    public function speak(string $text, ?string $voice = null, string $style = 'story', string $language = 'hindi', ?string $persona = null): array
     {
+        $persona = $persona && isset(self::PERSONAS[$persona]) ? $persona : null;
+        if ($persona) {
+            $voice = self::PERSONAS[$persona][0];   // kirdaar-aawaz global Settings voice se upar
+        }
         // Emoji/symbols hata do — warna TTS "red heart", "face with tears" bol deta
         $text = $this->stripForSpeech($text);
         if ($text === '') {
@@ -47,13 +69,13 @@ class GeminiTtsService
         $disk  = Storage::disk('public');
 
         // Style + language bhi cache key me — alag narration = alag audio
-        $wavPath = 'tts/' . sha1($voice . '|' . $style . '|' . $language . '|' . $text) . '.wav';
+        $wavPath = 'tts/' . sha1($voice . '|' . $style . '|' . $language . '|' . ($persona ?? '') . '|' . $text) . '.wav';
         if ($disk->exists($wavPath)) {
             return ['path' => $wavPath, 'seconds' => $this->durationOf($disk->path($wavPath))];
         }
 
         try {
-            $pcm = $this->fetchPcm($text, $voice, $this->instructionFor($style, $language));
+            $pcm = $this->fetchPcm($text, $voice, $persona ? $this->personaInstruction($persona, $language) : $this->instructionFor($style, $language));
         } catch (\Throwable $e) {
             // Gemini fail (10/din quota / 429) → free Google TTS par gir jao (unlimited)
             if (! config('services.tts.free_fallback', true)) {
@@ -137,6 +159,16 @@ class GeminiTtsService
      * Shayari/quote = dheere, gehre ehsaas ke saath; joke = comic timing;
      * warna normal kahani-sunane wala andaaz.
      */
+    /** Kirdaar-aawaz ka chhota, saaf "sirf padho" instruction (rashifal / katha jaisa dhaancha — TTS 400 se bachne ke liye). */
+    protected function personaInstruction(string $persona, string $language): string
+    {
+        $lang = match ($language) { 'gujarati' => 'Gujarati', 'english' => 'Indian English', default => 'Hindi' };
+        $tone = self::PERSONAS[$persona][1];
+
+        return "Read the following {$lang} story aloud exactly as written, in a {$tone} voice "
+            . 'at a natural, steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:';
+    }
+
     protected function instructionFor(string $style, string $language = 'hindi'): string
     {
         $lang = match ($language) {

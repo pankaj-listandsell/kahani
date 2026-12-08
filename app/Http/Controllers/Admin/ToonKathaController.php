@@ -57,23 +57,33 @@ class ToonKathaController extends Controller
     public function generate(Request $request, ViralStudioAiService $ai)
     {
         $data = $request->validate([
-            'topic'       => ['required', 'string', 'min:3', 'max:300'],
-            'count'       => ['required', 'integer', 'between:3,8'],
+            'topic'       => ['nullable', 'string', 'max:300'],   // khaali = AI khud rochak katha chune
+            'count'       => ['nullable', 'integer', 'between:0,8'],   // 0 / khaali = AI topic ke hisaab se (3-8)
             'languages'   => ['required', 'array', 'min:1', 'max:2'],
             'languages.*' => ['in:hindi,gujarati'],
-            'mode'        => ['nullable', 'in:katha,kahani'],   // kahani = 📖 Bhakti Kahani (cartoon baal bhakt)
+            'mode'        => ['nullable', 'in:story,katha,kahani'],   // story = 📜 Katha (kahani roop) · katha = point-wise · kahani = 📖 Bhakti Kahani
         ]);
         @set_time_limit(420);
 
         try {
             $langs = array_values(array_intersect(['hindi', 'gujarati'], $data['languages']));
-            $kahani = ($data['mode'] ?? 'katha') === 'kahani';
+            $mode = $data['mode'] ?? 'story';
+            $count = (int) ($data['count'] ?? 0);
+            $topic = trim((string) ($data['topic'] ?? ''));
+            if ($topic === '' && $mode !== 'story') {
+                return response()->json(['ok' => false, 'error' => 'Is mode me topic likhna zaroori hai (bina topic sirf 📜 Katha me).'], 422);
+            }
+            $data['topic'] = $topic;
+            // Bina topic: pichhli videos ke title AI ko — wahi katha dobara na bane
+            $recent = $topic === '' ? $this->recentTitles() : [];
             $items = [];
             $first = null;
             foreach ($langs as $lang) {
-                $script = $kahani
-                    ? $ai->generateBhaktiKahani($data['topic'], $lang, (int) $data['count'], $first)
-                    : $ai->generateToonKatha($data['topic'], $lang, (int) $data['count'], $first);
+                $script = match ($mode) {
+                    'kahani' => $ai->generateBhaktiKahani($data['topic'], $lang, $count, $first),
+                    'katha'  => $ai->generateToonKatha($data['topic'], $lang, $count, $first),
+                    default  => $ai->generateStoryKatha($data['topic'], $lang, $count, $first, $recent),
+                };
                 $first ??= $script;
                 $items[] = ['lang' => $lang] + $script;
             }
@@ -82,6 +92,16 @@ class ToonKathaController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
         }
+    }
+
+    /** Is user ki pichhli ~40 Animated Katha videos ke title (card text ki pehli line). */
+    private function recentTitles(): array
+    {
+        return \App\Models\PartCard::query()
+            ->whereHas('part.story', fn ($q) => $q->where('type', self::TYPE)->where('user_id', auth()->id()))
+            ->latest('id')->limit(40)->pluck('text')
+            ->map(fn ($t) => trim(strtok((string) $t, "\n")))
+            ->filter()->unique()->values()->all();
     }
 
     /** Poori narration → ek WAV + har segment ka shuru (BuildsVoiceReels). */

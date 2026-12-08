@@ -15,6 +15,11 @@ window.ToonEngine = (function () {
         saffron: { sky: ['#1d0d22', '#5e2a2d', '#c86a32'], cloud: 'rgba(255,170,110,0.15)', hill: '#2b1418', temple: '#1f0d12', floor: ['#1c0f0c', '#060303'], moon: '#ffe9b0', glow: 'rgba(255,190,110,', accent: '#ffb547' },
         crimson: { sky: ['#1a0610', '#4d0f22', '#8f2a2a'], cloud: 'rgba(255,120,120,0.14)', hill: '#260812', temple: '#1b050c', floor: ['#1a0709', '#050203'], moon: '#ffe2c4', glow: 'rgba(255,170,130,', accent: '#ffc14d' },
         forest:  { sky: ['#03140f', '#0d3326', '#2e5b3c'], cloud: 'rgba(170,230,190,0.13)', hill: '#06231a', temple: '#041a13', floor: ['#07150e', '#020604'], moon: '#f6f4d2', glow: 'rgba(230,240,170,', accent: '#e9d26a' },
+        // 🎨 Naye rang
+        royal:   { sky: ['#050a2e', '#13236b', '#2f3f9e'], cloud: 'rgba(150,170,255,0.14)', hill: '#0a1446', temple: '#060c30', floor: ['#0b1030', '#03040e'], moon: '#fff1c2', glow: 'rgba(255,215,130,', accent: '#ffcf4a' },
+        lotus:   { sky: ['#1e0618', '#5a1446', '#b23a7a'], cloud: 'rgba(255,160,210,0.15)', hill: '#300a26', temple: '#22061b', floor: ['#1c0816', '#060206'], moon: '#ffe6f0', glow: 'rgba(255,190,220,', accent: '#ffb3d1' },
+        peacock: { sky: ['#021418', '#07414a', '#0f7a78'], cloud: 'rgba(140,240,230,0.13)', hill: '#04262b', temple: '#031b1f', floor: ['#051416', '#010506'], moon: '#f0ffe8', glow: 'rgba(190,255,220,', accent: '#5ee0c0' },
+        sunrise: { sky: ['#24123e', '#a3416a', '#f59a5b'], cloud: 'rgba(255,200,160,0.18)', hill: '#3a1636', temple: '#2a0f28', floor: ['#1f0d1c', '#070307'], moon: '#fff4d6', glow: 'rgba(255,210,150,', accent: '#ffd166' },
     };
     const COLORS = {
         water: '#5ec8ff', milk: '#f7f3ea', ghee: '#f4c14e', honey: '#e39a2a', red: '#ec5a4f',
@@ -818,6 +823,41 @@ window.ToonEngine = (function () {
         ctx.moveTo(x, y - s); ctx.quadraticCurveTo(x, y, x + s, y); ctx.quadraticCurveTo(x, y, x, y + s);
         ctx.quadraticCurveTo(x, y, x - s, y); ctx.quadraticCurveTo(x, y, x, y - s); ctx.fill();
     }
+    /** 🕉 Mandala (sacred geometry) — prog = kitna khincha (0..1, draw-on), alpha = halkapan. */
+    function mandala(ctx, cx, cy, r, t, col, alpha = 0.2, prog = 1) {
+        if (prog <= 0 || alpha <= 0) return;
+        const TAU = Math.PI * 2;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.globalAlpha *= alpha;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(1.5, r / 160);
+        [1, 0.82, 0.55, 0.3].forEach(k => { ctx.beginPath(); ctx.arc(0, 0, r * k, -Math.PI / 2, -Math.PI / 2 + TAU * prog); ctx.stroke(); });
+        ctx.save(); ctx.rotate(t * 0.08);
+        const n1 = Math.round(16 * prog);
+        for (let i = 0; i < n1; i++) {     // bahar ki pankhudiyan
+            ctx.save(); ctx.rotate(i * TAU / 16);
+            ctx.beginPath(); ctx.moveTo(0, -r * 0.55);
+            ctx.quadraticCurveTo(r * 0.1, -r * 0.7, 0, -r * 0.82);
+            ctx.quadraticCurveTo(-r * 0.1, -r * 0.7, 0, -r * 0.55); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, -r * 0.91, r * 0.018, 0, TAU); ctx.fill();
+            ctx.restore();
+        }
+        ctx.restore();
+        ctx.save(); ctx.rotate(-t * 0.12);
+        const n2 = Math.round(8 * prog);
+        for (let i = 0; i < n2; i++) {     // andar ki badi pankhudiyan (ulti ghoomti)
+            ctx.save(); ctx.rotate(i * TAU / 8 + TAU / 16);
+            ctx.beginPath(); ctx.moveTo(0, -r * 0.3);
+            ctx.bezierCurveTo(r * 0.16, -r * 0.38, r * 0.1, -r * 0.5, 0, -r * 0.55);
+            ctx.bezierCurveTo(-r * 0.1, -r * 0.5, -r * 0.16, -r * 0.38, 0, -r * 0.3); ctx.stroke();
+            ctx.restore();
+        }
+        const n3 = Math.round(24 * prog);
+        for (let i = 0; i < n3; i++) { ctx.rotate(TAU / 24); ctx.beginPath(); ctx.moveTo(0, r * 0.12); ctx.lineTo(0, r * 0.28); ctx.stroke(); }
+        ctx.restore();
+        ctx.restore();
+    }
+
     function effect(ctx, kind, cx, cy, local, t, col) {
         const a = clamp(local / 0.6);
         if (!kind || kind === 'none' || a <= 0) return;
@@ -865,6 +905,37 @@ window.ToonEngine = (function () {
                 ctx.strokeStyle = rgba(col, 0.55 * (1 - ph)); ctx.lineWidth = 4;
                 ctx.beginPath(); ctx.arc(cx, cy, 170 + ph * 330, 0, Math.PI * 2); ctx.stroke();
             }
+        } else if (kind === 'lanterns') {
+            // 🏮 Udte deep / kandil — neeche se upar, halka jhoolte
+            PARTS.slice(0, 16).forEach(q => {
+                const life = (t * 0.06 * q.v + q.y) % 1, y = 1420 - life * 1300, x = q.x * W + Math.sin(t * 0.8 + q.p) * 30;
+                const a = life > 0.8 ? (1 - life) / 0.2 : Math.min(1, life / 0.1), s = 0.7 + q.s * 0.6;
+                ctx.save(); ctx.globalAlpha *= a;
+                glowDisc(ctx, x, y, 60 * s, '#ffb347', 0.45);
+                ctx.translate(x, y); ctx.rotate(Math.sin(t + q.p) * 0.08); ctx.scale(s, s);
+                const g = ctx.createLinearGradient(0, -24, 0, 24);
+                g.addColorStop(0, '#ff7a2f'); g.addColorStop(1, '#ffd66b');
+                ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-16, -24, 32, 46, 10); ctx.fill();
+                ctx.fillStyle = 'rgba(120,40,10,0.6)'; ctx.fillRect(-16, 16, 32, 6);
+                ctx.restore();
+            });
+        } else if (kind === 'stars') {
+            // 🌠 Tootte taare + timtimahat
+            PARTS.slice(0, 22).forEach(q => star4(ctx, q.x * W, 220 + q.y * 1000, (5 + q.s * 9) * (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3 + q.p * 4))), '#fff7d6'));
+            for (let k = 0; k < 3; k++) {
+                const ph = (t * 0.3 + k / 3) % 1;
+                if (ph > 0.35) continue;
+                const pp = ph / 0.35, x0 = W * 0.95 - k * 260, y0 = 230 + k * 170;
+                const hx = x0 - 900 * pp, hy = y0 + 540 * pp;
+                const g = ctx.createLinearGradient(hx, hy, hx + 220, hy - 132);
+                g.addColorStop(0, rgba('#fff7d6', 0.9 * (1 - pp))); g.addColorStop(1, 'rgba(255,247,214,0)');
+                ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 220, hy - 132); ctx.stroke();
+                star4(ctx, hx, hy, 14, '#ffffff');
+            }
+        } else if (kind === 'mandala') {
+            mandala(ctx, cx, cy, 430, t, col, 0.3, 1);
+            mandala(ctx, cx, cy, 250, -t * 1.5, col, 0.22, 1);
         }
         ctx.restore();
     }
@@ -882,6 +953,8 @@ window.ToonEngine = (function () {
             case 'zoom': ctx.globalAlpha *= p; about(() => ctx.scale(lerp(1.7, 1, e), lerp(1.7, 1, e))); break;
             case 'fade': ctx.globalAlpha *= p; break;
             case 'spin': about(() => { ctx.rotate((1 - e) * -1.1); ctx.scale(Math.max(0.02, e), Math.max(0.02, e)); }); break;
+            case 'drop': ctx.translate(0, (1 - easeBack(p)) * -700); break;   // upar se girta, halka uchhal
+            case 'wipe': ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, e * Math.hypot(w, h) * 0.62), 0, Math.PI * 2); ctx.clip(); break;   // gol khulta parda
             default: about(() => { const s = Math.max(0.02, easeBack(p)); ctx.scale(s, s); });
         }
         if (imgReady(item._imgEl)) {
@@ -1319,6 +1392,16 @@ window.ToonEngine = (function () {
     if (window.ToonKahaniFactory) {
         STYLES.kahani = window.ToonKahaniFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme });
     }
+    // 📜 Katha (kahani roop: sawaal → katha → upay → seekh) — alag file (_story), ReelDeities kirdaar
+    if (window.ToonStoryFactory) {
+        STYLES.story = window.ToonStoryFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,
+            effect, mandala, GOLD, background, kahaniBg: STYLES.kahani ? STYLES.kahani.bg : null });
+    }
+    // 🎨 Designer styles (✨ Divya Mandala, 🟧 Bold Poster) — alag file (_designer)
+    if (window.ToonDesignFactory) {
+        Object.assign(STYLES, window.ToonDesignFactory({ K, W, H, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, theme,
+            effect, visual, num, colorOf, L, GOLD, mandala }));
+    }
 
     /** Ek frame: t (sec) par poori drawing (ctx pehle se 1080×1920 scale par). */
     function frame(ctx, it, timing, t, { subtitles: subs = true } = {}) {
@@ -1476,6 +1559,7 @@ window.ToonEngine = (function () {
 
     /** Poori video → Blob (MP4 via WebCodecs; warna webm via MediaRecorder). Awaaz server jodta hai. */
     async function encode(it, timing, onProgress) {
+        if (window.ReelDeities) await window.ReelDeities.load();   // 📜 Katha ke kirdaar — frame se pehle taiyaar
         const canvas = document.createElement('canvas');
         canvas.width = 720; canvas.height = 1280;
         const ctx = canvas.getContext('2d', { alpha: false });

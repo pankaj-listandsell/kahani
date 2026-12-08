@@ -25,13 +25,14 @@ trait BuildsVoiceReels
             'language'   => ['required', 'in:hindi,english,gujarati'],
             'segments'   => ['required', 'array', 'min:1', 'max:20'],
             'segments.*' => ['required', 'string', 'max:600'],
+            'persona'    => ['nullable', 'string', 'in:' . implode(',', array_keys(GeminiTtsService::PERSONAS))],   // 🎙 kirdaar-aawaz
         ]);
         @set_time_limit(300);
 
         try {
             $segments = array_map(fn ($s) => trim(preg_replace('/\s+/u', ' ', $s)), $data['segments']);
             $voice = Setting::get('tts_voice') ?: null;
-            $wav = $tts->speak(implode("\n\n", $segments), $voice, $style, $data['language']);
+            $wav = $tts->speak(implode("\n\n", $segments), $voice, $style, $data['language'], $data['persona'] ?? null);
 
             $abs = Storage::disk('public')->path($wav['path']);
             $starts = $this->segmentStarts($abs, $segments, (float) $wav['seconds']);
