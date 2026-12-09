@@ -18,7 +18,7 @@ class FbDubBoost
     public const UNTIL = '2026-12-31 23:59:59';
 
     /** Sirf awaaz wali videos ke types (music pehle se band — ReelMusic::OFF). */
-    public const TYPES = ['growth_tips', 'salah', 'romance', 'toon_katha', 'rashi_yog'];
+    public const TYPES = ['growth_tips', 'salah', 'romance', 'toon_katha', 'rashi_yog', 'khaas_din'];
 
     /** In videos ka chance kitne guna. */
     public const WEIGHT = 3.0;

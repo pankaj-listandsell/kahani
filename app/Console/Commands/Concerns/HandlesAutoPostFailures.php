@@ -74,6 +74,15 @@ trait HandlesAutoPostFailures
             return null;
         }
 
+        // 📅 Khaas din ki video: din se 3 din pehle se din tak sabse pehle; door / beete din wali random me kabhi nahi
+        [$due, $pool] = \App\Support\KhaasDin::pickDue($pool);
+        if ($due) {
+            return $due;
+        }
+        if (! $pool) {
+            return null;
+        }
+
         $byType = [];
         foreach ($pool as [$card, $type]) {
             $byType[$type ?: 'story'][] = $card;

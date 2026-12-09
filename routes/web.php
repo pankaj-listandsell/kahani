@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\StoryController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\GrowthController;
 use App\Http\Controllers\Admin\RashiYogController;
+use App\Http\Controllers\Admin\KhaasDinController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\YoutubeController;
 use Illuminate\Support\Facades\Auth;
@@ -152,6 +153,12 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashi-yog/save', [RashiYogController::class, 'save'])->name('rashi_yog.save');
     Route::get('rashi-yog/{story}', [RashiYogController::class, 'show'])->name('rashi_yog.show');
     Route::delete('rashi-yog/{story}', [RashiYogController::class, 'destroy'])->name('rashi_yog.destroy');
+    Route::get('khaas-din', [KhaasDinController::class, 'index'])->name('khaas_din.index');
+    Route::post('khaas-din/generate', [KhaasDinController::class, 'generate'])->name('khaas_din.generate');
+    Route::post('khaas-din/voice', [KhaasDinController::class, 'voice'])->name('khaas_din.voice');
+    Route::post('khaas-din/save', [KhaasDinController::class, 'save'])->name('khaas_din.save');
+    Route::get('khaas-din/{story}', [KhaasDinController::class, 'show'])->name('khaas_din.show');
+    Route::delete('khaas-din/{story}', [KhaasDinController::class, 'destroy'])->name('khaas_din.destroy');
 
     // 💬 Salah Studio (Reader ka sawaal + expert jawab — advice text cards)
     Route::get('salah', [SalahController::class, 'index'])->name('salah.index');

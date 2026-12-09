@@ -96,6 +96,13 @@ class InstagramWebhookController extends Controller
             "🙏 Dhanyavaad! Upay shraddha se kijiye, 2027 aapke liye mangalmay ho ✨\n"
             . "🪐 Apni rashi comment me likhiye — aapki rashi ki video bhi jald aayegi 🙏\n"
             . '✨ Shukriya! Video parivaar ke saath share kijiye, sabka saal shubh ho 🙏'],
+        // Khaas Din video — log "jai shani dev", "har har mahadev" jaisa likhte hain
+        'khaas_din' => ['📅 Khaas Din video', ['khaas_din'],
+            "🙏 Dhanyavaad! Upay shraddha se kijiye, aapka din mangalmay ho ✨
+"
+            . "📌 Video save kar lijiye taaki din yaad rahe 🙏
+"
+            . '✨ Shukriya! Parivaar ke saath share kijiye, sabka kalyan ho 🙏'],
         'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"
