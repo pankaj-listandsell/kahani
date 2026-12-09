@@ -145,6 +145,156 @@
         ov.classList.add('hidden');
     });
 </script>
+
+{{--
+    📤 Facebook pe Share — personal profile ke liye (Page nahi hai to API se post nahi ho sakta).
+    Har [data-fb-share] card box me MP4 mile to button lagta hai. Phone par Web Share API se video
+    seedha Facebook app ke share screen me jaata hai; caption clipboard me copy hota hai (Facebook
+    share se aaya text khud nahi bharta). Tap 1 = video + caption taiyaar, Tap 2 = share menu
+    (iPhone Safari share sirf taaze tap par allow karta hai, lambe download ke baad nahi).
+    Jahan file-share support nahi (PC / http), wahan: video download + caption copy + facebook.com.
+--}}
+<script>
+(() => {
+    const MP4 = /\.mp4(\?|#|$)/i;
+    const canShareFiles = (() => {
+        try {
+            return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'v.mp4', { type: 'video/mp4' })] }));
+        } catch (e) { return false; }
+    })();
+
+    const toast = (msg, ms = 3500) => {
+        let el = document.getElementById('fbShareToast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'fbShareToast';
+            el.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm rounded-lg px-4 py-2 shadow-lg max-w-[90vw] text-center';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.style.display = 'none'; }, ms);
+    };
+
+    const copy = async (text) => {
+        if (!text) return false;
+        try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+        // Purana tareeka (http / bina permission)
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        return ok;
+    };
+
+    const videoUrl = (cell) => {
+        const a = [...cell.querySelectorAll('a[download]')].find(x => MP4.test(x.getAttribute('href') || ''));
+        if (a) return a.href;
+        const v = [...cell.querySelectorAll('video')].find(x => MP4.test(x.currentSrc || x.getAttribute('src') || ''));
+        return v ? (v.currentSrc || v.src) : null;
+    };
+
+    const fileName = (url) => {
+        try { return decodeURIComponent(new URL(url).pathname.split('/').pop()) || 'video.mp4'; }
+        catch (e) { return 'video.mp4'; }
+    };
+
+    const getCaption = async (cell) => {
+        try {
+            const r = await fetch(cell.dataset.fbShare, { headers: { 'Accept': 'application/json' } });
+            const d = await r.json();
+            return d.caption || '';
+        } catch (e) { return ''; }
+    };
+
+    const LABEL = '📤 Facebook pe Share';
+    const setBtn = (btn, text, ready = false) => {
+        btn.textContent = text;
+        btn.classList.toggle('bg-blue-600', !ready);
+        btn.classList.toggle('hover:bg-blue-700', !ready);
+        btn.classList.toggle('bg-emerald-600', ready);
+        btn.classList.toggle('hover:bg-emerald-700', ready);
+    };
+
+    async function onClick(btn, cell) {
+        const url = videoUrl(cell);
+        if (!url) { toast('Video nahi mila — pehle reel banao'); return; }
+
+        // ---- Tap 2: sab taiyaar hai → share menu (taaze tap ke andar, koi await pehle nahi) ----
+        if (btn._prep && btn._prep.url === url) {
+            const { file, caption } = btn._prep;
+            copy(caption);
+            try {
+                await navigator.share({ files: [file], text: caption });
+                toast('✅ Facebook me caption box par long-press → Paste karein');
+            } catch (e) {
+                if (e.name !== 'AbortError') toast('⚠ Share nahi hua: ' + (e.message || e.name));
+            }
+            btn._prep = null;
+            setBtn(btn, LABEL);
+            return;
+        }
+
+        // ---- Fallback (PC / http): download + caption copy + Facebook kholo ----
+        if (!canShareFiles) {
+            const a = document.createElement('a');
+            a.href = url; a.download = fileName(url);
+            document.body.appendChild(a); a.click(); a.remove();
+            btn.disabled = true; setBtn(btn, '⏳ Caption…');
+            const ok = await copy(await getCaption(cell));
+            btn.disabled = false; setBtn(btn, LABEL);
+            toast((ok ? '✅ Video download + caption copy ho gaya. ' : '⬇ Video download ho gaya. ')
+                + 'Facebook me "Photo/Video" se upload karke caption Paste karein.', 6000);
+            setTimeout(() => window.open('https://www.facebook.com/', '_blank', 'noopener'), 600);
+            return;
+        }
+
+        // ---- Tap 1: video file + caption taiyaar karo ----
+        btn.disabled = true; setBtn(btn, '⏳ Video taiyaar ho raha hai…');
+        try {
+            const [blob, caption] = await Promise.all([
+                fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }),
+                getCaption(cell),
+            ]);
+            const file = new File([blob], fileName(url), { type: 'video/mp4' });
+            if (!navigator.canShare({ files: [file] })) throw new Error('Ye phone is video ko share nahi kar sakta');
+            btn._prep = { url, file, caption };
+            setBtn(btn, '✅ Taiyaar — ab dabao, Facebook chuno', true);
+        } catch (e) {
+            setBtn(btn, LABEL);
+            toast('⚠ ' + (e.message || 'Video load nahi hua'));
+        }
+        btn.disabled = false;
+    }
+
+    function scan() {
+        document.querySelectorAll('[data-fb-share]').forEach(cell => {
+            if (cell.querySelector('.fb-share-btn') || !videoUrl(cell)) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fb-share-btn mt-1 w-full text-[11px] text-white font-bold rounded px-2 py-1.5';
+            setBtn(btn, LABEL);
+            btn.addEventListener('click', () => onClick(btn, cell));
+            const mp4Link = [...cell.querySelectorAll('a[download]')].find(x => MP4.test(x.getAttribute('href') || ''));
+            const anchor = mp4Link || cell.querySelector('.gen-reel');
+            anchor ? anchor.after(btn) : cell.appendChild(btn);
+        });
+    }
+
+    // "▶ Generate Reel" ke baad naya <video> aata hai — use bhi pakdo
+    let queued = false;
+    new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; scan(); });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', scan) : scan();
+})();
+</script>
 @stack('scripts')
 </body>
 </html>

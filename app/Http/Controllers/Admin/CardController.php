@@ -7,6 +7,7 @@ use App\Models\Part;
 use App\Models\PartCard;
 use App\Models\Setting;
 use App\Services\AiCaptionService;
+use App\Services\FacebookService;
 use App\Services\GeminiTtsService;
 use App\Services\InstagramService;
 use App\Services\YoutubeService;
@@ -103,6 +104,24 @@ class CardController extends Controller
         $part->cards()->delete();
 
         return back()->with('success', 'All cards deleted.');
+    }
+
+    /**
+     * "📤 Facebook pe Share" button ke liye caption (personal profile pe manual share).
+     * Wahi caption jo Page auto-post me jaati — saved ig_caption / AI / fallback + FB hashtags.
+     */
+    public function shareCaption(PartCard $card, FacebookService $facebook)
+    {
+        $story = $card->part->story;
+        $this->authorize('update', $story);
+
+        try {
+            $caption = $facebook->forUser($story->user_id)->buildCaption($card);
+        } catch (\Throwable $e) {
+            $caption = (string) $story->title;
+        }
+
+        return response()->json(['caption' => $caption]);
     }
 
     /**

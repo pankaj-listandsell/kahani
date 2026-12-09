@@ -24,7 +24,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             @foreach ($cards as $card)
                 @php $mp4 = \App\Support\PrebuiltReel::path($card); @endphp
-                <div class="bg-white rounded-xl border border-slate-200 p-2">
+                <div data-fb-share="{{ route('admin.cards.share_caption', $card) }}" class="bg-white rounded-xl border border-slate-200 p-2">
                     <p class="text-[11px] font-medium text-pink-700 line-clamp-2 mb-1">🎬 {{ \Illuminate\Support\Str::limit(strtok((string) $card->text, "\n"), 70) }}</p>
                     @if ($mp4)
                         <video controls playsinline preload="none" class="w-full rounded-lg border border-slate-100"

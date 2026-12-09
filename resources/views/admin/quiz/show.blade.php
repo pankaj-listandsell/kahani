@@ -66,7 +66,7 @@
                 @foreach ($cards as $i => $card)
                     {{-- Naya video quiz (animation MP4) ya purana image card --}}
                     @php $mp4 = \App\Support\PrebuiltReel::path($card); @endphp
-                    <div class="bg-white rounded-xl border border-slate-200 p-2 relative">
+                    <div data-fb-share="{{ route('admin.cards.share_caption', $card) }}" class="bg-white rounded-xl border border-slate-200 p-2 relative">
                         <div class="flex items-center justify-between mb-1">
                             <label class="flex items-start gap-1 cursor-pointer">
                                 <input type="checkbox" name="ids[]" value="{{ $card->id }}" class="bulk-card rounded border-slate-300 accent-violet-600 w-4 h-4 cursor-pointer shrink-0">

@@ -283,6 +283,7 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::delete('parts/{part}/cards', [CardController::class, 'clear'])->name('parts.cards.clear');
     Route::post('cards/bulk-delete', [CardController::class, 'bulkDestroy'])->name('cards.bulk_destroy');
     Route::post('cards/{card}/reel', [CardController::class, 'reel'])->name('cards.reel');
+    Route::get('cards/{card}/share-caption', [CardController::class, 'shareCaption'])->name('cards.share_caption');
     Route::delete('cards/{card}', [CardController::class, 'destroy'])->name('cards.destroy');
 
     // User management — sirf admin

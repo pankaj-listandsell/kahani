@@ -40,7 +40,7 @@
 
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 @foreach ($cards as $i => $card)
-                    <div class="bg-white rounded-xl border border-slate-200 p-2 shadow-sm relative">
+                    <div data-fb-share="{{ route('admin.cards.share_caption', $card) }}" class="bg-white rounded-xl border border-slate-200 p-2 shadow-sm relative">
                         <div class="flex items-center justify-between mb-1">
                             <label class="flex items-center gap-1 cursor-pointer">
                                 <input type="checkbox" name="ids[]" value="{{ $card->id }}" class="bulk-card rounded border-slate-300 accent-emerald-600 w-4 h-4 cursor-pointer">

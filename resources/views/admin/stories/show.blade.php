@@ -164,7 +164,7 @@
                 <p class="text-xs text-slate-500 mb-1">{{ $part->cards->count() }} cards ready:</p>
                 <div class="flex gap-3 overflow-x-auto pb-1">
                     @foreach ($part->cards as $card)
-                        <div class="shrink-0 text-center w-24">
+                        <div data-fb-share="{{ route('admin.cards.share_caption', $card) }}" class="shrink-0 text-center w-24">
                             <div class="media-slot">
                                 <a href="{{ asset('storage/' . $card->image_path) }}" target="_blank">
                                     <img src="{{ asset('storage/' . $card->image_path) }}" class="w-24 rounded-lg border border-slate-200" alt="Card {{ $card->sort_order }}">
