@@ -14,6 +14,16 @@
         body { font-family: 'Noto Sans Devanagari', sans-serif; }
         .kahani-text { font-family: 'Noto Serif Devanagari', serif; line-height: 2.1; }
         .nav-link.active { background: rgba(255,255,255,.15); color: #fff; }
+        #sbNav { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+        /* Mobile: grid/flex ke andar lamba option, title ya input screen se bahar na dhakele */
+        main .grid > *, main .flex-1 { min-width: 0; }
+        main select { max-width: 100%; text-overflow: ellipsis; }
+        main { overflow-wrap: break-word; }
+        /* Saved collections list (sab studio): phone par title poori line le, badge neeche aaye */
+        @media (max-width: 639px) {
+            main a.flex-1.group { flex-wrap: wrap; row-gap: .375rem; }
+            main a.flex-1.group > .min-w-0 { flex: 1 1 100%; }
+        }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800">
@@ -26,16 +36,17 @@
 <div class="min-h-screen flex">
     {{-- Sidebar --}}
     <aside id="sidebar"
-           class="fixed lg:static inset-y-0 left-0 z-30 w-64 bg-gradient-to-b from-rose-700 to-rose-900 text-rose-100 flex flex-col
-                  -translate-x-full lg:translate-x-0 transition-transform duration-200">
-        <div class="p-5 border-b border-white/10">
+           class="fixed lg:sticky top-0 left-0 z-30 w-64 max-w-[85vw] h-[100dvh] lg:h-screen shrink-0 bg-gradient-to-b from-rose-700 to-rose-900 text-rose-100 flex flex-col
+                  -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-2xl lg:shadow-none">
+        <div class="p-5 border-b border-white/10 shrink-0 relative">
+            <button type="button" id="sbClose" class="lg:hidden absolute top-3 right-3 w-9 h-9 rounded-full hover:bg-white/10 text-2xl leading-none text-white" aria-label="Menu band karo">✕</button>
             <a href="{{ route('admin.dashboard') }}" class="text-xl font-bold text-white flex items-center gap-2">
                 📖 Kahani
             </a>
             <p class="text-xs text-rose-200 mt-1">Admin Panel</p>
         </div>
 
-        <nav class="flex-1 p-3 space-y-1">
+        <nav id="sbNav" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1">
             @foreach ($nav as $item)
                 <a href="{{ route($item['route']) }}"
                    class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition {{ request()->routeIs($item['active']) ? 'active' : '' }}">
@@ -45,7 +56,7 @@
             @endforeach
         </nav>
 
-        <div class="p-3 border-t border-white/10">
+        <div class="p-3 border-t border-white/10 shrink-0">
             <div class="flex items-center gap-3 px-3 py-2">
                 <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center font-semibold">
                     {{ mb_substr(auth()->user()->name ?? 'A', 0, 1) }}
@@ -134,16 +145,33 @@
 </div>
 
 <script>
-    const sb = document.getElementById('sidebar');
-    const ov = document.getElementById('overlay');
-    document.getElementById('menuBtn')?.addEventListener('click', () => {
-        sb.classList.remove('-translate-x-full');
-        ov.classList.remove('hidden');
-    });
-    ov?.addEventListener('click', () => {
-        sb.classList.add('-translate-x-full');
-        ov.classList.add('hidden');
-    });
+    (() => {
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('overlay');
+        const nav = document.getElementById('sbNav');
+        const isOpen = () => !sb.classList.contains('-translate-x-full');
+        const open = () => {
+            sb.classList.remove('-translate-x-full');
+            ov.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden', 'lg:overflow-auto'); // peeche ka page na hile
+            nav?.querySelector('.nav-link.active')?.scrollIntoView({ block: 'center' });
+        };
+        const close = () => {
+            sb.classList.add('-translate-x-full');
+            ov.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+        };
+        document.getElementById('menuBtn')?.addEventListener('click', () => (isOpen() ? close() : open()));
+        document.getElementById('sbClose')?.addEventListener('click', close);
+        ov?.addEventListener('click', close);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) close(); });
+        // Menu link dabate hi band (naya page khulne tak drawer khula na dikhe)
+        nav?.addEventListener('click', e => { if (e.target.closest('a') && window.innerWidth < 1024) close(); });
+        // Phone ghuma kar / window badi karne par desktop size me atka state saaf
+        window.addEventListener('resize', () => { if (window.innerWidth >= 1024) close(); });
+        // Desktop par bhi active menu dikh jaye (lamba menu)
+        if (window.innerWidth >= 1024) nav?.querySelector('.nav-link.active')?.scrollIntoView({ block: 'center' });
+    })();
 </script>
 
 {{--
@@ -152,12 +180,17 @@
     seedha Facebook app ke share screen me jaata hai; caption clipboard me copy hota hai (Facebook
     share se aaya text khud nahi bharta). Tap 1 = video + caption taiyaar, Tap 2 = share menu
     (iPhone Safari share sirf taaze tap par allow karta hai, lambe download ke baad nahi).
-    Jahan file-share support nahi (PC / http), wahan: video download + caption copy + facebook.com.
+    PC par (ya jahan file-share support nahi / http): video download + caption copy + facebook.com.
 --}}
 <script>
 (() => {
     const MP4 = /\.mp4(\?|#|$)/i;
-    const canShareFiles = (() => {
+    // Sirf phone/tablet par share menu. PC (Windows Edge/Chrome) ka share dialog me Facebook hota hi nahi,
+    // isliye PC par hamesha download + caption copy + facebook.com wala raasta.
+    const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile)
+        || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
+    const canShareFiles = isMobile && (() => {
         try {
             return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'v.mp4', { type: 'video/mp4' })] }));
         } catch (e) { return false; }

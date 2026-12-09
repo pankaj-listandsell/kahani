@@ -46,15 +46,15 @@
                 @endif
             </div>
 
-            <div class="grid grid-cols-[1fr_auto_1fr_auto] gap-2 items-center text-sm rows">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] gap-2 items-center text-sm rows">
                 <div class="text-xs font-bold text-slate-500 uppercase">Kharab shabd</div>
                 <div></div>
                 <div class="text-xs font-bold text-slate-500 uppercase">Eni jagya e</div>
                 <div></div>
                 @forelse ($map as $bad => $good)
-                    <input name="bad[]" value="{{ $bad }}" {{ $canEdit ? '' : 'readonly' }} class="rounded-lg border border-slate-300 px-3 py-1.5">
+                    <input name="bad[]" value="{{ $bad }}" {{ $canEdit ? '' : 'readonly' }} class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5">
                     <span class="text-slate-400">→</span>
-                    <input name="good[]" value="{{ $good }}" {{ $canEdit ? '' : 'readonly' }} class="rounded-lg border border-slate-300 px-3 py-1.5">
+                    <input name="good[]" value="{{ $good }}" {{ $canEdit ? '' : 'readonly' }} class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5">
                     <div class="flex gap-1">
                         @if ($canEdit)
                             @if ($key === 'learned')
@@ -111,7 +111,7 @@ document.querySelectorAll('.word-list').forEach(form => {
     });
     form.querySelector('.add-row')?.addEventListener('click', () => {
         form.querySelector('.empty-note')?.remove();
-        const cls = 'rounded-lg border border-slate-300 px-3 py-1.5';
+        const cls = 'w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5';
         rows.insertAdjacentHTML('beforeend',
             `<input name="bad[]" class="${cls}" placeholder="kharab shabd">` +
             `<span class="text-slate-400">→</span>` +

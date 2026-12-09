@@ -54,15 +54,15 @@
                 </button>
             </div>
         </div>
-        <label class="flex items-center gap-2 pt-1 text-sm cursor-pointer select-none w-fit">
+        <label class="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-sm cursor-pointer select-none w-fit">
             <input id="makeShorts" type="checkbox" checked class="rounded border-slate-300 accent-red-600 w-4 h-4">
             <span class="font-semibold text-slate-700">📺 YouTube Shorts pan banavo</span>
-            <span class="text-xs text-slate-500">(roj 1 theme Short + 12 ek-rashi Shorts — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
+            <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(roj 1 theme Short + 12 ek-rashi Shorts — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
         </label>
-        <label class="flex items-center gap-2 text-sm cursor-pointer select-none w-fit">
+        <label class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm cursor-pointer select-none w-fit">
             <input id="makeVideos" type="checkbox" checked class="rounded border-slate-300 accent-indigo-600 w-4 h-4">
             <span class="font-semibold text-slate-700">🎬 12 animated video (MP4) pan banavo</span>
-            <span class="text-xs text-slate-500">(Instagram + Facebook par card ni jagya animation vali reel jase • sound effect • browser ma bane chhe, ~25 sec / rashi — tab khulli rakho • "Agle 7 din" ma pan lagu)</span>
+            <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(Instagram + Facebook par card ni jagya animation vali reel jase • sound effect • browser ma bane chhe, ~25 sec / rashi — tab khulli rakho • "Agle 7 din" ma pan lagu)</span>
         </label>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
