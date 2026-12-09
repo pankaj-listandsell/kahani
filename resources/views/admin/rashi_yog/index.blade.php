@@ -100,6 +100,7 @@
     const K = window.CanvasKit, R = window.ReelEncoder, E = window.RashiYogEngine, el = id => document.getElementById(id);
     const GEN_URL = @json(route('admin.rashi_yog.generate')), VOICE_URL = @json(route('admin.rashi_yog.voice')), SAVE_URL = @json(route('admin.rashi_yog.save'));
     const items = [];
+    const SHARE_URL = @json(route('admin.cards.share_caption', '__ID__'));   // 📤 Facebook pe Share (layout ka button)
     let busy = false, sayTimer = null;
     const s = v => K.str(v).trim();
     const ROLE = { hook: '🏷 Hook', yog: '✓ Yog (achhi khabar)', dikkat: '⚠ Dikkat (grah)', upay: '🪔 Upay', area: '🎯 Kshetra', cta: '👉 Follow' };
@@ -162,6 +163,7 @@
         warn.querySelector('.ok').addEventListener('click', () => { it.confirmed = true; syncWarn(); });
         syncWarn();
 
+        if (it.videoUrl && it.cardId) b.dataset.fbShare = SHARE_URL.replace('__ID__', it.cardId);
         if (it.videoUrl) {
             slot.innerHTML = `<video controls playsinline class="w-full rounded-lg" src="${it.videoUrl}"></video>`;
         } else {
@@ -242,7 +244,7 @@
             fd.append('text', it.scenes.filter(x => x.role !== 'cta').map(x => `${s(x.lines[0])} ${s(x.lines[1])}`).join('\n').replace(/\*/g, ''));
             fd.append('caption', s(it.caption));
             const d = await post(SAVE_URL, fd);
-            it.videoUrl = d.url;
+            it.videoUrl = d.url; it.cardId = d.card;
             it._status('✅ Video save ho gayi — auto-post me shamil');
             renderAll();
         } catch (e) {

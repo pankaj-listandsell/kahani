@@ -49,12 +49,76 @@ window.RashiYogEngine = (function () {
     };
     const TH = k => THEMES[k] || THEMES.mix;
 
+    // ---------------- har rashi ka apna touch ----------------
+    // Topic = chitra + theme; rashi = apna rang, background me apna chinh, tattva ka pattern,
+    // chitra aane ki disha (ENTRY) aur scene badalne ka transition (ReelFx). Isliye 144 me se har video alag dikhe.
+    const RASHI = [   // [rang, rgb, chinh, tattva] — kram RashiYog::RASHIS jaisa (0 = Mesh … 11 = Meen)
+        ['#ff6a4d', '255,106,77',  '♈', 'agni'],
+        ['#5fd17a', '95,209,122',  '♉', 'prithvi'],
+        ['#ffd84d', '255,216,77',  '♊', 'vayu'],
+        ['#8fd0ff', '143,208,255', '♋', 'jal'],
+        ['#ffa63d', '255,166,61',  '♌', 'agni'],
+        ['#a3dc8c', '163,220,140', '♍', 'prithvi'],
+        ['#ff9ccf', '255,156,207', '♎', 'vayu'],
+        ['#ff5d7a', '255,93,122',  '♏', 'jal'],
+        ['#c3a2ff', '195,162,255', '♐', 'agni'],
+        ['#b8c4d6', '184,196,214', '♑', 'prithvi'],
+        ['#55dbe8', '85,219,232',  '♒', 'vayu'],
+        ['#7fe3d3', '127,227,211', '♓', 'jal'],
+    ];
+    const ENTRY = ['zoom', 'left', 'right', 'up'];
+    let RI = 0;
+    const RC = () => RASHI[RI] || RASHI[0];
+    const SYMBOL_FONT = '"Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "DejaVu Sans", sans-serif';
+
+    // Bada rashi chinh — halka, dheere ghoomta; jod rashi baayein, taak rashi daayein
+    function rashiMark(t) {
+        const [, rgb, sym] = RC(), left = RI % 2 === 0, x = left ? 190 : W - 190, y = 640 + 30 * Math.sin(t * .35);
+        ctx.save(); ctx.translate(x, y); ctx.rotate((left ? -1 : 1) * (.12 + .05 * Math.sin(t * .25)));
+        ctx.globalAlpha = .1; ctx.fillStyle = `rgb(${rgb})`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `400 360px ${SYMBOL_FONT}`; ctx.fillText(sym + '︎', 0, 0);
+        ctx.restore();
+    }
+    // Tattva ka pattern: agni = upar uthte trikon, prithvi = dheere ghoomte hire, vayu = lehrein, jal = tarang
+    function tattva(t) {
+        const [, rgb, , el] = RC();
+        ctx.save(); ctx.strokeStyle = `rgba(${rgb},.16)`; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+        if (el === 'agni') {
+            for (let i = 0; i < 9; i++) {
+                const side = i % 2 ? W - 70 - hash(i) * 120 : 70 + hash(i) * 120, p = (t * .06 + hash(i + 5)) % 1, y = H - p * (H + 200), s = 22 + (i % 3) * 12;
+                ctx.globalAlpha = Math.sin(p * Math.PI); ctx.beginPath(); ctx.moveTo(side, y - s); ctx.lineTo(side + s * .9, y + s * .6); ctx.lineTo(side - s * .9, y + s * .6); ctx.closePath(); ctx.stroke();
+            }
+        } else if (el === 'prithvi') {
+            [[110, 300], [W - 110, 1180], [W - 150, 330], [140, 1220]].forEach(([x, y], i) => {
+                ctx.save(); ctx.translate(x, y); ctx.rotate(t * .12 * (i % 2 ? -1 : 1) + i);
+                for (const s of [70, 46]) { ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s, 0); ctx.lineTo(0, s); ctx.lineTo(-s, 0); ctx.closePath(); ctx.stroke(); }
+                ctx.restore();
+            });
+        } else if (el === 'vayu') {
+            for (const [y0, k] of [[190, 0], [250, 1], [1250, 2], [1310, 3]]) {
+                ctx.beginPath();
+                for (let x = -20; x <= W + 20; x += 20) { const y = y0 + Math.sin(x / 120 + t * 1.1 + k * 1.7) * 18; x === -20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+                ctx.stroke();
+            }
+        } else {
+            for (let i = 0; i < 4; i++) {
+                const p = (t * .22 + i / 4) % 1, x = [180, W - 180, 230, W - 220][i], y = [330, 560, 1230, 1150][i];
+                ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.arc(x, y, 20 + p * 130, 0, 7); ctx.stroke();
+                ctx.beginPath(); ctx.arc(x, y, 10 + p * 80, 0, 7); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+
     function bg(theme, t) {
         const th = TH(theme), g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, th.bg[0]); g.addColorStop(1, th.bg[1]);
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        [[th.glows[0], 200 + 80 * Math.sin(t * .4), 420, 650, .3], [th.glows[1], 900, 1500 + 60 * Math.cos(t * .3), 720, .22], [th.glows[2], 820 + 50 * Math.sin(t * .25), 820, 560, .16]]
+        // teesri roshni = rashi ka rang (topic ke rang ke saath milkar har rashi ka alag mel)
+        [[th.glows[0], 200 + 80 * Math.sin(t * .4), 420, 650, .3], [th.glows[1], 900, 1500 + 60 * Math.cos(t * .3), 720, .22], [RC()[1], RI % 2 ? 860 + 50 * Math.sin(t * .25) : 220 + 50 * Math.sin(t * .25), 820, 600, .2]]
             .forEach(([rgb, x, y, r, a]) => glow(x, y, r, rgb, a));
+        rashiMark(t);
+        tattva(t);
         particles(th.part, t);
     }
     function particles(kind, t) {
@@ -459,12 +523,22 @@ window.RashiYogEngine = (function () {
     }
     const topLabel = (it, sc) => `${str(it.rashi_name)} ${WD.rashi} · ${str(sc.label || it.topic_label)}`;
     function header(it, sc, lt, chip) {
-        pop(lt, .05, 250, () => pill(chip || topLabel(it, sc), 250, 'rgba(0,0,0,.45)', 'rgba(0,0,0,.25)', 32, TH(sc.theme).accent));
+        pop(lt, .05, 250, () => pill(chip || topLabel(it, sc), 250, `rgba(${RC()[1]},.38)`, 'rgba(0,0,0,.3)', 32, TH(sc.theme).accent));
         pop(lt, .2, 360, () => line(sc.lines?.[0], 360, 60));
         pop(lt, .35, 440, () => line(sc.lines?.[1], 440, 64));
     }
     function manyata(lt) { ctx.save(); ctx.globalAlpha = .5 * seg(lt, .5, 1); txt(WD.manyata, W / 2, 1450, 24, '#fff', 500); ctx.restore(); }
-    function stage(lt, fn) { const e = out(seg(lt, 0, .6)); ctx.save(); ctx.globalAlpha *= e; ctx.translate(W / 2, 930); ctx.scale(.85 + .15 * e, .85 + .15 * e); ctx.translate(-W / 2, -930); fn(); ctx.restore(); }
+    // Chitra ka aana — har rashi ki apni disha (zoom / baayein se / daayein se / neeche se)
+    function stage(lt, fn) {
+        const e = out(seg(lt, 0, .6)), mode = ENTRY[RI % 4], k = 1 - e;
+        ctx.save(); ctx.globalAlpha *= e;
+        if (mode === 'left') ctx.translate(-280 * k, 0);
+        else if (mode === 'right') ctx.translate(280 * k, 0);
+        else if (mode === 'up') ctx.translate(0, 240 * k);
+        const s = mode === 'zoom' ? .85 + .15 * e : .95 + .05 * e;
+        ctx.translate(W / 2, 930); ctx.scale(s, s); ctx.translate(-W / 2, -930);
+        fn(); ctx.restore();
+    }
 
     // ---------------- scenes ----------------
     function drawHook(it, sc, lt, t) {
@@ -477,12 +551,13 @@ window.RashiYogEngine = (function () {
             (ILLUS[sc.theme] || ILLUS.mix)(W / 2, 960, lt, t, 'good', it);
             ctx.restore();
             const R = 120, x = W / 2, y = 1330;
-            glow(x, y, R * 1.8, '255,216,77', .3);
-            ctx.save(); ctx.translate(x, y); ctx.rotate(t * .3);
-            for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = i === 0 ? '#fff' : 'rgba(255,216,77,.7)'; ctx.fillRect(-3, -R - 4, 6, 18); }
+            const [rhex, rrgb] = RC();   // rashi ka rang
+            glow(x, y, R * 1.8, rrgb, .34);
+            ctx.save(); ctx.translate(x, y); ctx.rotate(t * .3 * (RI % 2 ? -1 : 1));
+            for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = i === 0 ? '#fff' : `rgba(${rrgb},.75)`; ctx.fillRect(-3, -R - 4, 6, 18); }
             ctx.restore();
-            circle(x, y, R * .86, 'rgba(20,10,40,.85)'); ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, R * .86, 0, 7); ctx.stroke();
-            txt(str(it.rashi_name), x, y - 8, 52, '#fff', 800); txt('2027', x, y + 44, 28, '#ffd84d', 800, 'center', UI);
+            circle(x, y, R * .86, 'rgba(20,10,40,.85)'); ctx.strokeStyle = rhex; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, R * .86, 0, 7); ctx.stroke();
+            txt(str(it.rashi_name), x, y - 8, 52, '#fff', 800); txt('2027', x, y + 44, 28, rhex, 800, 'center', UI);
         });
     }
 
@@ -563,12 +638,15 @@ window.RashiYogEngine = (function () {
         ctx = c;
         FONT = it.language === 'gujarati' ? '"Noto Sans Gujarati", "Noto Sans Devanagari", sans-serif' : '"Noto Sans Devanagari", sans-serif';
         WD = WORD[it.language] || WORD.hindi;
+        RI = Math.max(0, Math.min(11, parseInt(it.rashi_index, 10) || 0));
         const cuts = tl.cuts;
         let i = 0; while (i + 1 < cuts.length && t >= cuts[i + 1]) i++;
         const sc = it.scenes[i] || it.scenes[0], lt = t - cuts[i];
         bg(sc.theme, t);
         ({ hook: drawHook, yog: drawYog, dikkat: drawDikkat, upay: drawUpay, area: drawArea, cta: drawCta }[sc.role] || drawYog)(it, sc, lt, t);
-        if (i > 0) { const f = 1 - seg(lt, 0, .22); if (f > 0) { ctx.fillStyle = `rgba(255,255,255,${.4 * f})`; ctx.fillRect(0, 0, W, H); } }
+        // Scene badalne ka transition — har rashi ka apna (ReelFx), rashi ke rang me
+        if (window.ReelFx) window.ReelFx.at(ctx, t, cuts.slice(1), window.ReelFx.KINDS[RI % window.ReelFx.KINDS.length], { color: RC()[0] });
+        else if (i > 0) { const f = 1 - seg(lt, 0, .22); if (f > 0) { ctx.fillStyle = `rgba(255,255,255,${.4 * f})`; ctx.fillRect(0, 0, W, H); } }
         if (t > tl.total - .5) { ctx.fillStyle = `rgba(0,0,0,${seg(t, tl.total - .5, tl.total)})`; ctx.fillRect(0, 0, W, H); }
     }
 
