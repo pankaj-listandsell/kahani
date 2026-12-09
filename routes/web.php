@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\StoryController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\GrowthController;
+use App\Http\Controllers\Admin\RashiYogController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\YoutubeController;
 use Illuminate\Support\Facades\Auth;
@@ -145,6 +146,12 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('growth/save', [GrowthController::class, 'save'])->name('growth.save');
     Route::get('growth/{story}', [GrowthController::class, 'show'])->name('growth.show');
     Route::delete('growth/{story}', [GrowthController::class, 'destroy'])->name('growth.destroy');
+    Route::get('rashi-yog', [RashiYogController::class, 'index'])->name('rashi_yog.index');
+    Route::post('rashi-yog/generate', [RashiYogController::class, 'generate'])->name('rashi_yog.generate');
+    Route::post('rashi-yog/voice', [RashiYogController::class, 'voice'])->name('rashi_yog.voice');
+    Route::post('rashi-yog/save', [RashiYogController::class, 'save'])->name('rashi_yog.save');
+    Route::get('rashi-yog/{story}', [RashiYogController::class, 'show'])->name('rashi_yog.show');
+    Route::delete('rashi-yog/{story}', [RashiYogController::class, 'destroy'])->name('rashi_yog.destroy');
 
     // 💬 Salah Studio (Reader ka sawaal + expert jawab — advice text cards)
     Route::get('salah', [SalahController::class, 'index'])->name('salah.index');

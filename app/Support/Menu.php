@@ -32,6 +32,7 @@ class Menu
             'nuskha'      => ['route' => 'admin.nuskha.index',    'active' => 'admin.nuskha.*',      'icon' => '🌿', 'label' => 'Nuskhe & Recipe',        'restrict' => true],
             'janm_mahina' => ['route' => 'admin.janm_mahina.index', 'active' => 'admin.janm_mahina.*', 'icon' => '🎂', 'label' => 'Janm Mahina Swabhav',  'restrict' => true],
             'varshphal'   => ['route' => 'admin.varshphal.index', 'active' => 'admin.varshphal.*',   'icon' => '🔮', 'label' => 'Varshphal 2027',         'restrict' => true],
+            'rashi_yog'   => ['route' => 'admin.rashi_yog.index', 'active' => 'admin.rashi_yog.*',   'icon' => '🪐', 'label' => 'Rashi Yog Video 2027',   'restrict' => true],
             'toon'        => ['route' => 'admin.toon.index',      'active' => 'admin.toon.*',        'icon' => '🎬', 'label' => 'Animated Katha',         'restrict' => true],
             'instagram'   => ['route' => 'admin.instagram.index', 'active' => 'admin.instagram.*',   'icon' => '📸', 'label' => 'Instagram',              'restrict' => false],
             'youtube'     => ['route' => 'admin.youtube.index',   'active' => 'admin.youtube.*',     'icon' => '▶️', 'label' => 'YouTube',                'restrict' => false],

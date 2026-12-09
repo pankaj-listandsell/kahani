@@ -110,7 +110,8 @@ class GrowthTipsAiService extends ShayariStudioAiService
     {
         $ok = fn (array $r) => trim((string) ($r['hook'] ?? '')) !== '' && trim((string) ($r['say_hook'] ?? '')) !== ''
             && count((array) ($r['steps'] ?? [])) >= max(2, $n) && trim((string) ($r['result2'] ?? '')) !== '';
-        $script = $language === 'gujarati' ? '/\p{Gujarati}/u' : '/\p{Devanagari}/u';
+        // Akshar ki range (\p{Gujarati} Hindi ke "।" ko bhi Gujarati gin leta tha — Hindi script Gujarati me pass ho jaati)
+        $script = $language === 'gujarati' ? '/[\x{0A80}-\x{0AFF}]/u' : '/[\x{0900}-\x{0963}\x{0966}-\x{097F}]/u';
         $good = fn (array $r) => $ok($r) && preg_match($script, (string) ($r['say_hook'] ?? '')) === 1;
 
         $raw = $this->decodeObject($this->callAi($prompt));

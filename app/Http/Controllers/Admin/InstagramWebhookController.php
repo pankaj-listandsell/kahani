@@ -91,6 +91,11 @@ class InstagramWebhookController extends Controller
             "🙌 Dhanyavaad! Setting ON karke 2-3 din reel daaliye, fark khud dikhega 📈\n"
             . "👍 Setting na mile to Settings me search karke dekhiye 🔍 App update bhi kar lijiye\n"
             . '🙏 Shukriya! Aisi aur kaam ki settings ke liye follow kijiye ✨'],
+        // Rashi Yog video — log apni rashi / "jai mata di" likhte hain
+        'rashi_yog' => ['🪐 Rashi Yog video', ['rashi_yog'],
+            "🙏 Dhanyavaad! Upay shraddha se kijiye, 2027 aapke liye mangalmay ho ✨\n"
+            . "🪐 Apni rashi comment me likhiye — aapki rashi ki video bhi jald aayegi 🙏\n"
+            . '✨ Shukriya! Video parivaar ke saath share kijiye, sabka saal shubh ho 🙏'],
         'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"
