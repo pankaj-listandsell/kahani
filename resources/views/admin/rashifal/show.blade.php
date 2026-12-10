@@ -147,12 +147,15 @@
                                 <span class="text-[11px] font-bold text-indigo-600">🔯 Card {{ $i + 1 }}</span>
                             </label>
                         </div>
-                        @php $mp4 = \App\Support\PrebuiltReel::path($card); @endphp
+                        @php
+                            $mp4 = \App\Support\PrebuiltReel::path($card);
+                            $hasCover = $mp4 && $card->image_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($card->image_path);
+                        @endphp
                         <div class="media-slot">
                             @if ($mp4)
                                 {{-- 🎬 Animated rashi video — auto-post yahi reel bhejta hai --}}
                                 <video controls playsinline preload="none" class="w-full rounded-lg border border-slate-100"
-                                       poster="{{ asset('storage/' . $card->image_path) }}" src="{{ asset('storage/' . $mp4) }}"></video>
+                                       @if ($hasCover) poster="{{ asset('storage/' . $card->image_path) }}" @endif src="{{ asset('storage/' . $mp4) }}"></video>
                             @else
                                 <a href="{{ asset('storage/' . $card->image_path) }}" target="_blank">
                                     <img src="{{ asset('storage/' . $card->image_path) }}" class="w-full rounded-lg border border-slate-100" alt="Card">
@@ -169,8 +172,9 @@
                                class="block mt-2 text-center text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded px-2 py-1.5">⬇ Video</a>
                             @if ($card->image_path)
                                 <a href="{{ asset('storage/' . $card->image_path) }}" download
-                                   class="block text-center text-[11px] text-indigo-600 hover:underline mt-1 font-medium">⬇ Cover</a>
+                                   class="rc-cover-link block text-center text-[11px] text-indigo-600 hover:underline mt-1 font-medium {{ $hasCover ? '' : 'hidden' }}">⬇ Cover</a>
                             @endif
+                            @include('admin.partials._reel_cover_actions', ['card' => $card, 'hasCover' => $hasCover])
                         @else
                         <button type="button"
                                 class="gen-reel mt-2 w-full text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded px-2 py-1.5"

@@ -289,6 +289,8 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('stories/{story}/cover/upload', [StoryController::class, 'uploadCover'])->name('stories.cover.upload');
     // Cloudflare Workers AI (+ Pollinations fallback) se 9:16 cover image
     Route::post('stories/{story}/cover/generate', [StoryController::class, 'coverGenerate'])->name('stories.cover.generate');
+    // Story cover image hatao
+    Route::delete('stories/{story}/cover', [StoryController::class, 'removeCover'])->name('stories.cover.remove');
     // Pixabay se free cover photo (AI cover ka alternative)
     Route::post('stories/{story}/cover/search', [StoryController::class, 'coverSearch'])->name('stories.cover.search');
     Route::post('stories/{story}/cover/pick', [StoryController::class, 'coverPick'])->name('stories.cover.pick');
@@ -311,6 +313,9 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::delete('parts/{part}/cards', [CardController::class, 'clear'])->name('parts.cards.clear');
     Route::post('cards/bulk-delete', [CardController::class, 'bulkDestroy'])->name('cards.bulk_destroy');
     Route::post('cards/{card}/reel', [CardController::class, 'reel'])->name('cards.reel');
+    Route::post('cards/{card}/cover/generate', [CardController::class, 'coverGenerate'])->name('cards.cover.generate');
+    Route::post('cards/{card}/cover/upload', [CardController::class, 'coverUpload'])->name('cards.cover.upload');
+    Route::delete('cards/{card}/cover', [CardController::class, 'coverRemove'])->name('cards.cover.remove');
     Route::get('cards/{card}/share-caption', [CardController::class, 'shareCaption'])->name('cards.share_caption');
     Route::delete('cards/{card}', [CardController::class, 'destroy'])->name('cards.destroy');
 

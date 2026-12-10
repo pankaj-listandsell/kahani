@@ -54,11 +54,14 @@
                                 <span class="text-[11px] font-bold text-amber-600">{{ $icon }} Card {{ $i + 1 }}</span>
                             </label>
                         </div>
-                        @php $prebuilt = \App\Support\PrebuiltReel::path($card); @endphp
+                        @php
+                            $prebuilt = \App\Support\PrebuiltReel::path($card);
+                            $hasCover = $prebuilt && $card->image_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($card->image_path);
+                        @endphp
                         <div class="media-slot">
                             @if ($prebuilt)
                                 {{-- 🎬 Animated video (cover = poster) — auto-post yahi MP4 bhejta hai --}}
-                                <video controls playsinline preload="none" poster="{{ asset('storage/' . $card->image_path) }}"
+                                <video controls playsinline preload="none" @if ($hasCover) poster="{{ asset('storage/' . $card->image_path) }}" @endif
                                        src="{{ asset('storage/' . $prebuilt) }}" class="w-full rounded-lg border border-slate-100"></video>
                             @else
                             <a href="{{ asset('storage/' . $card->image_path) }}" target="_blank">
@@ -76,8 +79,9 @@
                                class="block mt-2 text-center text-[11px] bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold rounded px-2 py-1.5">⬇ Video (MP4)</a>
                             @if ($card->image_path)
                                 <a href="{{ asset('storage/' . $card->image_path) }}" download
-                                   class="block text-center text-[11px] text-fuchsia-600 hover:underline mt-1 font-medium">⬇ Cover</a>
+                                   class="rc-cover-link block text-center text-[11px] text-fuchsia-600 hover:underline mt-1 font-medium {{ $hasCover ? '' : 'hidden' }}">⬇ Cover</a>
                             @endif
+                            @include('admin.partials._reel_cover_actions', ['card' => $card, 'hasCover' => $hasCover])
                         @else
                         <button type="button"
                                 class="gen-reel mt-2 w-full text-[11px] bg-amber-600 hover:bg-amber-700 text-white font-bold rounded px-2 py-1.5"

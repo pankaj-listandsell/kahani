@@ -9,8 +9,10 @@ use App\Models\Setting;
 use App\Services\AiCaptionService;
 use App\Services\FacebookService;
 use App\Services\GeminiTtsService;
+use App\Services\ImageService;
 use App\Services\InstagramService;
 use App\Services\YoutubeService;
+use App\Support\PrebuiltReel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -203,6 +205,104 @@ class CardController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
         }
+    }
+
+    /**
+     * Video Reel card ki cover image AI se badlo (same image_path overwrite — video safe rehta hai).
+     */
+    public function coverGenerate(Request $request, PartCard $card, ImageService $images)
+    {
+        $story = $card->part?->story;
+        $this->authorize('update', $story);
+
+        if (! PrebuiltReel::is($card)) {
+            return response()->json(['ok' => false, 'error' => 'Sirf video cards ka cover badal sakte hain.'], 422);
+        }
+
+        $data = $request->validate([
+            'prompt' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        @set_time_limit(180);
+        [$w, $h] = ImageService::reelDimensionsFor($story?->type);
+        $title   = trim((string) ($data['prompt'] ?? '')) ?: trim(strtok((string) $card->text, "\n") ?: (string) $story?->title);
+        $context = trim((string) ($data['prompt'] ?? '')) !== '' ? '' : (string) $card->text;
+
+        try {
+            $provider = $images->saveAiReelCover(
+                $card->image_path,
+                $title,
+                $context,
+                auth()->id(),
+                null,
+                ImageService::studioForType($story?->type),
+                $w,
+                $h,
+            );
+
+            return response()->json([
+                'ok'       => true,
+                'url'      => asset('storage/' . $card->image_path) . '?v=' . time(),
+                'provider' => $provider,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Video Reel card ki apni cover image upload karo (exact video size me crop karke overwrite).
+     */
+    public function coverUpload(Request $request, PartCard $card, ImageService $images)
+    {
+        $story = $card->part?->story;
+        $this->authorize('update', $story);
+
+        if (! PrebuiltReel::is($card)) {
+            return response()->json(['ok' => false, 'error' => 'Sirf video cards ka cover badal sakte hain.'], 422);
+        }
+
+        $request->validate([
+            'cover' => ['required', 'image', 'max:8192'],
+        ]);
+
+        $bytes = @file_get_contents($request->file('cover')->getRealPath());
+        if ($bytes === false || $bytes === '') {
+            return response()->json(['ok' => false, 'error' => 'Image file padh nahi paaye.'], 422);
+        }
+
+        [$w, $h] = ImageService::reelDimensionsFor($story?->type);
+
+        try {
+            $images->saveUploadedReelCover($card->image_path, $bytes, $w, $h);
+
+            return response()->json([
+                'ok'  => true,
+                'url' => asset('storage/' . $card->image_path) . '?v=' . time(),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Video Reel card ki cover image delete karo — video safe rehta hai aur post par cover nahi jaayegi.
+     */
+    public function coverRemove(PartCard $card)
+    {
+        $story = $card->part?->story;
+        $this->authorize('update', $story);
+
+        if (! PrebuiltReel::is($card)) {
+            return response()->json(['ok' => false, 'error' => 'Sirf video cards ka cover delete kar sakte hain.'], 422);
+        }
+
+        $disk = Storage::disk('public');
+        if ($card->image_path && $disk->exists($card->image_path)) {
+            $disk->delete($card->image_path);
+        }
+
+        return response()->json(['ok' => true, 'removed' => true]);
     }
 
     /**

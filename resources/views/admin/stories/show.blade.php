@@ -36,6 +36,15 @@
             @if ($story->cover_image)
                 <img src="{{ asset('storage/' . $story->cover_image) }}"
                      class="w-40 rounded-lg border border-slate-200 object-cover" style="aspect-ratio:9/16;" alt="Cover">
+                @if (Route::has('admin.stories.cover.remove'))
+                    <form method="POST" action="{{ route('admin.stories.cover.remove', $story) }}" class="mt-2"
+                          onsubmit="return confirm('Cover image hatani hai?')">
+                        @csrf @method('DELETE')
+                        <button class="w-40 text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 rounded-lg py-1.5 transition">
+                            🗑 Remove Cover
+                        </button>
+                    </form>
+                @endif
             @else
                 <div class="w-40 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-sm"
                      style="aspect-ratio:9/16;">Koi cover nahi</div>

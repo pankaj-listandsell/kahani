@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Part;
+use App\Models\PartCard;
 use App\Models\Setting;
 use App\Models\Story;
 use App\Models\User;
+use App\Services\InstagramService;
+use App\Support\PrebuiltReel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -22,6 +27,8 @@ class CoverGenerateTest extends TestCase
         Cache::flush();
         URL::forceRootUrl('http://localhost');
 
+        Schema::dropIfExists('part_cards');
+        Schema::dropIfExists('parts');
         Schema::dropIfExists('stories');
         Schema::dropIfExists('settings');
         Schema::dropIfExists('users');
@@ -62,6 +69,28 @@ class CoverGenerateTest extends TestCase
             $table->string('tts_mode')->nullable();
             $table->string('tts_voice')->nullable();
             $table->json('platforms')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('parts', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('story_id')->constrained()->cascadeOnDelete();
+            $table->unsignedInteger('sort_order')->default(1);
+            $table->string('title')->nullable();
+            $table->longText('body')->nullable();
+            $table->string('image_path')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('part_cards', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('part_id')->constrained()->cascadeOnDelete();
+            $table->unsignedInteger('sort_order')->default(1);
+            $table->string('image_path');
+            $table->text('text')->nullable();
+            $table->string('ig_status')->nullable();
+            $table->string('yt_status')->nullable();
+            $table->string('fb_status')->nullable();
             $table->timestamps();
         });
     }
@@ -263,5 +292,101 @@ class CoverGenerateTest extends TestCase
 
         $this->assertSame('canvas', $fallbackProvider);
         $this->assertSame('CANVAS_FALLBACK_BYTES', Storage::disk('public')->get('cards/vp-growth-1.jpg'));
+    }
+
+    public function test_story_cover_can_be_removed(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('covers/story-c.jpg', 'img');
+
+        $user = User::factory()->create();
+        $story = Story::create([
+            'user_id'     => $user->id,
+            'title'       => 'Story With Cover',
+            'cover_image' => 'covers/story-c.jpg',
+            'status'      => 'draft',
+            'type'        => 'story',
+        ]);
+
+        $this->actingAs($user)
+            ->delete("/admin/stories/{$story->slug}/cover")
+            ->assertRedirect();
+
+        $story->refresh();
+        $this->assertNull($story->cover_image);
+        Storage::disk('public')->assertMissing('covers/story-c.jpg');
+    }
+
+    public function test_reel_card_cover_can_be_changed_uploaded_and_deleted_without_sending_cover_on_post(): void
+    {
+        Storage::fake('public');
+        config()->set('services.gemini.key', null);
+        config()->set('services.cloudflare.account_id', 'cf-acc');
+        config()->set('services.cloudflare.token', 'cf-tok');
+
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $story = Story::create([
+            'user_id' => $user->id,
+            'title'   => 'Varshphal 2027 Hindi',
+            'status'  => 'published',
+            'type'    => 'varshphal',
+        ]);
+        $part = Part::create(['story_id' => $story->id, 'sort_order' => 1, 'body' => 'Varshphal']);
+        $card = PartCard::create([
+            'part_id'    => $part->id,
+            'sort_order' => 1,
+            'image_path' => 'cards/vp-tula-hindi-test.jpg',
+            'text'       => 'Tula Rashi 2027',
+        ]);
+
+        Storage::disk('public')->put('cards/vp-tula-hindi-test.mp4', 'FAKE_MP4');
+        Storage::disk('public')->put('cards/vp-tula-hindi-test.jpg', 'OLD_COVER');
+
+        // 1) Change via AI
+        $aiImg = $this->sampleJpegBytes(1024, 1024);
+        Http::fake([
+            'api.cloudflare.com/*' => Http::response([
+                'success' => true,
+                'result'  => ['image' => base64_encode($aiImg)],
+            ], 200),
+        ]);
+
+        $this->postJson("/admin/cards/{$card->id}/cover/generate", ['prompt' => 'golden zodiac wheel'])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'provider' => 'cloudflare']);
+
+        Storage::disk('public')->assertExists('cards/vp-tula-hindi-test.jpg');
+        $info = getimagesizefromstring(Storage::disk('public')->get('cards/vp-tula-hindi-test.jpg'));
+        $this->assertSame(720, $info[0]);
+        $this->assertSame(1280, $info[1]);
+
+        // 2) Change via Upload
+        $upload = UploadedFile::fake()->image('custom.png', 1000, 1000);
+        $this->postJson("/admin/cards/{$card->id}/cover/upload", ['cover' => $upload])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $info2 = getimagesizefromstring(Storage::disk('public')->get('cards/vp-tula-hindi-test.jpg'));
+        $this->assertSame(720, $info2[0]);
+        $this->assertSame(1280, $info2[1]);
+
+        // 3) Delete cover -> jpg removed, mp4 intact, coverUrlFor returns null (no cover sent on IG post!)
+        $this->deleteJson("/admin/cards/{$card->id}/cover")
+            ->assertOk()
+            ->assertJson(['ok' => true, 'removed' => true]);
+
+        Storage::disk('public')->assertMissing('cards/vp-tula-hindi-test.jpg');
+        Storage::disk('public')->assertExists('cards/vp-tula-hindi-test.mp4');
+        $this->assertTrue(PrebuiltReel::is($card->fresh()));
+
+        $ig = new class extends InstagramService {
+            public function exposedCoverUrl(PartCard $c): ?string
+            {
+                return $this->coverUrlFor($c);
+            }
+        };
+        $this->assertNull($ig->exposedCoverUrl($card->fresh()));
     }
 }

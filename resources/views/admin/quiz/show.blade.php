@@ -65,7 +65,10 @@
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 @foreach ($cards as $i => $card)
                     {{-- Naya video quiz (animation MP4) ya purana image card --}}
-                    @php $mp4 = \App\Support\PrebuiltReel::path($card); @endphp
+                    @php
+                        $mp4 = \App\Support\PrebuiltReel::path($card);
+                        $hasCover = $card->image_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($card->image_path);
+                    @endphp
                     <div data-fb-share="{{ route('admin.cards.share_caption', $card) }}" class="bg-white rounded-xl border border-slate-200 p-2 relative">
                         <div class="flex items-center justify-between mb-1">
                             <label class="flex items-start gap-1 cursor-pointer">
@@ -76,7 +79,7 @@
                         <div class="media-slot">
                             @if ($mp4)
                                 <video controls playsinline preload="none" class="w-full rounded-lg border border-slate-100"
-                                       poster="{{ asset('storage/' . $card->image_path) }}" src="{{ asset('storage/' . $mp4) }}"></video>
+                                       @if ($hasCover) poster="{{ asset('storage/' . $card->image_path) }}" @endif src="{{ asset('storage/' . $mp4) }}"></video>
                             @else
                                 <a href="{{ asset('storage/' . $card->image_path) }}" target="_blank">
                                     <img src="{{ asset('storage/' . $card->image_path) }}" class="w-full rounded-lg border border-slate-100" alt="Card">
@@ -95,9 +98,10 @@
                             <div class="flex items-center justify-center gap-3 mt-2 text-[11px] font-medium text-violet-600">
                                 <a href="{{ asset('storage/' . $mp4) }}" download class="hover:underline">⬇ Video</a>
                                 @if ($card->image_path)
-                                    <a href="{{ asset('storage/' . $card->image_path) }}" download class="hover:underline">⬇ Cover</a>
+                                    <a href="{{ asset('storage/' . $card->image_path) }}" download class="rc-cover-link hover:underline {{ $hasCover ? '' : 'hidden' }}">⬇ Cover</a>
                                 @endif
                             </div>
+                            @include('admin.partials._reel_cover_actions', ['card' => $card, 'hasCover' => $hasCover])
                         @else
                             <button type="button"
                                     class="gen-reel mt-2 w-full text-[11px] bg-violet-600 hover:bg-violet-700 text-white rounded px-2 py-1.5"

@@ -33,6 +33,28 @@ class ImageService
         'reel'         => 'cinematic vibrant Indian social media reel background, dramatic lighting',
     ];
 
+    /** Map Story::$type to a visual cover theme key. */
+    public static function studioForType(?string $type): string
+    {
+        return match ($type) {
+            'growth_tips'                           => 'growth',
+            'constable_guide', 'constable_motivation' => 'quiz',
+            default                                 => $type ?: 'reel',
+        };
+    }
+
+    /** Exact cover pixel dimensions [width, height] matching the rendered video for a Story type. */
+    public static function reelDimensionsFor(?string $type): array
+    {
+        return $type === 'vector_video' ? [1080, 1920] : [720, 1280];
+    }
+
+    /** Crop/resize uploaded image bytes and save as JPEG at $destJpg. */
+    public function saveUploadedReelCover(string $destJpg, string $bytes, int $width = 720, int $height = 1280): void
+    {
+        Storage::disk('public')->put($destJpg, $this->cropToJpeg($bytes, $width, $height));
+    }
+
     /**
      * Story ke liye 9:16 (720×1280) AI cover image banao:
      * Cloudflare Workers AI (pehle) → fail/unconfigured par Pollinations.ai fallback.

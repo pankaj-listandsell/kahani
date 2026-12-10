@@ -355,6 +355,17 @@ class StoryController extends Controller
         return back()->with('success', 'Cover image upload ho gayi! 🖼️');
     }
 
+    /** Story ki cover image delete karo. */
+    public function removeCover(Story $story)
+    {
+        $this->authorize('update', $story);
+
+        $this->deleteOldCover($story);
+        $story->update(['cover_image' => null]);
+
+        return back()->with('success', 'Cover image hata di gayi.');
+    }
+
     private function deleteOldCover(Story $story): void
     {
         if (! $story->cover_image) {

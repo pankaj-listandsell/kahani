@@ -63,6 +63,7 @@
                                 <input type="checkbox" name="ids[]" value="{{ $card->id }}" class="bulk-card rounded border-slate-300 accent-purple-600 w-4 h-4 cursor-pointer">
                                 @php
                                     $mp4 = \App\Support\PrebuiltReel::path($card);
+                                    $hasCover = $card->image_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($card->image_path);
                                     preg_match('#^cards/vp-([a-z]+)-#', (string) $card->image_path, $rm);
                                 @endphp
                                 <span class="text-[11px] font-bold text-purple-600">🔮 {{ ucfirst($rm[1] ?? 'Video ' . ($i + 1)) }}</span>
@@ -71,7 +72,7 @@
                         <div class="media-slot">
                             @if ($mp4)
                                 <video controls playsinline preload="none" class="w-full rounded-lg border border-slate-100"
-                                       poster="{{ asset('storage/' . $card->image_path) }}" src="{{ asset('storage/' . $mp4) }}"></video>
+                                       @if ($hasCover) poster="{{ asset('storage/' . $card->image_path) }}" @endif src="{{ asset('storage/' . $mp4) }}"></video>
                             @else
                                 <img src="{{ asset('storage/' . $card->image_path) }}" class="w-full rounded-lg border border-slate-100" alt="Card">
                             @endif
@@ -85,9 +86,10 @@
                             <div class="flex items-center justify-center gap-3 mt-2 text-[11px] font-medium text-purple-600">
                                 <a href="{{ asset('storage/' . $mp4) }}" download class="hover:underline">⬇ Video</a>
                                 @if ($card->image_path)
-                                    <a href="{{ asset('storage/' . $card->image_path) }}" download class="hover:underline">⬇ Cover</a>
+                                    <a href="{{ asset('storage/' . $card->image_path) }}" download class="rc-cover-link hover:underline {{ $hasCover ? '' : 'hidden' }}">⬇ Cover</a>
                                 @endif
                             </div>
+                            @include('admin.partials._reel_cover_actions', ['card' => $card, 'hasCover' => $hasCover])
                         @endif
                         <button type="button" onclick="if(confirm('Ye card delete karein?')) document.getElementById('card-del-{{ $card->id }}').submit();"
                                 class="w-full text-[11px] text-red-600 hover:bg-red-50 rounded px-2 py-1 mt-1 font-semibold">

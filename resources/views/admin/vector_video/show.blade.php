@@ -23,12 +23,15 @@
     @else
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             @foreach ($cards as $card)
-                @php $mp4 = \App\Support\PrebuiltReel::path($card); @endphp
+                @php
+                    $mp4 = \App\Support\PrebuiltReel::path($card);
+                    $hasCover = $card->image_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($card->image_path);
+                @endphp
                 <div data-fb-share="{{ route('admin.cards.share_caption', $card) }}" class="bg-white rounded-xl border border-slate-200 p-2">
                     <p class="text-[11px] font-medium text-orange-700 line-clamp-2 mb-1">🎬 {{ \Illuminate\Support\Str::limit(strtok((string) $card->text, "\n"), 70) }}</p>
                     @if ($mp4)
                         <video controls playsinline preload="none" class="w-full rounded-lg border border-slate-100"
-                               poster="{{ asset('storage/' . $card->image_path) }}" src="{{ asset('storage/' . $mp4) }}"></video>
+                               @if ($hasCover) poster="{{ asset('storage/' . $card->image_path) }}" @endif src="{{ asset('storage/' . $mp4) }}"></video>
                     @else
                         <img src="{{ asset('storage/' . $card->image_path) }}" class="w-full rounded-lg border border-slate-100" alt="Card">
                     @endif
@@ -41,9 +44,10 @@
                         <div class="flex items-center justify-center gap-3 mt-2 text-[11px] font-medium text-orange-700">
                             <a href="{{ asset('storage/' . $mp4) }}" download class="hover:underline">⬇ Video</a>
                             @if ($card->image_path)
-                                <a href="{{ asset('storage/' . $card->image_path) }}" download class="hover:underline">⬇ Cover</a>
+                                <a href="{{ asset('storage/' . $card->image_path) }}" download class="rc-cover-link hover:underline {{ $hasCover ? '' : 'hidden' }}">⬇ Cover</a>
                             @endif
                         </div>
+                        @include('admin.partials._reel_cover_actions', ['card' => $card, 'hasCover' => $hasCover])
                     @endif
                     <form method="POST" action="{{ route('admin.cards.destroy', $card) }}" onsubmit="return confirm('Ye video delete karein?')">
                         @csrf @method('DELETE')
