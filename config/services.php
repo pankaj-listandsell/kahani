@@ -43,6 +43,12 @@ return [
         'font' => env('FFMPEG_FONT'),
     ],
 
+    // 🎨 Vector Video Studio — Remotion project (video-studio/) aur Node.js
+    'video_studio' => [
+        'path' => env('VIDEO_STUDIO_PATH', base_path('video-studio')),
+        'node' => env('VIDEO_STUDIO_NODE', 'node'),
+    ],
+
     // TTS voice-over settings. free_fallback: Gemini ki 10/din limit khatam hone
     // par free Google Translate TTS (unlimited) par gir jao.
     'tts' => [

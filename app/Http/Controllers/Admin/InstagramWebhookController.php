@@ -103,6 +103,12 @@ class InstagramWebhookController extends Controller
             . "📌 Video save kar lijiye taaki din yaad rahe 🙏
 "
             . '✨ Shukriya! Parivaar ke saath share kijiye, sabka kalyan ho 🙏'],
+        // Vector Video (bhakti reel — Hanuman / Ganesh / Shiv / Krishna / Mata Rani / Sai) — log jaikara likhte hain.
+        // Kirdaar alag-alag, isliye jawab kisi ek bhagwan ka naam nahi leta.
+        'vector_video' => ['🎨 Vector Video (bhakti)', ['vector_video'],
+            "🙏 Dhanyavaad! Prabhu aapki har manokamna poori karein ✨\n"
+            . "🌸 Jai ho! Video parivaar ke saath share kijiye 🙏\n"
+            . '✨ Dhanyavaad! Aisi aur bhakti videos ke liye follow kijiye 🙏'],
         'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"

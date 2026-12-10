@@ -38,7 +38,7 @@ class Story extends Model
     public const COLLECTION_TYPES = [
         'shayari', 'joke', 'quote', 'quiz', 'status', 'fact', 'yoga', 'ukhana',
         'puzzle', 'mind_reader', 'this_or_that', 'name_secret', 'salah', 'nuskha', 'prem_patra', 'romance', 'dharmik',
-        'janm_mahina', 'varshphal', 'toon_katha', 'constable_guide', 'constable_motivation', 'growth_tips', 'rashi_yog', 'khaas_din',
+        'janm_mahina', 'varshphal', 'toon_katha', 'constable_guide', 'constable_motivation', 'growth_tips', 'rashi_yog', 'khaas_din', 'vector_video',
     ];
 
     /**

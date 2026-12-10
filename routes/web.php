@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\GrowthController;
 use App\Http\Controllers\Admin\RashiYogController;
 use App\Http\Controllers\Admin\KhaasDinController;
+use App\Http\Controllers\Admin\VectorVideoController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\YoutubeController;
 use Illuminate\Support\Facades\Auth;
@@ -159,6 +160,14 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('khaas-din/save', [KhaasDinController::class, 'save'])->name('khaas_din.save');
     Route::get('khaas-din/{story}', [KhaasDinController::class, 'show'])->name('khaas_din.show');
     Route::delete('khaas-din/{story}', [KhaasDinController::class, 'destroy'])->name('khaas_din.destroy');
+
+    // 🎨 Vector Video Studio (Remotion — poori vector animation, render queue me)
+    Route::get('vector-video', [VectorVideoController::class, 'index'])->name('vector_video.index');
+    Route::post('vector-video/generate', [VectorVideoController::class, 'generate'])->name('vector_video.generate');
+    Route::post('vector-video/render', [VectorVideoController::class, 'render'])->name('vector_video.render');
+    Route::get('vector-video/status', [VectorVideoController::class, 'status'])->name('vector_video.status');
+    Route::get('vector-video/{story}', [VectorVideoController::class, 'show'])->name('vector_video.show');
+    Route::delete('vector-video/{story}', [VectorVideoController::class, 'destroy'])->name('vector_video.destroy');
 
     // 💬 Salah Studio (Reader ka sawaal + expert jawab — advice text cards)
     Route::get('salah', [SalahController::class, 'index'])->name('salah.index');

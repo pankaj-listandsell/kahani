@@ -204,6 +204,9 @@ class GeminiTtsService
             // Constable "Motivation" video: josh aur bharosa — coach jaisa
             'motivation' => "Read the following {$lang} motivational script aloud exactly as written, in a strong, warm and inspiring coach voice "
                 . 'at a steady pace, with a clear pause after each sentence. Do not add, skip or change any words. Text:',
+            // Vector Video (bhakti reel): jaikara, shlok aur prarthana — shraddha bhari, thehri hui awaaz
+            'bhakti' => "Read the following {$lang} devotional script aloud exactly as written, in a warm, reverent and uplifting voice "
+                . 'at a calm, steady pace. Recite the verse slowly and melodiously, with a clear pause after each line. Do not add, skip or change any words. Text:',
             'katha' => "Read the following {$lang} explainer aloud exactly as written, in a warm, calm storyteller voice "
                 . 'at a steady pace, with a short pause after each sentence. Do not add, skip or change any words. Text:',
             // Salah video: reader ka sawaal + samadhan — samajhdaar, apnapan bhari counsellor jaisi awaaz

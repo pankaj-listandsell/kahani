@@ -34,6 +34,7 @@ class Menu
             'varshphal'   => ['route' => 'admin.varshphal.index', 'active' => 'admin.varshphal.*',   'icon' => '🔮', 'label' => 'Varshphal 2027',         'restrict' => true],
             'rashi_yog'   => ['route' => 'admin.rashi_yog.index', 'active' => 'admin.rashi_yog.*',   'icon' => '🪐', 'label' => 'Rashi Yog Video 2027',   'restrict' => true],
             'khaas_din'   => ['route' => 'admin.khaas_din.index', 'active' => 'admin.khaas_din.*',   'icon' => '📅', 'label' => 'Khaas Din Video',        'restrict' => true],
+            'vector_video' => ['route' => 'admin.vector_video.index', 'active' => 'admin.vector_video.*', 'icon' => '🎨', 'label' => 'Vector Video Studio', 'restrict' => true],
             'toon'        => ['route' => 'admin.toon.index',      'active' => 'admin.toon.*',        'icon' => '🎬', 'label' => 'Animated Katha',         'restrict' => true],
             'instagram'   => ['route' => 'admin.instagram.index', 'active' => 'admin.instagram.*',   'icon' => '📸', 'label' => 'Instagram',              'restrict' => false],
             'youtube'     => ['route' => 'admin.youtube.index',   'active' => 'admin.youtube.*',     'icon' => '▶️', 'label' => 'YouTube',                'restrict' => false],
