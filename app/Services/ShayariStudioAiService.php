@@ -798,7 +798,7 @@ EXTRA: Har item me \"level\" bhi do — 1 (aasaan), 2 (madhyam) ya 3 (kathin). "
 
     protected function callAi(string $prompt): string
     {
-        if (filled(config('services.gemini.key'))) {
+        if (\App\Support\GeminiClient::hasKeys()) {
             try {
                 return \App\Support\WordFilter::clean($this->callGemini($prompt));
             } catch (\Throwable $e) {
@@ -824,32 +824,17 @@ EXTRA: Har item me \"level\" bhi do — 1 (aasaan), 2 (madhyam) ya 3 (kathin). "
             ],
         ];
 
-        $lastError = 'Gemini generation fail.';
+        $res = \App\Support\GeminiClient::generateContent(
+            config('services.gemini.text_models'),
+            $payload,
+            60,
+            [
+                'retry503' => false,
+                'accept'   => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== '',
+            ],
+        );
 
-        // Models config se (services.gemini.text_models) — pehla fail ho to agla
-        foreach (config('services.gemini.text_models') as $model) {
-            // thinkingBudget sirf 2.5 models samajhte hain — Gemini 3+ apna default use kare
-            $body = $payload;
-            if (! str_starts_with($model, 'gemini-2.5')) {
-                unset($body['generationConfig']['thinkingConfig']);
-            }
-            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-            $res = Http::timeout(60)
-                ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                ->post($url, $body);
-
-            if ($res->successful()) {
-                $text = (string) $res->json('candidates.0.content.parts.0.text');
-                if ($text !== '') {
-                    return $text;
-                }
-            }
-
-            $lastError = $res->json('error.message') ?? $lastError;
-            Log::warning('Studio AI Gemini model fail', ['model' => $model, 'status' => $res->status()]);
-        }
-
-        throw new \RuntimeException($lastError);
+        return (string) $res->json('candidates.0.content.parts.0.text');
     }
 
     protected function callPollinations(string $prompt): string

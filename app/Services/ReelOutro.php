@@ -130,23 +130,29 @@ class ReelOutro
     protected static function voice(int $userId, ?string $language, ?string $voiceName): ?array
     {
         $text = trim((string) Setting::getFor($userId, 'reel_outro_voice', ''));
-        $tts  = app(GeminiTtsService::class);
-        if ($text === '' || ! $tts->isConfigured()) {
+        if ($text === '') {
             return null;
         }
 
-        try {
-            return $tts->speak(
-                $text,
-                $voiceName ?: (Setting::getFor($userId, 'tts_voice') ?: null),
-                'story',
-                $language ?: 'gujarati',
-            );
-        } catch (\Throwable $e) {
-            Log::warning('Reel outro voice skip', ['error' => $e->getMessage()]);
+        return \App\Support\GeminiClient::withUser($userId, function () use ($userId, $language, $voiceName, $text) {
+            $tts = app(GeminiTtsService::class);
+            if (! $tts->isConfigured()) {
+                return null;
+            }
 
-            return null;
-        }
+            try {
+                return $tts->speak(
+                    $text,
+                    $voiceName ?: (Setting::getFor($userId, 'tts_voice') ?: null),
+                    'story',
+                    $language ?: 'gujarati',
+                );
+            } catch (\Throwable $e) {
+                Log::warning('Reel outro voice skip', ['error' => $e->getMessage()]);
+
+                return null;
+            }
+        });
     }
 
     /** Reel ka WxH (ffmpeg -i ka stderr padh kar). Na mile to 720x1280. */

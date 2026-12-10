@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
+use App\Support\GeminiClient;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -17,7 +17,7 @@ class GeminiImageService
 {
     public function isConfigured(): bool
     {
-        return filled(config('services.gemini.key'));
+        return GeminiClient::hasKeys();
     }
 
     /**
@@ -29,7 +29,7 @@ class GeminiImageService
     public function generate(string $prompt, string $folder = 'covers', int $w = 720, int $h = 1280): string
     {
         if (! $this->isConfigured()) {
-            throw new \RuntimeException('Gemini API key set nahi (.env GEMINI_API_KEY).');
+            throw new \RuntimeException('Gemini API key set nahi (Settings ya .env GEMINI_API_KEY me daalo).');
         }
 
         $bytes = $this->fetchImage($prompt);
@@ -67,24 +67,15 @@ class GeminiImageService
     protected function fetchImage(string $prompt): string
     {
         $model = (string) config('services.gemini.image_model', 'gemini-2.5-flash-image');
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
-        $res = Http::timeout(180)
-            ->retry(1, 2000, throw: false)
-            ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-            ->post($url, [
-                'contents' => [[
-                    'parts' => [['text' => $prompt]],
-                ]],
-                'generationConfig' => [
-                    'responseModalities' => ['TEXT', 'IMAGE'],
-                ],
-            ]);
-
-        if (! $res->successful()) {
-            Log::error('Gemini image failed', ['status' => $res->status(), 'body' => $res->json() ?: $res->body()]);
-            throw new \RuntimeException($res->json('error.message') ?? ('Gemini image error (HTTP ' . $res->status() . ').'));
-        }
+        $res = GeminiClient::generateContent($model, [
+            'contents' => [[
+                'parts' => [['text' => $prompt]],
+            ]],
+            'generationConfig' => [
+                'responseModalities' => ['TEXT', 'IMAGE'],
+            ],
+        ], 180, ['stripThinkingOnNon25' => false]);
 
         foreach (($res->json('candidates.0.content.parts') ?? []) as $part) {
             if (! empty($part['inlineData']['data'])) {

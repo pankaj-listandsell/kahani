@@ -217,7 +217,14 @@ class QuizController extends Controller
                 $synth,
                 ReelMusic::path($userId, 'ig_reel_music'), // awaaz ke neeche apne aap dabta hai
             );
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                $data['question'],
+                $subject['label'] ?? '',
+                $userId,
+                $cover['binary'],
+                'quiz',
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => $userId, 'type' => 'quiz', 'category' => ConstableSyllabus::CATEGORY, 'language' => ConstableSyllabus::LANGUAGE],
@@ -257,10 +264,12 @@ class QuizController extends Controller
             AskedQuestion::remember($userId, ConstableSyllabus::topicKey($subject['key']), ConstableSyllabus::LANGUAGE, $data['question']);
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.quiz.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.quiz.show', $story),
             ]);
         } catch (\Throwable $e) {
             $disk->delete([$mp4, $jpg]);
@@ -461,7 +470,14 @@ class QuizController extends Controller
                 $synth,
                 ReelMusic::path($userId, 'ig_reel_music'), // awaaz ke neeche apne aap dabta hai
             );
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                $key,
+                $text,
+                $userId,
+                $cover['binary'],
+                'quiz',
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => $userId, 'type' => $type, 'language' => ConstableSyllabus::LANGUAGE],
@@ -490,10 +506,12 @@ class QuizController extends Controller
             ]);
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.quiz.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.quiz.show', $story),
             ]);
         } catch (\Throwable $e) {
             $disk->delete([$mp4, $jpg]);

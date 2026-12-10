@@ -131,6 +131,7 @@
 
 @push('scripts')
 @include('admin.partials._canvas_kit')
+@include('admin.partials._cover_kit')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')
 @include('admin.partials._scene_images')
@@ -151,6 +152,10 @@
     const DING_URL = @json(asset('audio/sfx/ding.wav'));
 
     const K = window.CanvasKit, E = window.QuizEngine, R = window.ReelEncoder;
+
+    // 🖼 Cover: sirf icon + text, har video ka design alag (CoverKit)
+
+    const coverSpec = it => ({ title: it.question, sub: '', tag: it.subject_label, hook: it.hook, icon: it.emoji || '❓', seed: (it.question || '') + (it.level || '') });
     const el = id => document.getElementById(id);
     let items = [];
     let busy = false;
@@ -356,9 +361,9 @@
                 sheet: () => { it.readOptions = el('voiceMode').value === 'all'; applyThink(it); const tl = E.timeline(it, it.voice && it.voiceSig === voiceSig(it) ? it.voice : null); return { total: tl.total, draw: (ctx, t) => E.frame(ctx, it, tl, t) }; },
             });
             it._canvas = cv;
-            E.drawCoverAt(cv, it);
+            CoverKit.drawAt(cv, coverSpec(it));
         }
-        const redraw = () => { if (it._canvas && !it._player && !it.videoUrl) E.drawCoverAt(it._canvas, it); };
+        const redraw = () => { if (it._canvas && !it._player && !it.videoUrl) CoverKit.drawAt(it._canvas, coverSpec(it)); };
 
         // Preview: awaaz bani ho to uske saath (aur "ding"), warna andaaze ke samay par
         const playBtn = box.querySelector('.play');
@@ -485,7 +490,7 @@
             it._status('💾 Awaaz jod kar save ho raha hai…');
             const fd = new FormData();
             fd.append('video', blob, `quiz.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
-            fd.append('cover', E.coverDataUrl(it));
+            fd.append('cover', CoverKit.dataUrl(coverSpec(it)));
             fd.append('subject', it.subject);
             fd.append('question', K.str(it.question).trim());
             it.options.forEach(o => fd.append('options[]', K.str(o).trim()));

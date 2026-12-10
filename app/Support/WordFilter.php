@@ -228,8 +228,7 @@ class WordFilter
         if (trim($text) === '') {
             return [];
         }
-        $key = config('services.gemini.key');
-        if (! filled($key)) {
+        if (! GeminiClient::hasKeys()) {
             Log::warning('WordFilter AI fail: GEMINI_API_KEY nahi hai');
 
             return null;
@@ -254,23 +253,22 @@ TEXT:
 PROMPT;
 
         foreach (config('services.gemini.text_models') as $model) {
-            $gen = ['temperature' => 0, 'responseMimeType' => 'application/json'];
-            if (str_starts_with($model, 'gemini-2.5')) {
-                $gen['thinkingConfig'] = ['thinkingBudget' => 0];
-            }
             try {
-                $res = Http::timeout(120) // lambi kahani
-                    ->withHeaders(['x-goog-api-key' => $key])
-                    ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                $res = GeminiClient::generateContent(
+                    [$model],
+                    [
                         'contents'         => [['parts' => [['text' => $prompt]]]],
-                        'generationConfig' => $gen,
+                        'generationConfig' => ['temperature' => 0, 'responseMimeType' => 'application/json', 'thinkingConfig' => ['thinkingBudget' => 0]],
                         // Kaam hi ashleel text SAAF karna hai — Gemini ka safety block us text ko padhne hi na de
                         // to filter bekaar. Isliye block band (jawab sirf shabdon ki jodi hai).
                         'safetySettings'   => array_map(fn ($c) => ['category' => $c, 'threshold' => 'BLOCK_NONE'], [
                             'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_HARASSMENT',
                             'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_DANGEROUS_CONTENT',
                         ]),
-                    ]);
+                    ],
+                    120,
+                    ['retry503' => false, 'throw' => false],
+                );
             } catch (\Throwable $e) {
                 Log::warning('WordFilter AI fail', ['model' => $model, 'error' => $e->getMessage()]);
                 continue;

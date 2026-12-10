@@ -142,7 +142,14 @@ class ToonKathaController extends Controller
 
         try {
             $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), (float) ($data['lead'] ?? 0));
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                $data['title'],
+                $data['text'],
+                auth()->id(),
+                $cover['binary'],
+                'toon_katha',
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => auth()->id(), 'type' => self::TYPE, 'language' => $lang, 'category' => 'Animated Katha'],
@@ -166,10 +173,12 @@ class ToonKathaController extends Controller
             ]);
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.toon.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.toon.show', $story),
             ]);
         } catch (\Throwable $e) {
             $disk->delete([$mp4, $jpg]);

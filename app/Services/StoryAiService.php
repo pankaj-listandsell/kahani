@@ -196,7 +196,7 @@ class StoryAiService
      */
     protected function callAi(string $prompt): string
     {
-        if (filled(config('services.gemini.key'))) {
+        if (\App\Support\GeminiClient::hasKeys()) {
             try {
                 return \App\Support\WordFilter::clean($this->callGemini($prompt));
             } catch (\Throwable $e) {
@@ -220,28 +220,17 @@ class StoryAiService
             ],
         ];
 
-        $lastError = 'Gemini story generation fail.';
+        $res = \App\Support\GeminiClient::generateContent(
+            ['gemini-2.5-flash', 'gemini-2.0-flash'],
+            $payload,
+            150,
+            [
+                'retry503' => false,
+                'accept'   => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== '',
+            ],
+        );
 
-        // Free-tier quota har model ki alag hoti hai — 2.5-flash busy (429) ho to
-        // 2.0-flash try karo (aksar quota bacha hota hai).
-        foreach (['gemini-2.5-flash', 'gemini-2.0-flash'] as $model) {
-            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-            $res = Http::timeout(150)
-                ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                ->post($url, $payload);
-
-            if ($res->successful()) {
-                $text = (string) $res->json('candidates.0.content.parts.0.text');
-                if ($text !== '') {
-                    return $text;
-                }
-            }
-
-            $lastError = $res->json('error.message') ?? $lastError;
-            Log::warning('Story AI Gemini model fail', ['model' => $model, 'status' => $res->status()]);
-        }
-
-        throw new \RuntimeException($lastError);
+        return (string) $res->json('candidates.0.content.parts.0.text');
     }
 
     protected function callPollinations(string $prompt): string

@@ -92,8 +92,12 @@
                             <span class="{{ $card->isFbPosted() ? '' : 'opacity-25 grayscale' }}" title="Facebook">📘</span>
                         </div>
                         @if ($mp4)
-                            <a href="{{ asset('storage/' . $mp4) }}" download
-                               class="block text-center text-[11px] text-violet-600 hover:underline mt-2 font-medium">⬇ Video</a>
+                            <div class="flex items-center justify-center gap-3 mt-2 text-[11px] font-medium text-violet-600">
+                                <a href="{{ asset('storage/' . $mp4) }}" download class="hover:underline">⬇ Video</a>
+                                @if ($card->image_path)
+                                    <a href="{{ asset('storage/' . $card->image_path) }}" download class="hover:underline">⬇ Cover</a>
+                                @endif
+                            </div>
                         @else
                             <button type="button"
                                     class="gen-reel mt-2 w-full text-[11px] bg-violet-600 hover:bg-violet-700 text-white rounded px-2 py-1.5"

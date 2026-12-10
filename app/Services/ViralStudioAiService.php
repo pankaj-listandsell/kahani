@@ -2,18 +2,11 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
+use App\Support\GeminiClient;
 use Illuminate\Support\Facades\Log;
 
 class ViralStudioAiService
 {
-    protected string $apiKey;
-
-    public function __construct()
-    {
-        $this->apiKey = (string) config('services.gemini.key');
-    }
-
     /**
      * 💬 SALAH: Reader ka sawaal + expert jawab + 4 samadhan (advice column card).
      */
@@ -1598,10 +1591,6 @@ PROMPT;
      */
     protected function callGeminiJson(string $prompt, int $timeout = 30): array
     {
-        if (empty($this->apiKey)) {
-            throw new \RuntimeException('Gemini API Key missing (.env me GEMINI_API_KEY).');
-        }
-
         $payload = [
             'contents' => [
                 ['parts' => [['text' => $prompt]]],
@@ -1613,43 +1602,14 @@ PROMPT;
             ],
         ];
 
-        $errors = [];
-        $raw = '';
+        $res = GeminiClient::generateContent(
+            config('services.gemini.text_models'),
+            $payload,
+            $timeout,
+            ['accept' => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== ''],
+        );
 
-        // 503 (Google busy) aksar kuch second me theek ho jaata hai — har model ek baar retry, fir agla model
-        foreach (config('services.gemini.text_models') as $model) {
-            // thinkingBudget sirf 2.5 models samajhte hain — Gemini 3+ apna default use kare
-            $body = $payload;
-            if (! str_starts_with($model, 'gemini-2.5')) {
-                unset($body['generationConfig']['thinkingConfig']);
-            }
-            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . $this->apiKey;
-
-            foreach ([0, 2] as $wait) {
-                sleep($wait);
-                $res = Http::withHeaders(['Content-Type' => 'application/json'])
-                    ->timeout($timeout)
-                    ->post($url, $body);
-
-                if ($res->successful()) {
-                    $raw = (string) $res->json('candidates.0.content.parts.0.text');
-                    if ($raw !== '') {
-                        break 2;
-                    }
-                }
-                Log::warning('ViralStudio Gemini model failed', ['model' => $model, 'status' => $res->status()]);
-                if ($res->status() !== 503) {
-                    break;
-                }
-            }
-            $errors[] = $model . ': ' . ($res->status() === 503
-                ? 'busy (503) — 1-2 minute baad dobara try karo'
-                : ($res->json('error.message') ?? 'HTTP ' . $res->status()));
-        }
-
-        if ($raw === '') {
-            throw new \RuntimeException('Gemini AI API Error: ' . implode(' | ', $errors));
-        }
+        $raw   = (string) $res->json('candidates.0.content.parts.0.text');
         $clean = trim($raw);
         $clean = preg_replace('/^```(?:json)?\s*/i', '', $clean);
         $clean = preg_replace('/\s*```$/', '', $clean);

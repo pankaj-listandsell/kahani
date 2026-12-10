@@ -130,6 +130,7 @@
         render: '{{ route('admin.vector_video.render') }}',
         status: '{{ route('admin.vector_video.status') }}',
         show: '{{ url('admin/vector-video') }}/',
+        remove: '{{ route('admin.vector_video.job.remove', '__ID__') }}',
     };
     const $ = (id) => document.getElementById(id);
     const FIELDS = ['title', 'subtitle', 'outro_top', 'outro_main', 'say_intro', 'say_outro', 'caption'];
@@ -257,10 +258,28 @@
         el.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2">'
             + '<span class="font-semibold text-sm">' + esc(s.title || id) + ' <span class="text-xs font-normal text-slate-400">' + (s.language === 'gujarati' ? 'ગુજરાતી' : 'हिंदी') + '</span></span>'
             + '<span class="text-xs font-semibold ' + (failed ? 'text-red-600' : 'text-slate-600') + '">' + esc(s.message || '') + (done || failed ? '' : ' · ' + (s.progress || 0) + '%') + '</span>'
+            + (done || failed ? '<button type="button" data-remove="' + esc(id) + '" class="text-xs font-semibold text-slate-500 hover:text-red-600 border border-slate-200 rounded px-2 py-0.5">✕ Hatao</button>' : '')
             + '</div>'
             + '<div class="h-2 bg-slate-100 rounded-full mt-2 overflow-hidden"><div class="h-full ' + bar + ' transition-all duration-700" style="width:' + (failed ? 100 : (s.progress || 0)) + '%"></div></div>'
             + hint + video;
     }
+
+    // ✕ Hatao: fail / bani job list se (bani video collection me rehti hai)
+    $('jobs').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-remove]');
+        if (!b) return;
+        const id = b.dataset.remove;
+        b.disabled = true;
+        try {
+            await post(URLS.remove.replace('__ID__', id), {});
+            $('job-' + id)?.remove();
+            delete jobs[id];
+            if (!Object.keys(jobs).length) $('noJobs').classList.remove('hidden');
+        } catch (err) {
+            alert(err.message);
+            b.disabled = false;
+        }
+    });
 
     let timer = null;
     async function poll() {

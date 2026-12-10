@@ -174,48 +174,76 @@ class VarshphalService
     {
         $lang = self::lang($lang);
         $h = fn (int $sign) => self::house($rashi, $sign);
+        $lord = self::LORDS[$rashi];
+        $ev = fn (string $key) => self::eventScene($key, $rashi, $lang);
+        $toneRank = fn (array $s) => ['good' => 3, 'mixed' => 2, 'hard' => 1][$s['tone']] ?? 2;
 
-        $middle = ['guru_kark', 'guru_simha'];
+        // Guru: dono ka asar alag ho ya Guru rashi swami ho → dono; warna sirf jiska asar zyada (drishti wala)
+        // — har rashi ko wahi 2 Guru scene na dikhen (Facebook "same video" na samjhe)
+        $g1 = $ev('guru_kark');
+        $g2 = $ev('guru_simha');
+        if ($lord === 'guru' || $g1['tone'] !== $g2['tone']) {
+            $guru = [$g1, $g2];
+        } else {
+            $score = fn (array $s) => $toneRank($s) * 2 + (isset(((array) $s['effects'])['drishti']) ? 1 : 0);
+            $guru = [$score($g1) === $score($g2) ? ($rashi % 2 ? $g1 : $g2) : ($score($g1) > $score($g2) ? $g1 : $g2)];
+        }
+
+        // Shani: Sade Sati / Dhaiya ho ya Shani rashi swami ho → dono; warna sirf ek (jo zyada chetavani de, barabar ho to naya — Mesh)
+        $s1 = $ev('shani_meen');
+        $s2 = $ev('shani_mesh');
+        $phase = fn (array $s) => isset(((array) $s['effects'])['sadesati']);
+        if ($lord === 'shani' || $phase($s1) || $phase($s2)) {
+            $shani = [$s1, $s2];
+        } else {
+            $shani = [$toneRank($s1) < $toneRank($s2) ? $s1 : $s2];
+        }
+
         $lordKeys = [
             'shukra' => ['shukra_meen', 'shukra_asta'], 'mangal' => ['mangal_kark', 'mangal_vrishchik'],
             'budh' => ['budh_vakri', 'budh_kanya'], 'surya' => ['surya_simha'], 'chandra' => ['grahan'],
-        ][self::LORDS[$rashi]] ?? [];
-        $middle = array_merge($middle, $lordKeys);
+        ][$lord] ?? [];
 
-        // Video ~70-80 sec rahe: kul scene max 9 (timeline + beech ke + Rahu-Ketu + 2 Shani).
-        // Guru aur rashi-swami wale hamesha; "extra" gochar sirf bachi jagah me.
+        // Video ~70-80 sec rahe: kul scene max 9. Guru, Shani, Rahu-Ketu, rashi-swami wale pehle; extra sirf bachi jagah me.
         [$best, $caution] = self::timelines($rashi, $lang);
-        $room = self::MAX_SCENES - 3 - ($best ? 1 : 0) - ($caution ? 1 : 0);
+        $room = self::MAX_SCENES - count($guru) - count($shani) - 1 - ($best ? 1 : 0) - ($caution ? 1 : 0) - count($lordKeys);
 
-        // Baaki khaas gochar — sirf jab is rashi ke kaam ke ghar me hon (har rashi ka set alag banta hai)
+        // Baaki khaas gochar — sirf jab is rashi ke kaam ke ghar me hon. Kram har rashi ke liye ghooma hua
+        // (jagah kam ho to har rashi alag extra chune).
         $extras = [
             'shukra_meen'      => in_array($h(11), [1, 2, 5, 7, 11], true),
             'grahan'           => in_array($h(3), [1, 4, 7, 8, 10, 12], true),
             'mangal_vrishchik' => in_array($h(7), [3, 6, 10, 11], true),
             'budh_kanya'       => in_array($h(5), [10, 11], true),
+            'surya_simha'      => in_array($h(4), [1, 3, 6, 10, 11], true),
+            'mangal_kark'      => in_array($h(3), [1, 4, 7, 8], true),
+            'budh_vakri'       => in_array($h(2), [1, 3, 7, 10], true),
+            'shukra_asta'      => in_array($h(3), [1, 5, 7], true),
         ];
-        foreach ($extras as $key => $ok) {
-            if ($ok && ! in_array($key, $middle, true) && count($middle) < $room) {
-                $middle[] = $key;
+        $keys = array_keys($extras);
+        $keys = array_merge(array_slice($keys, $rashi % count($keys)), array_slice($keys, 0, $rashi % count($keys)));
+        $extra = [];
+        foreach ($keys as $key) {
+            if ($extras[$key] && ! in_array($key, $lordKeys, true) && count($extra) < $room) {
+                $extra[] = $key;
             }
         }
-        usort($middle, fn ($a, $b) => self::EVENTS[$a]['from'] <=> self::EVENTS[$b]['from']);
+        $byDate = fn (array $list) => collect($list)->sortBy(fn ($s) => self::EVENTS[$s['id']]['from'] ?? '')->values()->all();
+        $lordScenes = $byDate(array_map($ev, $lordKeys));
+        $middle = $byDate(array_merge($guru, array_map($ev, $extra)));
+        $rahu = [$ev('rahu_ketu')];
+        $best = $best ? [$best] : [];
+        $caution = $caution ? [$caution] : [];
 
-        $scenes = [];
-        if ($best) {
-            $scenes[] = $best;
-        }
-        foreach ($middle as $key) {
-            $scenes[] = self::eventScene($key, $rashi, $lang);
-        }
-        $scenes[] = self::eventScene('rahu_ketu', $rashi, $lang);
-        if ($caution) {
-            $scenes[] = $caution;
-        }
-        $scenes[] = self::eventScene('shani_meen', $rashi, $lang);
-        $scenes[] = self::eventScene('shani_mesh', $rashi, $lang);
+        // Kahani ka kram har rashi me alag (4 dhaanche) — sab video ek hi line me na chalein
+        $order = match ($rashi % 4) {
+            0 => [$best, $lordScenes, $middle, $rahu, $caution, $shani],          // achhi khabar pehle, Shani aakhir me
+            1 => [$shani, $lordScenes, $middle, $rahu, $caution, $best],          // sabse badi chetavani pehle, sukhad ant
+            2 => [$lordScenes, $best, $middle, $shani, $caution, $rahu],          // rashi swami pehle
+            default => [$best, $rahu, $middle, $lordScenes, $caution, $shani],    // khidki, phir Rahu-Ketu
+        };
 
-        return $scenes;
+        return array_values(array_merge(...$order));
     }
 
     /** Ek gochar-scene: bhaav, shubh/ashubh, badge, kshetra, effects + AI ke liye saaf tathya. */

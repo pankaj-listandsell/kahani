@@ -300,9 +300,17 @@ class VarshphalController extends Controller
 
         try {
             $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), (float) ($data['lead'] ?? 0));
-            $disk->put($jpg, $cover['binary']);
-
+            $rashiName = VarshphalService::NAMES['english'][$data['rashi']] ?? '';
             $year = VarshphalService::YEAR;
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                "{$rashiName} Rashi Varshphal {$year}",
+                $data['text'],
+                auth()->id(),
+                $cover['binary'],
+                'varshphal',
+            );
+
             $lang = $data['language'];
             $story = Story::firstOrCreate(
                 ['user_id' => auth()->id(), 'type' => self::TYPE, 'language' => $lang, 'category' => "Varshphal {$year} Video"],
@@ -335,10 +343,12 @@ class VarshphalController extends Controller
             ]);
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.varshphal.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.varshphal.show', $story),
             ]);
         } catch (\Throwable $e) {
             $disk->delete([$mp4, $jpg]);

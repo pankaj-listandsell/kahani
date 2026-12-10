@@ -141,7 +141,14 @@ class KhaasDinController extends Controller
             ]];
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, [],
                 ReelMusic::path($userId, 'ig_reel_music'));
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                $data['title'],
+                KhaasDin::name($e, 'hindi') . ' ' . $data['text'],
+                $userId,
+                $cover['binary'],
+                'khaas_din',
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => $userId, 'type' => KhaasDin::TYPE, 'language' => $lang],
@@ -174,10 +181,12 @@ class KhaasDinController extends Controller
             AskedQuestion::remember($userId, KhaasDin::TOPIC, $lang, KhaasDin::doneKey($e['id'], $lang));
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.khaas_din.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.khaas_din.show', $story),
             ]);
         } catch (\Throwable $ex) {
             $disk->delete([$mp4, $jpg]);

@@ -74,6 +74,8 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('settings/reel-audio', [SettingsController::class, 'updateReelAudio'])->name('settings.reelaudio');
     Route::post('settings/reel-outro', [SettingsController::class, 'updateReelOutro'])->name('settings.reeloutro');
     Route::put('settings/quiz-caption', [SettingsController::class, 'updateQuizCaption'])->name('settings.quizcaption');
+    Route::put('settings/gemini-keys', [SettingsController::class, 'updateGeminiKeys'])->name('settings.geminikeys');
+    Route::put('settings/cloudflare', [SettingsController::class, 'updateCloudflare'])->name('settings.cloudflare');
 
     // Instagram
     Route::get('instagram', [InstagramController::class, 'index'])->name('instagram.index');
@@ -166,6 +168,7 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('vector-video/generate', [VectorVideoController::class, 'generate'])->name('vector_video.generate');
     Route::post('vector-video/render', [VectorVideoController::class, 'render'])->name('vector_video.render');
     Route::get('vector-video/status', [VectorVideoController::class, 'status'])->name('vector_video.status');
+    Route::post('vector-video/job/{job}/remove', [VectorVideoController::class, 'removeJob'])->name('vector_video.job.remove');
     Route::get('vector-video/{story}', [VectorVideoController::class, 'show'])->name('vector_video.show');
     Route::delete('vector-video/{story}', [VectorVideoController::class, 'destroy'])->name('vector_video.destroy');
 
@@ -284,6 +287,8 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
 
     // Cover image khud se upload karo (9:16)
     Route::post('stories/{story}/cover/upload', [StoryController::class, 'uploadCover'])->name('stories.cover.upload');
+    // Cloudflare Workers AI (+ Pollinations fallback) se 9:16 cover image
+    Route::post('stories/{story}/cover/generate', [StoryController::class, 'coverGenerate'])->name('stories.cover.generate');
     // Pixabay se free cover photo (AI cover ka alternative)
     Route::post('stories/{story}/cover/search', [StoryController::class, 'coverSearch'])->name('stories.cover.search');
     Route::post('stories/{story}/cover/pick', [StoryController::class, 'coverPick'])->name('stories.cover.pick');

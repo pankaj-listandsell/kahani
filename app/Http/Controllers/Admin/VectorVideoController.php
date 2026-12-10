@@ -147,6 +147,21 @@ class VectorVideoController extends Controller
         return VectorVideo::hasVerse($data['deity'], $data['verse']) ? null : 'Ye shlok is kirdaar ka nahi.';
     }
 
+    /** Fail / bani hui job ko list se hatao (sirf apni; chalti job nahi). Bani video collection me rehti hai. */
+    public function removeJob(string $job)
+    {
+        $s = VectorVideo::validJobId($job) ? VectorVideo::status($job) : null;
+        if (! $s || (int) ($s['user_id'] ?? 0) !== auth()->id()) {
+            return response()->json(['ok' => false, 'error' => 'Job nahi mili.'], 404);
+        }
+        if (! in_array($s['stage'] ?? '', ['failed', 'done'], true)) {
+            return response()->json(['ok' => false, 'error' => 'Chalti video nahi hata sakte.'], 422);
+        }
+        Storage::disk('local')->deleteDirectory(VectorVideo::jobDir($job));
+
+        return response()->json(['ok' => true]);
+    }
+
     /** Ek ya kai jobs ka status (?ids=a,b) */
     public function status(Request $request)
     {

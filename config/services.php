@@ -55,10 +55,12 @@ return [
         'free_fallback' => env('TTS_FREE_FALLBACK', true),
     ],
 
-    // Google AI Studio (Gemini) — TTS voice-over for reels/shorts.
+    // Google AI Studio (Gemini) — TTS voice-over, text studios & image gen.
     // Free API key: https://aistudio.google.com/apikey
+    // Single key ya comma-separated multi keys: GEMINI_API_KEY=key1,key2,key3
     'gemini' => [
         'key'         => env('GEMINI_API_KEY'),
+        'keys'        => env('GEMINI_API_KEYS'),
         'tts_model'   => env('GEMINI_TTS_MODEL', 'gemini-2.5-flash-preview-tts'),
         'tts_voice'   => env('GEMINI_TTS_VOICE', 'Kore'), // default voice (Hindi supported)
         'image_model' => env('GEMINI_IMAGE_MODEL', 'gemini-2.5-flash-image'), // "Nano Banana"
@@ -77,6 +79,13 @@ return [
     // Key (https://enter.pollinations.ai) daalne par seema hat jaati hai.
     'pollinations' => [
         'key' => env('POLLINATIONS_KEY'),
+    ],
+
+    // Cloudflare Workers AI (Free 10,000 Neurons/day — Flux.1 Schnell cover images)
+    'cloudflare' => [
+        'account_id'  => env('CLOUDFLARE_ACCOUNT_ID'),
+        'token'       => env('CLOUDFLARE_API_TOKEN'),
+        'image_model' => env('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
     ],
 
     // Instagram comment auto-reply webhook (Meta App dashboard → Webhooks).

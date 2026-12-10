@@ -49,6 +49,106 @@
         </form>
     </div>
 
+    {{-- Gemini AI Keys (Multi-key rotation) --}}
+    <div class="bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="font-semibold mb-1">🤖 Gemini AI Keys (Multi-Key Rotation)</h2>
+        <p class="text-sm text-slate-500 mb-3">
+            Ek ya zyada Gemini API keys daalein (comma ya nayi line se alag karein). Pehli key ki limit khatam (429) hone par apne-aap agli key chalegi.
+            Khaali chhodne par <code>.env</code> wali default key use hoti hai.
+        </p>
+
+        @if ($geminiSource === 'user')
+            <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800">
+                ✓ <b>Aapki saved keys active hain ({{ count($geminiUserMask) }}):</b>
+                <span class="font-mono">{{ implode(', ', $geminiUserMask) }}</span>
+            </div>
+        @elseif ($geminiSource === 'env')
+            <div class="mb-4 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700">
+                🌐 <b>Abhi <code>.env</code> default use ho rahi hai</b> ({{ $geminiEnvCount }} key{{ $geminiEnvCount > 1 ? 's' : '' }}). Apni alag keys chahiye to neeche daalein.
+            </div>
+        @else
+            <div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
+                ⚠️ Koi Gemini API key set nahi (na Settings me, na <code>.env</code> me). Free key:
+                <a href="https://aistudio.google.com/apikey" target="_blank" class="underline">aistudio.google.com/apikey</a>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('admin.settings.geminikeys') }}" class="space-y-3">
+            @csrf
+            @method('PUT')
+            <textarea name="gemini_api_key" rows="3" maxlength="5000"
+                      placeholder="AIzaSy...1, AIzaSy...2&#10;ya har line me ek key"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:outline-none"></textarea>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg px-5 py-2 text-sm">
+                    Save Keys
+                </button>
+                @if ($geminiSource === 'user')
+                    <button type="submit" name="clear" value="1"
+                            onclick="return confirm('Saved Gemini keys hata kar .env default use karna hai?')"
+                            class="border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium rounded-lg px-4 py-2 text-sm">
+                        Use .env Default
+                    </button>
+                @endif
+            </div>
+        </form>
+    </div>
+
+    {{-- Cloudflare Workers AI (Cover Images) --}}
+    <div class="bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="font-semibold mb-1">☁️ Cloudflare Workers AI (Cover Images)</h2>
+        <p class="text-sm text-slate-500 mb-3">
+            Story ke 9:16 AI cover images banane ke liye Account ID aur Workers AI API Token daalein (roz 10,000 Neurons free).
+            Khaali chhodne par <code>.env</code> wali default values use hoti hain.
+        </p>
+
+        @if ($cfSource === 'user')
+            <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800">
+                ✓ <b>Aapke Cloudflare credentials active hain:</b>
+                Account <span class="font-mono">{{ $cfAccountMask }}</span> · Token <span class="font-mono">{{ $cfTokenMask }}</span>
+            </div>
+        @elseif ($cfSource === 'env')
+            <div class="mb-4 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700">
+                🌐 <b>Abhi <code>.env</code> default use ho rahi hai.</b> Apne alag Cloudflare credentials chahiye to neeche daalein.
+            </div>
+        @else
+            <div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
+                ⚠️ Cloudflare credentials set nahi (na Settings me, na <code>.env</code> me) — cover AI Pollinations backup try karega.
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('admin.settings.cloudflare') }}" class="space-y-3">
+            @csrf
+            @method('PUT')
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium mb-1">Account ID</label>
+                    <input type="text" name="cf_account_id" maxlength="120" required
+                           placeholder="32-char Cloudflare Account ID"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium mb-1">Workers AI API Token</label>
+                    <input type="password" name="cf_api_token" maxlength="500" required
+                           placeholder="Cloudflare API Token"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-rose-400 focus:outline-none">
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg px-5 py-2 text-sm">
+                    Save Cloudflare
+                </button>
+                @if ($cfSource === 'user')
+                    <button type="submit" name="clear" value="1" formnovalidate
+                            onclick="return confirm('Saved Cloudflare credentials hata kar .env default use karna hai?')"
+                            class="border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium rounded-lg px-4 py-2 text-sm">
+                        Use .env Default
+                    </button>
+                @endif
+            </div>
+        </form>
+    </div>
+
     {{-- Quiz caption --}}
     <div class="bg-white rounded-xl border border-slate-200 p-6">
         <h2 class="font-semibold mb-1">🎯 Quiz Caption (default)</h2>

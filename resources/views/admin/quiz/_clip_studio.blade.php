@@ -40,6 +40,8 @@ window.StudioModes = (function () {
 // ---------------------------------------------------------------------------------------------------------
 window.ClipStudio = function (cfg) {
     const K = window.CanvasKit, R = window.ReelEncoder, E = cfg.engine;
+    // 🖼 Cover: sirf icon + text, har video ka design alag (CoverKit)
+    const coverSpec = it => ({ title: it.title || it.question, sub: it.subtitle || it.punch || '', tag: it.theme_label || '', icon: it.emoji || (cfg.kind === 'motivation' ? '🔥' : '📘'), seed: (it.title || it.question || '') + cfg.kind });
     const items = [];
     let busy = false, timer = null;
 
@@ -109,9 +111,9 @@ window.ClipStudio = function (cfg) {
                 sheet: () => { const tl = E.timeline(it, it.voice && it.voiceSig === voiceSig(it) ? it.voice : null); return { total: tl.total, draw: (ctx, t) => E.frame(ctx, it, tl, t) }; },
             });
             it._canvas = cv;
-            E.drawCoverAt(cv, it);
+            CoverKit.drawAt(cv, coverSpec(it));
         }
-        const redraw = () => { if (it._canvas && !it._player && !it.videoUrl) E.drawCoverAt(it._canvas, it); };
+        const redraw = () => { if (it._canvas && !it._player && !it.videoUrl) CoverKit.drawAt(it._canvas, coverSpec(it)); };
 
         // Preview: awaaz bani ho to uske saath, warna padhne ke andaaze wale samay par
         const playBtn = box.querySelector('.play');
@@ -204,7 +206,7 @@ window.ClipStudio = function (cfg) {
             it._status('💾 Awaaz jod kar save ho raha hai…');
             const fd = new FormData();
             fd.append('video', blob, `clip.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
-            fd.append('cover', E.coverDataUrl(it));
+            fd.append('cover', CoverKit.dataUrl(coverSpec(it)));
             fd.append('duration', cues.duration.toFixed(3));
             if (it.voice) { fd.append('audio', it.voice.audio); fd.append('audio_at', cues.audioAt.toFixed(3)); }
             cues.pops.forEach(t => fd.append('pops[]', t.toFixed(3)));

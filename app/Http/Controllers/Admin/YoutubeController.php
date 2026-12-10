@@ -36,7 +36,7 @@ class YoutubeController extends Controller
             'yt_music'         => Setting::get('yt_music'),
             'tts_audio_mode'   => Setting::get('tts_audio_mode', 'music'),
             'tts_voice'        => Setting::get('tts_voice', 'Kore'),
-            'tts_configured'   => filled(config('services.gemini.key')),
+            'tts_configured'   => \App\Support\GeminiClient::hasKeys(),
         ];
 
         $storiesQuery = Story::with(['parts.cards'])->latest();

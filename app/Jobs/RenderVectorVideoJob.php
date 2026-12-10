@@ -62,7 +62,10 @@ class RenderVectorVideoJob implements ShouldQueue
             // ---------- 1. Awaaz ----------
             VectorVideo::setStatus($id, ['stage' => 'voice', 'progress' => 3, 'message' => '🎙 Awaaz ban rahi hai…']);
             $segments = array_map(fn ($s) => trim(preg_replace('/\s+/u', ' ', (string) $s)), [$script['say_intro'], $script['say_verse'], $script['say_outro']]);
-            $wav = $tts->speak(implode("\n\n", $segments), Setting::getFor($userId, 'tts_voice') ?: null, 'bhakti', $lang);
+            $wav = \App\Support\GeminiClient::withUser(
+                $userId,
+                fn () => $tts->speak(implode("\n\n", $segments), Setting::getFor($userId, 'tts_voice') ?: null, 'bhakti', $lang),
+            );
             $wavAbs = $public->path($wav['path']);
             $seconds = (float) $wav['seconds'];
             $starts = $this->segmentStarts($wavAbs, $segments, $seconds);
@@ -101,6 +104,16 @@ class RenderVectorVideoJob implements ShouldQueue
             VectorVideo::setStatus($id, ['stage' => 'save', 'progress' => 94, 'message' => '💾 Video save ho rahi hai…']);
             $duration = $this->normalize($rendered, $public->path($mp4));
             $this->cover($public->path($mp4), $public->path($jpg), max(1.0, $duration - 2.5));
+            app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                (string) $script['title'],
+                implode(' ', (array) ($script['lines'] ?? [])),
+                $userId,
+                $public->exists($jpg) ? $public->get($jpg) : null,
+                'vector_video',
+                1080,
+                1920,
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => $userId, 'type' => VectorVideo::TYPE, 'language' => $lang],
@@ -184,7 +197,7 @@ class RenderVectorVideoJob implements ShouldQueue
         $msg = mb_substr(implode(' | ', array_slice($hits ?: array_slice($lines, -3), 0, 3)), 0, 380);
 
         $hint = match (true) {
-            (bool) preg_match('/compositor|@remotion\/compositor-/i', $out) => ' 👉 node_modules dusre OS (Windows) se copy hua lagta hai — server par video-studio me `rm -rf node_modules && npm ci` chalayein.',
+            (bool) preg_match('/compositor|@remotion\/compositor-|esbuild|another platform|Module build failed/i', $out) => ' 👉 node_modules dusre OS (Windows) se copy hua lagta hai — server par video-studio me `rm -rf node_modules && npm ci` chalayein.',
             (bool) preg_match('/lib\w+\.so|shared librar/i', $out) => ' 👉 Server par Chrome ki system libraries nahi hain (libnss3 jaisi) — hosting par install karwani hongi.',
             (bool) preg_match('/browser|chrome|headless/i', $out) => ' 👉 Server par `npx remotion browser ensure` chalayein (video-studio folder me).',
             (bool) preg_match('/killed|SIGKILL|out of memory|ENOMEM/i', $out) => ' 👉 Server ne memory/CPU limit par render rok diya.',

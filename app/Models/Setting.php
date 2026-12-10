@@ -18,7 +18,7 @@ class Setting extends Model
      * kisi ka Page / channel / IG account na khule. getFor/putFor khud encrypt/decrypt karte hain.
      * Dhyan: APP_KEY badla to ye tokens padhe nahi jaayenge (dobara connect karna padega).
      */
-    public const ENCRYPTED_KEYS = ['ig_access_token', 'fb_page_token', 'yt_access_token', 'yt_refresh_token'];
+    public const ENCRYPTED_KEYS = ['ig_access_token', 'fb_page_token', 'yt_access_token', 'yt_refresh_token', 'gemini_api_key', 'cf_api_token'];
 
     public static function isEncryptedKey(string $key): bool
     {

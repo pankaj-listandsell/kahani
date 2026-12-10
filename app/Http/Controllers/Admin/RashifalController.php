@@ -539,7 +539,14 @@ class RashifalController extends Controller
             // Awaaz nahi hai, isliye music poori video me saaf (thoda ooncha)
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'],
                 $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), 0.45);
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                (string) ($story->title ?: 'Aaj ka Rashifal'),
+                (string) $card->text,
+                $story->user_id,
+                $cover['binary'],
+                'rashifal',
+            );
 
             $old = $card->image_path;
             $card->update(['image_path' => $jpg]);

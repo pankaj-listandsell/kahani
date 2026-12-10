@@ -299,17 +299,40 @@ class StoryController extends Controller
         }
 
         // Purani cover + uska JPEG cache hata do
-        if ($story->cover_image) {
-            Storage::disk('public')->delete($story->cover_image);
-            $old = preg_replace('/\.[a-z0-9]+$/i', '.jpg', $story->cover_image);
-            if ($old && $old !== $story->cover_image) {
-                Storage::disk('public')->delete($old);
-            }
-        }
+        $this->deleteOldCover($story);
 
         $story->update(['cover_image' => $path]);
 
         return response()->json(['ok' => true, 'url' => asset('storage/' . $path)]);
+    }
+
+    /**
+     * Cloudflare Workers AI (+ Pollinations fallback) se 9:16 AI cover image banao.
+     */
+    public function coverGenerate(Request $request, Story $story)
+    {
+        $this->authorize('update', $story);
+
+        $data = $request->validate([
+            'prompt' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        @set_time_limit(180);
+
+        try {
+            $res = $this->imageService->generateCover($story, $data['prompt'] ?? null, auth()->id());
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+
+        $this->deleteOldCover($story);
+        $story->update(['cover_image' => $res['path']]);
+
+        return response()->json([
+            'ok'       => true,
+            'url'      => asset('storage/' . $res['path']),
+            'provider' => $res['provider'],
+        ]);
     }
 
     /**
@@ -324,14 +347,25 @@ class StoryController extends Controller
         ]);
 
         // Purani cover hata do
-        if ($story->cover_image) {
-            Storage::disk('public')->delete($story->cover_image);
-        }
+        $this->deleteOldCover($story);
 
         $path = $request->file('cover_file')->store('covers', 'public');
         $story->update(['cover_image' => $path]);
 
         return back()->with('success', 'Cover image upload ho gayi! 🖼️');
+    }
+
+    private function deleteOldCover(Story $story): void
+    {
+        if (! $story->cover_image) {
+            return;
+        }
+
+        Storage::disk('public')->delete($story->cover_image);
+        $old = preg_replace('/\.[a-z0-9]+$/i', '.jpg', $story->cover_image);
+        if ($old && $old !== $story->cover_image) {
+            Storage::disk('public')->delete($old);
+        }
     }
 
     public function destroy(Story $story)

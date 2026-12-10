@@ -124,24 +124,37 @@ window.ToonStoryFactory = function (h) {
         for (let x = 0; x <= W; x += 40) ctx.lineTo(x, GY - 20 + Math.sin(x / 80) * 10);
         ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
     }
+    /** Do hex rang milao (k = 0 → a, 1 → b). */
+    const hexRgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) || 0);
+    const mix = (a, b, k) => { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+    /** Har video ka apna look (0-3) — drishya/kirdaar/theme se, isliye Hindi-Gujarati dono me same. it.look de do to wahi. */
+    const lookOf = it => {
+        if (Number.isInteger(it.look)) return ((it.look % 4) + 4) % 4;
+        const s = (it.theme || '') + '|' + (it.deity || '') + '|' + (it.items || []).map(x => (x.scene || '') + (x.cast || []).join(',')).join('/');
+        let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return h % 4;
+    };
     function devlokBg(ctx, it, t) {
+        // Theme ke rang me swarg (crimson = laal, royal = neela, peacock = hara-neela…) — har bhagwan ki video alag dikhe
+        const th = theme(it);
         const g = ctx.createLinearGradient(0, 0, 0, GY);
-        g.addColorStop(0, '#2c1650'); g.addColorStop(0.5, '#a24e8e'); g.addColorStop(1, '#ffc46b');
+        g.addColorStop(0, th.sky[1]); g.addColorStop(0.5, mix(th.sky[2], '#ffffff', 0.22)); g.addColorStop(1, mix(th.accent, '#fff3d6', 0.35));
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
         ctx.save(); ctx.translate(540, 560); ctx.rotate(t * 0.06);
-        ctx.fillStyle = 'rgba(255,236,170,0.10)';
+        ctx.fillStyle = rgba(mix(th.moon, '#ffffff', 0.2), 0.10);
         for (let k = 0; k < 20; k++) { ctx.rotate(TAU / 20); ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(0, -1400); ctx.lineTo(40, 0); ctx.fill(); }
         ctx.restore();
         glowDisc(ctx, 540, 560, 420, '#fff1c1', 0.45);
         mandala(ctx, 540, 560, 330, t * 0.5, '#fff1c1', 0.18, 1);
         [[0.35, 380, 1.1, 14], [0.8, 520, 0.9, 9], [0.15, 700, 1.3, 11], [0.65, 860, 1.0, 7]].forEach(([x0, y, s, sp], i) => {
             const x = ((x0 * (W + 500) + t * sp) % (W + 500)) - 250;
-            puffs(ctx, x, y, s, i % 2 ? 'rgba(255,240,215,0.55)' : 'rgba(255,220,180,0.45)');
+            puffs(ctx, x, y, s, rgba(mix('#fff0d7', th.moon, 0.5), i % 2 ? 0.55 : 0.45));
         });
         // Baadalon ka farsh (neeche gehra — subtitle saaf padhe)
-        for (let i = -1; i < 9; i++) puffs(ctx, i * 140 + Math.sin(t * 0.4 + i) * 10, GY - 10 + (i % 2) * 18, 1.25, '#fff2dc');
-        darkFloor(ctx, GY + 50, '#6a3a6a', '#2a1640');
-        for (let i = -1; i < 9; i++) puffs(ctx, i * 140 + 70 + Math.sin(t * 0.5 + i) * 10, GY + 40, 0.7, 'rgba(255,236,210,0.35)');
+        const cloud = mix('#fff6e8', th.accent, 0.12);
+        for (let i = -1; i < 9; i++) puffs(ctx, i * 140 + Math.sin(t * 0.4 + i) * 10, GY - 10 + (i % 2) * 18, 1.25, cloud);
+        darkFloor(ctx, GY + 50, mix(th.sky[2], '#000000', 0.25), th.floor[0]);
+        for (let i = -1; i < 9; i++) puffs(ctx, i * 140 + 70 + Math.sin(t * 0.5 + i) * 10, GY + 40, 0.7, rgba(cloud, 0.35));
     }
     const KAHANI_OF = { forest: 'walk', village: 'village', river: 'river', night: 'night', sunrise: 'sunrise' };
     function sceneBg(ctx, it, scene, t, local = 0) {
@@ -375,34 +388,73 @@ window.ToonStoryFactory = function (h) {
             cut(ctx, local);
         },
         // 🖼 Cover: dekhte hi rukna — bada chamakta sawaal, divya roshni me bada bhagwan, sochta bhakt, "रहस्य" ribbon
+        // Har video ka look alag (lookOf): 0 = kirne · 1 = ulta (bhagwan baayein) + rings · 2 = drishya ka bg + chakra, bhagwan beech · 3 = sitara + dohri kinari
         cover(ctx, it) {
-            const acc = theme(it).accent, d = mainDeity(it), hm = mainHuman(it);
-            sceneBg(ctx, it, d ? 'devlok' : firstScene(it), 0.7, 0);
-            shade(ctx, 0.18);
-            const dx = hm ? 650 : 540;
-            // Bhagwan ke peeche sunehri kirne + chakra
-            ctx.save(); ctx.translate(dx, 880); ctx.fillStyle = 'rgba(255,224,140,0.22)';
-            for (let k = 0; k < 24; k++) { ctx.rotate(TAU / 24); ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(0, -1200); ctx.lineTo(30, 0); ctx.fill(); }
+            const th = theme(it), acc = th.accent, d = mainDeity(it), hm = mainHuman(it), look = lookOf(it);
+            const scene = firstScene(it);
+            sceneBg(ctx, it, d && !(look === 2 && scene !== 'home') ? 'devlok' : scene, 0.7, 0);
+            shade(ctx, look === 2 ? 0.3 : 0.18);
+            const side = look === 1 ? -1 : 1;   // 1: bhagwan daayein, -1: baayein
+            const dx = !hm ? 540 : look === 2 ? 600 : 540 + 110 * side;
+            const hx = look === 2 ? 175 : 540 - 300 * side, hh = look === 2 ? 440 : 520;
+            const light = mix(th.moon, '#ffffff', 0.3);
+            // Bhagwan ke peeche divya roshni — har look me alag
+            ctx.save(); ctx.translate(dx, 880);
+            if (look === 0) {
+                ctx.fillStyle = rgba(light, 0.22);
+                for (let k = 0; k < 24; k++) { ctx.rotate(TAU / 24); ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(0, -1200); ctx.lineTo(30, 0); ctx.fill(); }
+            } else if (look === 1) {
+                for (let k = 0; k < 6; k++) { ctx.strokeStyle = rgba(k % 2 ? light : acc, 0.5 - k * 0.07); ctx.lineWidth = 14 - k * 2; ctx.beginPath(); ctx.arc(0, 0, 230 + k * 95, 0, TAU); ctx.stroke(); }
+            } else if (look === 2) {
+                for (let k = 0; k < 16; k++) { ctx.fillStyle = k % 2 ? rgba(acc, 0.24) : rgba(light, 0.1); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 1300, (k / 16) * TAU, ((k + 1) / 16) * TAU); ctx.closePath(); ctx.fill(); }
+            } else {
+                ctx.fillStyle = rgba(light, 0.2);
+                for (let k = 0; k < 40; k++) { ctx.rotate(TAU / 40); ctx.fillRect(-5, -1200, 10, 1200); }
+                ctx.fillStyle = rgba(acc, 0.3); ctx.beginPath();
+                for (let k = 0; k < 16; k++) { const r = k % 2 ? 250 : 470, a = (k / 16) * TAU; ctx.lineTo(Math.sin(a) * r, -Math.cos(a) * r); }
+                ctx.closePath(); ctx.fill();
+            }
             ctx.restore();
-            glowDisc(ctx, dx, 860, 520, '#fff1c1', 0.75);
-            mandala(ctx, dx, 860, 360, 0.6, '#ffe6a6', 0.55, 1);
+            glowDisc(ctx, dx, 860, 520, look === 1 ? light : '#fff1c1', 0.75);
+            if (look !== 1) mandala(ctx, dx, 860, look === 3 ? 300 : 360, 0.6, light, 0.55, 1);
             if (D()) {
-                if (d) D().draw(ctx, d, dx, GY + 20, 740, { t: 0.7, float: false });
+                if (d) D().draw(ctx, d, dx, GY + 20, look === 2 ? 790 : 740, { t: 0.7, float: false });
                 if (hm) {
-                    D().draw(ctx, hm, 240, GY + 20, 520, { t: 0.7, float: false, aura: false });
-                    bubble(ctx, '?', 330, GY + 20 - headTop(hm, 520), 1, { think: true, minY: 640 });
+                    D().draw(ctx, hm, hx, GY + 20, hh, { t: 0.7, float: false, aura: false });
+                    bubble(ctx, '?', hx + (hx < 540 ? 90 : -90), GY + 20 - headTop(hm, hh), 1, { think: true, minY: 640 });
                 }
             }
-            // Sawaal — peela, moti kaali kinari, sunehri chamak
+            // Sawaal ka box — har look ki apni shaili
             const q = K.str(it.question_hook).trim() || K.str(it.title);
+            const dark = mix(th.sky[1], '#000000', 0.35);
             ctx.save();
-            ctx.fillStyle = 'rgba(12,6,18,0.78)'; ctx.beginPath(); ctx.roundRect(50, 255, 980, 345, 50); ctx.fill();
-            ctx.strokeStyle = acc; ctx.lineWidth = 7; ctx.stroke();
+            if (look === 2) {
+                ctx.fillStyle = 'rgba(8,5,14,0.72)'; ctx.fillRect(0, 262, W, 336);
+                ctx.fillStyle = acc; ctx.fillRect(0, 256, W, 9); ctx.fillRect(0, 595, W, 9);
+            } else {
+                ctx.fillStyle = look === 1 ? rgba(dark, 0.88) : 'rgba(12,6,18,0.8)';
+                ctx.beginPath(); ctx.roundRect(50, 255, 980, 345, look === 3 ? 26 : 50); ctx.fill();
+                ctx.strokeStyle = acc; ctx.lineWidth = 7; ctx.stroke();
+                if (look === 3) { ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(68, 273, 944, 309, 16); ctx.stroke(); }
+            }
             ctx.restore();
-            textBox(ctx, q, 540, 438, 900, 290, 112, '#ffe14a', { minSize: 54, shadow: 'rgba(255,150,30,0.85)' });
-            pill(ctx, word('secret', it.lang), 540, 258, { bg: '#d4202f', fg: '#ffffff', border: '#ffd36b', size: 44, padX: 40 });
+            const qStyle = [
+                ['#ffe14a', 'rgba(255,150,30,0.85)'],
+                ['#ffffff', rgba(acc, 0.9)],
+                [mix(acc, '#ffffff', 0.25), 'rgba(0,0,0,0.85)'],
+                ['#ffffff', rgba(acc, 0.85)],
+            ][look];
+            textBox(ctx, q, 540, 438, 900, 290, 112, qStyle[0], { minSize: 54, shadow: qStyle[1] });
+            const sec = [
+                { bg: '#d4202f', fg: '#ffffff', border: '#ffd36b' },
+                { bg: acc, fg: '#2a1406', border: '#ffffff' },
+                { bg: '#ffffff', fg: '#b8121f', border: acc },
+                { bg: dark, fg: acc, border: acc },
+            ][look];
+            pill(ctx, word('secret', it.lang), 540, 258, Object.assign({ size: 44, padX: 40 }, sec));
             const hook = K.str(it.hook).trim();
-            if (hook) pill(ctx, hook + ' 👇', 540, 1400, { bg: '#b8121f', fg: '#ffffff', border: '#ffd36b', size: 50, padX: 44 });
+            const hookBg = ['#b8121f', dark, 'rgba(10,8,14,0.9)', mix(th.sky[2], '#000000', 0.4)][look];
+            if (hook) pill(ctx, hook + ' 👇', 540, 1400, { bg: hookBg, fg: '#ffffff', border: look === 0 ? '#ffd36b' : acc, size: 50, padX: 44 });
         },
     };
 };

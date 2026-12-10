@@ -538,21 +538,25 @@ class YoutubeService
             return null;
         }
 
-        $tts = new GeminiTtsService();
-        if (! $tts->isConfigured()) {
-            return null;
-        }
+        $uid = $this->settingsUserId ?? $card->part?->story?->user_id;
 
-        try {
-            $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
-            $lang  = $card->part?->story?->language ?: 'hindi';
+        return \App\Support\GeminiClient::withUser($uid, function () use ($card) {
+            $tts = new GeminiTtsService();
+            if (! $tts->isConfigured()) {
+                return null;
+            }
 
-            return $tts->speak($card->text, $voice, $this->voiceStyle($card), $lang);
-        } catch (\Throwable $e) {
-            Log::warning('YT voice-over skip', ['card' => $card->id, 'error' => $e->getMessage()]);
+            try {
+                $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
+                $lang  = $card->part?->story?->language ?: 'hindi';
 
-            return null; // voice fail → chup-chaap music/silent par gir jao
-        }
+                return $tts->speak($card->text, $voice, $this->voiceStyle($card), $lang);
+            } catch (\Throwable $e) {
+                Log::warning('YT voice-over skip', ['card' => $card->id, 'error' => $e->getMessage()]);
+
+                return null; // voice fail → chup-chaap music/silent par gir jao
+            }
+        });
     }
 
     protected function ttsMode(): string
@@ -1189,7 +1193,11 @@ class YoutubeService
 
         // ---- Voice-over (groups: [intro], [1,2,3], [4,5,6], …; aakhri frame bina voice) ----
         $voices = []; // [[absWav, firstIndex], …]
-        if ($this->ttsMode() !== 'music' && (new GeminiTtsService())->isConfigured()) {
+        $uid = $this->settingsUserId ?? $story?->user_id;
+        \App\Support\GeminiClient::withUser($uid, function () use (&$voices, &$durs, $n, $cards, $kindOf, $disk, $story, $part) {
+            if ($this->ttsMode() === 'music' || ! (new GeminiTtsService())->isConfigured()) {
+                return;
+            }
             // Intro + (special frame ho to wo bhi) ek call me, baaki 3-3 — 15 frames par bhi 5 calls
             $middle = range(1, $n - 2);
             $groups = [count($middle) % 3 === 1 ? [0, array_shift($middle)] : [0]];
@@ -1219,7 +1227,7 @@ class YoutubeService
                 Log::warning('Weekly video voice fail — sirf music', ['part' => $part->id, 'error' => $e->getMessage()]);
                 $voices = [];
             }
-        }
+        });
         $withVoice = $voices !== [];
 
         // Har frame kab shuru hota hai

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\InstagramService;
+use App\Support\GeminiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,24 @@ class SettingsController extends Controller
 {
     public function index()
     {
-        return view('admin.settings.index', ['user' => Auth::user()]);
+        $uid      = Auth::id();
+        $userKeys = GeminiClient::userKeys($uid);
+        $envKeys  = GeminiClient::envKeys();
+
+        $cfUserAccount = trim((string) Setting::getFor($uid, 'cf_account_id', ''));
+        $cfUserToken   = trim((string) Setting::getFor($uid, 'cf_api_token', ''));
+        $cfHasUser     = $cfUserAccount !== '' && $cfUserToken !== '';
+        $cfHasEnv      = filled(config('services.cloudflare.account_id')) && filled(config('services.cloudflare.token'));
+
+        return view('admin.settings.index', [
+            'user'           => Auth::user(),
+            'geminiSource'   => GeminiClient::source($uid),
+            'geminiUserMask' => GeminiClient::maskedList($userKeys),
+            'geminiEnvCount' => count($envKeys),
+            'cfSource'       => $cfHasUser ? 'user' : ($cfHasEnv ? 'env' : 'none'),
+            'cfAccountMask'  => $cfHasUser ? Setting::mask($cfUserAccount) : null,
+            'cfTokenMask'    => $cfHasUser ? Setting::mask($cfUserToken) : null,
+        ]);
     }
 
     /**
@@ -91,6 +109,60 @@ class SettingsController extends Controller
         Setting::putFor(Auth::id(), 'quiz_caption', $caption);
 
         return back()->with('success', 'Quiz caption save ho gaya! 🎯');
+    }
+
+    /**
+     * Per-user Gemini API keys (single ya comma/newline-separated).
+     * Khaali / Clear karne par `.env` fallback use hota hai.
+     */
+    public function updateGeminiKeys(Request $request)
+    {
+        $uid = Auth::id();
+
+        if ($request->boolean('clear')) {
+            Setting::removeFor($uid, 'gemini_api_key');
+
+            return back()->with('success', 'Gemini keys hata di gayi — ab .env ki default key use hogi.');
+        }
+
+        $data = $request->validate([
+            'gemini_api_key' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $keys = GeminiClient::parseKeys($data['gemini_api_key'] ?? '');
+        if ($keys === []) {
+            return back()->with('error', 'Kam se kam ek Gemini API key daalo (ya Reset button dabao).');
+        }
+
+        Setting::putFor($uid, 'gemini_api_key', implode(',', $keys));
+
+        return back()->with('success', count($keys) . ' Gemini API key(s) save ho gayi! 🤖');
+    }
+
+    /**
+     * Per-user Cloudflare Workers AI credentials (AI Cover Images ke liye).
+     * Khaali / Clear karne par `.env` fallback use hota hai.
+     */
+    public function updateCloudflare(Request $request)
+    {
+        $uid = Auth::id();
+
+        if ($request->boolean('clear')) {
+            Setting::removeFor($uid, 'cf_account_id');
+            Setting::removeFor($uid, 'cf_api_token');
+
+            return back()->with('success', 'Cloudflare keys hata di gayi — ab .env default use hoga.');
+        }
+
+        $data = $request->validate([
+            'cf_account_id' => ['required', 'string', 'max:120'],
+            'cf_api_token'  => ['required', 'string', 'max:500'],
+        ]);
+
+        Setting::putFor($uid, 'cf_account_id', trim($data['cf_account_id']));
+        Setting::putFor($uid, 'cf_api_token', trim($data['cf_api_token']));
+
+        return back()->with('success', 'Cloudflare Workers AI credentials save ho gaye! ☁️');
     }
 
     /**

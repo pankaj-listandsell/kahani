@@ -106,7 +106,7 @@ class InstagramController extends Controller
             'ig_rashi_dm_template'          => Setting::get('ig_rashi_dm_template', InstagramWebhookController::DEFAULT_RASHI_DMS),
             'tts_audio_mode'         => Setting::get('tts_audio_mode', 'music'),
             'tts_voice'              => Setting::get('tts_voice', 'Kore'),
-            'tts_configured'         => filled(config('services.gemini.key')),
+            'tts_configured'         => \App\Support\GeminiClient::hasKeys(),
         ];
 
         // Link OFF hai aur saved reply ki saari lines me link hai → wo skip hongi; box me

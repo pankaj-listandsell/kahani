@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
+use App\Support\GeminiClient;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -23,7 +23,7 @@ class GeminiTtsService
 
     public function isConfigured(): bool
     {
-        return filled(config('services.gemini.key'));
+        return GeminiClient::hasKeys();
     }
 
     /**
@@ -62,7 +62,7 @@ class GeminiTtsService
             throw new \RuntimeException('Voice ke liye text khaali hai.');
         }
         if (! $this->isConfigured()) {
-            throw new \RuntimeException('Gemini API key set nahi (.env GEMINI_API_KEY).');
+            throw new \RuntimeException('Gemini API key set nahi (Settings ya .env GEMINI_API_KEY me daalo).');
         }
 
         $voice = $voice ?: (string) config('services.gemini.tts_voice', 'Kore');
@@ -113,32 +113,23 @@ class GeminiTtsService
     protected function fetchPcm(string $text, string $voice, string $instruction): string
     {
         $model = (string) config('services.gemini.tts_model', 'gemini-2.5-flash-preview-tts');
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
-        $response = Http::timeout(120)
-            ->retry(2, 2000, throw: false)
-            ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-            ->post($url, [
-                'contents' => [[
-                    'parts' => [[
-                        // Style instruction + text
-                        'text' => $instruction . "\n\n" . $text,
-                    ]],
+        $response = GeminiClient::generateContent($model, [
+            'contents' => [[
+                'parts' => [[
+                    // Style instruction + text
+                    'text' => $instruction . "\n\n" . $text,
                 ]],
-                'generationConfig' => [
-                    'responseModalities' => ['AUDIO'],
-                    'speechConfig' => [
-                        'voiceConfig' => [
-                            'prebuiltVoiceConfig' => ['voiceName' => $voice],
-                        ],
+            ]],
+            'generationConfig' => [
+                'responseModalities' => ['AUDIO'],
+                'speechConfig' => [
+                    'voiceConfig' => [
+                        'prebuiltVoiceConfig' => ['voiceName' => $voice],
                     ],
                 ],
-            ]);
-
-        if (! $response->successful()) {
-            Log::error('Gemini TTS failed', ['status' => $response->status(), 'body' => $response->json() ?: $response->body()]);
-            throw new \RuntimeException($response->json('error.message') ?? ('Gemini TTS error (HTTP ' . $response->status() . ').'));
-        }
+            ],
+        ], 120, ['stripThinkingOnNon25' => false]);
 
         $b64 = $response->json('candidates.0.content.parts.0.inlineData.data');
         if (! $b64) {

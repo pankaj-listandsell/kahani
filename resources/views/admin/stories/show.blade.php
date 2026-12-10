@@ -56,6 +56,25 @@
                 </button>
             </form>
 
+            {{-- AI se 9:16 Cover Image banao (Cloudflare Workers AI + Pollinations fallback) --}}
+            @if (Route::has('admin.stories.cover.generate'))
+                <div class="border-t border-slate-100 pt-4"
+                     id="coverAi"
+                     data-generate="{{ route('admin.stories.cover.generate', $story) }}">
+                    <label class="block text-sm font-medium mb-1">✨ Ya AI se 9:16 Cover Image banao</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="aiCoverPrompt" maxlength="500"
+                               placeholder="Prompt (khaali chhodo to kahani ke title se khud scene banega)"
+                               class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <button type="button" id="aiCoverGo"
+                                class="bg-violet-600 hover:bg-violet-700 text-white font-medium rounded-lg px-4 py-2 text-sm shrink-0">
+                            ✨ AI Cover Banao
+                        </button>
+                    </div>
+                    <p id="aiCoverMsg" class="text-xs text-slate-500 mt-1.5"></p>
+                </div>
+            @endif
+
             {{-- Pixabay se free cover photo --}}
             <div class="border-t border-slate-100 pt-4"
                  id="coverPix"
@@ -128,6 +147,36 @@
         msg.textContent = d.ok ? '✅ Cover set ho gaya!' : '⚠ ' + (d.error || 'Fail');
         if (d.ok) setTimeout(() => window.location.reload(), 700);
     });
+
+    const aiBox = document.getElementById('coverAi');
+    if (aiBox) {
+        const aiBtn = document.getElementById('aiCoverGo');
+        const aiInput = document.getElementById('aiCoverPrompt');
+        const aiMsg = document.getElementById('aiCoverMsg');
+
+        async function genCover() {
+            aiBtn.disabled = true;
+            aiBtn.textContent = '⏳ Ban raha hai…';
+            aiMsg.textContent = '🎨 AI 9:16 cover image bana raha hai (5–15 sec)…';
+            try {
+                const d = await post(aiBox.dataset.generate, { prompt: aiInput.value.trim() });
+                if (!d.ok) {
+                    aiMsg.textContent = '⚠ ' + (d.error || 'Fail');
+                    return;
+                }
+                aiMsg.textContent = `✅ Cover ban gaya (${d.provider === 'cloudflare' ? 'Cloudflare Flux' : 'Pollinations'})!`;
+                setTimeout(() => window.location.reload(), 600);
+            } catch (e) {
+                aiMsg.textContent = '⚠ Network error — dobara try karo.';
+            } finally {
+                aiBtn.disabled = false;
+                aiBtn.textContent = '✨ AI Cover Banao';
+            }
+        }
+
+        aiBtn.addEventListener('click', genCover);
+        aiInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); genCover(); } });
+    }
 })();
 </script>
 @endpush

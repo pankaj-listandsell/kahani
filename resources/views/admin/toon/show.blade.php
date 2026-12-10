@@ -63,8 +63,12 @@
                             <span class="{{ $card->isFbPosted() ? '' : 'opacity-25 grayscale' }}" title="Facebook">📘</span>
                         </div>
                         @if ($mp4)
-                            <a href="{{ asset('storage/' . $mp4) }}" download
-                               class="block text-center text-[11px] text-purple-600 hover:underline mt-2 font-medium">⬇ Video</a>
+                            <div class="flex items-center justify-center gap-3 mt-2 text-[11px] font-medium text-purple-600">
+                                <a href="{{ asset('storage/' . $mp4) }}" download class="hover:underline">⬇ Video</a>
+                                @if ($card->image_path)
+                                    <a href="{{ asset('storage/' . $card->image_path) }}" download class="hover:underline">⬇ Cover</a>
+                                @endif
+                            </div>
                         @endif
                         <button type="button" onclick="if(confirm('Ye card delete karein?')) document.getElementById('card-del-{{ $card->id }}').submit();"
                                 class="w-full text-[11px] text-red-600 hover:bg-red-50 rounded px-2 py-1 mt-1 font-semibold">

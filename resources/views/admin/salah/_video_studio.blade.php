@@ -89,7 +89,12 @@ window.SalahVideoStudio = function ({ kind, voiceUrl, videoUrl, lang, brand }) {
         step('💾 Awaaz jod kar save ho raha hai…');
         const fd = new FormData();
         fd.append('video', blob, `${kind}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
-        fd.append('cover', v.cover(tm));
+        // 🖼 Video ka thumbnail: sirf icon + text, har video ka design alag (CoverKit) — card ki tasveer wahi purani
+        const t0 = item.title || item.question || '';
+        const icons = kind === 'romance' ? ['💕', '💌', '🌹', '💞'] : ['💡', '🧠', '🤝', '🌱'];
+        fd.append('cover', window.CoverKit
+            ? CoverKit.dataUrl({ title: t0, sub: item.takeaway || '', tag: item.part ? (item.part + (item.total ? '/' + item.total : '')) : '', icon: icons[t0.length % icons.length], seed: t0 + kind })
+            : v.cover(tm));
         if (item._voice) { fd.append('audio', item._voice.audio); fd.append('lead', V.LEAD); }
         fd.append('duration', total.toFixed(2));
         return post(videoUrl.replace('__ID__', cardId), fd);

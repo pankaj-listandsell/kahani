@@ -54,23 +54,25 @@ class PostCardJob implements ShouldQueue, ShouldBeUnique
         $userId = $card->part?->story?->user_id;
 
         try {
-            if ($this->platform === 'fb') {
-                if ($card->isFbPosted()) {
-                    return;
-                }
-                // FB ne is user par rate-limit lagaya hai — baaki cards mat bhejo (block badhega)
-                if (Cache::has("fb_rate_limited.{$userId}")) {
-                    Log::info('PostCardJob: FB rate-limit — card skip', ['card' => $card->id]);
+            \App\Support\GeminiClient::withUser($userId, function () use ($card, $userId, $instagram, $facebook) {
+                if ($this->platform === 'fb') {
+                    if ($card->isFbPosted()) {
+                        return;
+                    }
+                    // FB ne is user par rate-limit lagaya hai — baaki cards mat bhejo (block badhega)
+                    if (Cache::has("fb_rate_limited.{$userId}")) {
+                        Log::info('PostCardJob: FB rate-limit — card skip', ['card' => $card->id]);
 
-                    return;
+                        return;
+                    }
+                    $this->type === 'reel' ? $facebook->postReel($card) : $facebook->postPhoto($card);
+                } else {
+                    if ($card->isPosted()) {
+                        return;
+                    }
+                    $this->type === 'reel' ? $instagram->postReel($card) : $instagram->postCard($card);
                 }
-                $this->type === 'reel' ? $facebook->postReel($card) : $facebook->postPhoto($card);
-            } else {
-                if ($card->isPosted()) {
-                    return;
-                }
-                $this->type === 'reel' ? $instagram->postReel($card) : $instagram->postCard($card);
-            }
+            });
 
             Log::info('PostCardJob: posted', ['card' => $card->id, 'platform' => $this->platform, 'type' => $this->type]);
         } catch (FacebookRateLimitException $e) {

@@ -148,7 +148,14 @@ class GrowthController extends Controller
             ]];
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, [],
                 ReelMusic::path($userId, 'ig_reel_music')); // music awaaz ke neeche apne aap dabta hai
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                $data['title'],
+                $data['text'],
+                $userId,
+                $cover['binary'],
+                'growth',
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => $userId, 'type' => GrowthTips::TYPE, 'language' => $lang],
@@ -180,10 +187,12 @@ class GrowthController extends Controller
             }
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.growth.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.growth.show', $story),
             ]);
         } catch (\Throwable $e) {
             $disk->delete([$mp4, $jpg]);

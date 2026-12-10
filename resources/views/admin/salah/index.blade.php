@@ -165,6 +165,7 @@
 
 @push('scripts')
 @include('admin.partials._canvas_kit')
+@include('admin.partials._cover_kit')
 @include('admin.partials._category_multi')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')

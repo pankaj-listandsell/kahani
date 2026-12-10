@@ -945,21 +945,25 @@ class InstagramService
             return null;
         }
 
-        $tts = new GeminiTtsService();
-        if (! $tts->isConfigured()) {
-            return null;
-        }
+        $uid = $this->settingsUserId ?? $card->part?->story?->user_id;
 
-        try {
-            $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
-            $lang  = $card->part?->story?->language ?: 'hindi';
+        return \App\Support\GeminiClient::withUser($uid, function () use ($card) {
+            $tts = new GeminiTtsService();
+            if (! $tts->isConfigured()) {
+                return null;
+            }
 
-            return $tts->speak($card->text, $voice, $this->voiceStyle($card), $lang);
-        } catch (\Throwable $e) {
-            Log::warning('IG voice-over skip', ['card' => $card->id, 'error' => $e->getMessage()]);
+            try {
+                $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
+                $lang  = $card->part?->story?->language ?: 'hindi';
 
-            return null;
-        }
+                return $tts->speak($card->text, $voice, $this->voiceStyle($card), $lang);
+            } catch (\Throwable $e) {
+                Log::warning('IG voice-over skip', ['card' => $card->id, 'error' => $e->getMessage()]);
+
+                return null;
+            }
+        });
     }
 
     /** Float ko locale-safe ffmpeg string me. */

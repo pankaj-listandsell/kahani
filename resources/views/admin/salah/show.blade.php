@@ -74,6 +74,10 @@
                         @if ($prebuilt)
                             <a href="{{ asset('storage/' . $prebuilt) }}" download
                                class="block mt-2 text-center text-[11px] bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold rounded px-2 py-1.5">⬇ Video (MP4)</a>
+                            @if ($card->image_path)
+                                <a href="{{ asset('storage/' . $card->image_path) }}" download
+                                   class="block text-center text-[11px] text-fuchsia-600 hover:underline mt-1 font-medium">⬇ Cover</a>
+                            @endif
                         @else
                         <button type="button"
                                 class="gen-reel mt-2 w-full text-[11px] bg-amber-600 hover:bg-amber-700 text-white font-bold rounded px-2 py-1.5"

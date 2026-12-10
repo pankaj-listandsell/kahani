@@ -139,12 +139,86 @@ window.KundliEngine = (function () {
     }
 
     // ---------- Drawing primitives ----------
+    // 🎨 Har rashi ka apna look — Facebook ko har video alag dikhe (rang, tattva pattern, cover layout).
+    //   bg   = video ka halka background (text gehra hi rahe) · cov = cover ka gradient (dark → safed/halka text)
+    //   tattva: agni (jwala) · prithvi (patte) · vayu (hawa) · jal (lehrein) · layout = cover ka dhaancha 0-3
+    const LOOKS = [
+        { bg: ['#fff3ee', '#fbe2d8', '#f0c6b6'], cov: ['#3a0a0a', '#b3261e'], dark: true,  acc: '#ffb703', orb: ['#fff1c4', '#ff7b39', '#b3261e'], ink: '#fff6e6', layout: 0, deep: '#5a1410', hot: '#c2410c' }, // Mesh
+        { bg: ['#f3f9ee', '#e3efd6', '#c9dfb5'], cov: ['#f6fcec', '#b9dd9a'], dark: false, acc: '#2f7d4f', orb: ['#ffffff', '#7cc47f', '#2f7d4f'], ink: '#1f4d2e', layout: 1, deep: '#1f4d2e', hot: '#2f7d4f' }, // Vrishabh
+        { bg: ['#f2f5ff', '#e0e7fb', '#c6d2f2'], cov: ['#0c1a4a', '#3c64c8'], dark: true,  acc: '#ffd23f', orb: ['#ffffff', '#8fb3ff', '#3c64c8'], ink: '#ffffff', layout: 2, deep: '#13235e', hot: '#3c64c8' }, // Mithun
+        { bg: ['#effbfa', '#d8f1ef', '#b4e0dc'], cov: ['#effdfb', '#8fd6cf'], dark: false, acc: '#0f766e', orb: ['#ffffff', '#dfe7f7', '#8ea3cf'], ink: '#0b4f4a', layout: 3, deep: '#0b4f4a', hot: '#0f766e' }, // Kark
+        { bg: ['#fff8e8', '#fdebc8', '#f6d79a'], cov: ['#2b1200', '#d97706'], dark: true,  acc: '#fde68a', orb: ['#fff3c4', '#f2b632', '#c9831a'], ink: '#fff4d6', layout: 1, deep: '#5b2c00', hot: '#d97706' }, // Simha
+        { bg: ['#fbf6ec', '#f4ecdd', '#e8dbc3'], cov: ['#fbf7ee', '#d9c7a1'], dark: false, acc: '#8a5a14', orb: ['#ffffff', '#a3c97a', '#5a7d2a'], ink: '#5b3a1e', layout: 2, deep: '#5b3a1e', hot: '#c2410c' }, // Kanya
+        { bg: ['#fcf2fc', '#f2dff2', '#e2c2e2'], cov: ['#2a0f3a', '#a24ea8'], dark: true,  acc: '#ffd1f0', orb: ['#ffffff', '#f08ccf', '#a24ea8'], ink: '#ffffff', layout: 3, deep: '#4a1656', hot: '#a24ea8' }, // Tula
+        { bg: ['#f8eff4', '#ecd9e3', '#d9b9c9'], cov: ['#0a0a1f', '#5b1a3a'], dark: true,  acc: '#ff4d6d', orb: ['#ffd6de', '#e0445e', '#5b1a3a'], ink: '#ffffff', layout: 0, deep: '#4a0f26', hot: '#be123c' }, // Vrishchik
+        { bg: ['#fff6ec', '#fde5cc', '#f5c99c'], cov: ['#fff6e8', '#ffc58a'], dark: false, acc: '#c2410c', orb: ['#fff3c4', '#f59e0b', '#b45309'], ink: '#7c2d12', layout: 2, deep: '#7c2d12', hot: '#c2410c' }, // Dhanu
+        { bg: ['#f2f5f0', '#e1e7dc', '#c6d1bf'], cov: ['#0f1a14', '#3d5a3a'], dark: true,  acc: '#d4b26a', orb: ['#f5f0dc', '#b6c2a2', '#3d5a3a'], ink: '#f5ecd2', layout: 3, deep: '#1f3320', hot: '#4d7c0f' }, // Makar
+        { bg: ['#f0f9ff', '#dcefff', '#bcdcf5'], cov: ['#eef9ff', '#9fd8f5'], dark: false, acc: '#0369a1', orb: ['#ffffff', '#5ec8ff', '#0369a1'], ink: '#0c3a5e', layout: 0, deep: '#0c3a5e', hot: '#0369a1' }, // Kumbh
+        { bg: ['#edfbff', '#d3f2fa', '#acdfee'], cov: ['#041a2e', '#0e7490'], dark: true,  acc: '#7dd3fc', orb: ['#e0fbff', '#38bdf8', '#0e7490'], ink: '#ecfeff', layout: 1, deep: '#083344', hot: '#0e7490' }, // Meen
+    ];
+    const lookOf = it => LOOKS[((+it.rashi_idx || 0) % 12 + 12) % 12];
+    // Video ke andar bhi rashi ke rang: C (title, tareekh, kundli) har frame se pehle us rashi ka
+    const C0 = Object.assign({}, C);
+    const mixHex = (a, b, k) => { const p = h => [1, 3, 5].map(j => parseInt(h.slice(j, j + 2), 16)); const A = p(a), B = p(b); return "#" + A.map((v, j) => Math.round(v + (B[j] - v) * k).toString(16).padStart(2, "0")).join(""); };
+    let chartStyle = 0;
+    function usePalette(it) {
+        if (!it || it.rashi_idx === undefined) { Object.assign(C, C0); chartStyle = 0; return; }
+        const lk = lookOf(it);
+        Object.assign(C, {
+            bg: lk.bg[1], bgHi: lk.bg[0], bgLo: lk.bg[2], ink: lk.deep, brown: lk.deep, orange: lk.hot,
+            line: mixHex(lk.deep, "#ffffff", 0.4), frame: mixHex(lk.hot, "#ffffff", 0.45), chart: mixHex(lk.bg[0], "#ffffff", 0.6),
+            num: mixHex(lk.deep, "#ffffff", 0.5), mutedText: mixHex(lk.deep, "#ffffff", 0.45), muted: mixHex(lk.deep, "#ffffff", 0.65),
+        });
+        chartStyle = lk.layout;
+    }
+    const tattvaOf = it => ['fire', 'earth', 'air', 'water'][((+it.rashi_idx || 0) % 4 + 4) % 4];
+    /** Tattva ka halka pattern (a = gehrai). t = samay (video me dheere chale). */
+    function tattvaPattern(ctx, it, color, a, t = 0) {
+        ctx.save();
+        ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        const kind = tattvaOf(it);
+        if (kind === 'fire') {           // upar uthti jwala
+            for (let i = 0; i < 9; i++) {
+                const x = 60 + i * 120, base = H + 40, hgt = 260 + (i % 3) * 90, sw = Math.sin(t * 2 + i) * 18;
+                ctx.beginPath(); ctx.moveTo(x - 50, base);
+                ctx.quadraticCurveTo(x - 60 + sw, base - hgt * 0.5, x + sw, base - hgt);
+                ctx.quadraticCurveTo(x + 60 + sw, base - hgt * 0.5, x + 50, base); ctx.fill();
+            }
+        } else if (kind === 'earth') {   // patton ki jaali
+            for (let r = 0; r < 9; r++) for (let c = 0; c < 6; c++) {
+                const x = c * 200 + (r % 2) * 100, y = r * 230 + 60;
+                ctx.save(); ctx.translate(x, y); ctx.rotate((r + c) % 2 ? 0.7 : -0.7);
+                ctx.beginPath(); ctx.ellipse(0, 0, 22, 48, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(0, 44); ctx.stroke();
+                ctx.restore();
+            }
+        } else if (kind === 'air') {     // hawa ke ghumaav
+            for (let r = 0; r < 8; r++) {
+                const y = 140 + r * 240, off = ((t * 40) + r * 90) % 300;
+                ctx.beginPath();
+                for (let x = -300 + off; x < W + 300; x += 10) ctx.lineTo(x, y + Math.sin(x / 70) * 22);
+                ctx.stroke();
+                ctx.beginPath(); ctx.arc(160 + (r * 330) % 900, y - 50, 34, Math.PI * 0.2, Math.PI * 1.7); ctx.stroke();
+            }
+        } else {                         // paani ki lehrein
+            for (let r = 0; r < 14; r++) {
+                const y = 80 + r * 140, off = Math.sin(t + r) * 30;
+                ctx.beginPath();
+                for (let x = -40; x <= W + 40; x += 80) ctx.arc(x + off + (r % 2) * 40, y, 40, Math.PI, 0);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+
     const noiseCache = new WeakMap();
-    function background(ctx) {
+    function background(ctx, it = null, t = 0) {
+        const bg = it ? lookOf(it).bg : [C.bgHi, C.bg, C.bgLo];
         const g = ctx.createRadialGradient(W / 2, H * 0.42, 120, W / 2, H * 0.45, H * 0.75);
-        g.addColorStop(0, C.bgHi); g.addColorStop(0.6, C.bg); g.addColorStop(1, C.bgLo);
+        g.addColorStop(0, bg[0]); g.addColorStop(0.6, bg[1]); g.addColorStop(1, bg[2]);
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
+        if (it) tattvaPattern(ctx, it, bg[2], 0.35, t);
         // Kagaz jaisa halka daana (har canvas ke liye ek baar banta hai)
         let pat = noiseCache.get(ctx);
         if (!pat) {
@@ -168,17 +242,24 @@ window.KundliEngine = (function () {
         ctx.save();
         ctx.globalAlpha *= clamp(prog * 3);
         // Bahar ka double frame + kone ke chhote heere
+        // Frame ka style rashi ke hisaab se: 0 = dohra + heere · 1 = gol kone · 2 = moti rangeen kinari · 3 = bindu + kone ke gole
         ctx.fillStyle = C.chart;
-        ctx.shadowColor = 'rgba(90,60,20,0.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
-        ctx.fillRect(X0 - 16, Y0 - 16, S + 32, S + 32);
+        ctx.shadowColor = 'rgba(60,40,20,0.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+        ctx.beginPath(); ctx.roundRect(X0 - 16, Y0 - 16, S + 32, S + 32, chartStyle === 1 ? 34 : 0); ctx.fill();
         ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = C.frame; ctx.lineWidth = 3;
-        ctx.strokeRect(X0 - 16, Y0 - 16, S + 32, S + 32);
+        if (chartStyle === 2) { ctx.strokeStyle = C.orange; ctx.lineWidth = 12; ctx.strokeRect(X0 - 22, Y0 - 22, S + 44, S + 44); }
+        else if (chartStyle === 3) { ctx.setLineDash([4, 14]); ctx.lineCap = 'round'; ctx.strokeStyle = C.frame; ctx.lineWidth = 6; ctx.strokeRect(X0 - 16, Y0 - 16, S + 32, S + 32); ctx.setLineDash([]); }
+        else { ctx.strokeStyle = C.frame; ctx.lineWidth = chartStyle === 1 ? 5 : 3; ctx.beginPath(); ctx.roundRect(X0 - 16, Y0 - 16, S + 32, S + 32, chartStyle === 1 ? 34 : 0); ctx.stroke(); }
         ctx.strokeStyle = C.line; ctx.lineWidth = 2.5;
         ctx.strokeRect(X0, Y0, S, S);
         ctx.fillStyle = C.frame;
         [[X0 - 16, Y0 - 16], [X0 + S + 16, Y0 - 16], [X0 - 16, Y0 + S + 16], [X0 + S + 16, Y0 + S + 16]].forEach(([x, y]) => {
-            ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 9, y); ctx.closePath(); ctx.fill();
+            if (chartStyle === 1) return;
+            ctx.beginPath();
+            if (chartStyle === 3) ctx.arc(x, y, 12, 0, Math.PI * 2);
+            else if (chartStyle === 2) { ctx.fillStyle = C.orange; ctx.rect(x - 14, y - 14, 28, 28); }
+            else { ctx.moveTo(x, y - 9); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 9, y); ctx.closePath(); }
+            ctx.fill();
         });
         ctx.restore();
 
@@ -829,7 +910,8 @@ window.KundliEngine = (function () {
 
     /** Ek frame: t (sec) par poora drawing (ctx pehle se 1080×1920 scale par). */
     function frame(ctx, it, timing, t, { subtitles = true } = {}) {
-        background(ctx);
+        usePalette(it);
+        background(ctx, it, t);
         const segs = segments(it), st = timing.starts;
         let seg = 0;
         for (let i = 0; i < st.length; i++) if (t >= st[i]) seg = i;
@@ -857,78 +939,153 @@ window.KundliEngine = (function () {
     const COVER_LEAD = 1.0;
     const ZODIAC = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
 
+    // Har rashi ka cover alag: rang (LOOKS), tattva pattern, aur 4 bilkul alag dhaanche (layout) —
+    //   0 = Classic: chinh upar, naam, gold rank patti, chhoti kundli
+    //   1 = Split:   chinh baayein + naam daayein, badi kundli
+    //   2 = Banner:  bada chinh + sitara, naam poori chaudai ki patti me, rank gol medal me (kundli nahi)
+    //   3 = Poster:  peeche bahut bada rank number, chinh heere ke frame me, poonch wali ribbon (kundli nahi)
     function drawCover(ctx, it) {
-        const Lx = L(it.lang);
-        background(ctx);
-        // Halki sunehri kirnein — thumbnail me nazar khinche
-        ctx.save();
-        ctx.translate(W / 2, 560);
-        for (let k = 0; k < 24; k++) {
-            ctx.rotate(Math.PI / 12);
-            ctx.fillStyle = k % 2 ? 'rgba(233,169,42,0.10)' : 'rgba(194,65,12,0.05)';
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-90, -1300); ctx.lineTo(90, -1300); ctx.closePath(); ctx.fill();
-        }
-        ctx.restore();
+        usePalette(it);
+        const Lx = L(it.lang), lk = lookOf(it), lay = lk.layout, sym = ZODIAC[it.rashi_idx] + '︎';
+        const TAU = Math.PI * 2;
+        // Rashi ke rang ka gradient + tattva pattern
+        const bgG = ctx.createLinearGradient(0, 0, 0, H);
+        bgG.addColorStop(0, lk.cov[0]); bgG.addColorStop(1, lk.cov[1]);
+        ctx.fillStyle = bgG; ctx.fillRect(0, 0, W, H);
+        tattvaPattern(ctx, it, lk.dark ? '#ffffff' : lk.acc, lk.dark ? 0.08 : 0.12, 0.5);
 
-        // Upar: "Tula Rashi · 2027"
-        pill(ctx, `${it.rashi_key} Rashi · ${api.YEAR}`, W / 2, 195, { bg: C.orange, size: 34, padX: 36 });
-
-        // Bada rashi chinh — sunehra gola
-        const cy = 440, r = 165;
-        ctx.save();
-        ctx.shadowColor = 'rgba(194,120,20,0.55)'; ctx.shadowBlur = 60;
-        const g = ctx.createRadialGradient(W / 2 - 50, cy - 60, 20, W / 2, cy, r);
-        g.addColorStop(0, '#fff3c4'); g.addColorStop(0.55, '#f2b632'); g.addColorStop(1, '#c9831a');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        ctx.save();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '190px "Segoe UI Symbol", "Noto Sans Symbols 2", serif';
-        ctx.fillText(ZODIAC[it.rashi_idx] + '\uFE0E', W / 2, cy + 10);
-        ctx.restore();
-
-        // Rashi naam (bahut bada, safed outline) + "Varshphal 2027"
-        const big = (text, y, size, min, color) => {
+        const gold = (x0, x1) => { const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#e9a92a'); g.addColorStop(0.5, '#fde68a'); g.addColorStop(1, '#e9a92a'); return g; };
+        const big = (text, x, y, maxW, size, min, color, stroke = lk.dark ? 'rgba(0,0,0,0.55)' : '#fffaf0') => {
             ctx.save();
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            const sz = K.fitOneLine(ctx, text, W - 100, size, min);
-            ctx.lineJoin = 'round'; ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = Math.round(sz / 7);
-            ctx.shadowColor = 'rgba(90,60,20,0.25)'; ctx.shadowBlur = 18;
-            ctx.strokeText(text, W / 2, y);
+            const sz = K.fitOneLine(ctx, text, maxW, size, min);
+            ctx.lineJoin = 'round'; ctx.strokeStyle = stroke; ctx.lineWidth = Math.round(sz / 7);
+            ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 18;
+            ctx.strokeText(text, x, y);
             ctx.shadowColor = 'transparent';
-            ctx.fillStyle = color; ctx.fillText(text, W / 2, y);
+            ctx.fillStyle = color; ctx.fillText(text, x, y);
             ctx.restore();
         };
-        big(Lx.title(it), 760, 150, 70, C.brown);
-        big(Lx.coverYear, 905, 112, 60, C.orange);
+        const orb = (ox, oy, r) => {
+            ctx.save();
+            ctx.shadowColor = lk.dark ? 'rgba(0,0,0,0.5)' : 'rgba(60,40,20,0.35)'; ctx.shadowBlur = 60;
+            const g = ctx.createRadialGradient(ox - r * 0.3, oy - r * 0.36, 20, ox, oy, r);
+            g.addColorStop(0, lk.orb[0]); g.addColorStop(0.55, lk.orb[1]); g.addColorStop(1, lk.orb[2]);
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, r, 0, TAU); ctx.fill();
+            ctx.restore();
+            ctx.save();
+            ctx.strokeStyle = lk.dark ? lk.acc : '#ffffff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(ox, oy, r, 0, TAU); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 6; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = `${Math.round(r * 1.15)}px "Segoe UI Symbol", "Noto Sans Symbols 2", serif`;
+            ctx.strokeText(sym, ox, oy + r * 0.06); ctx.fillText(sym, ox, oy + r * 0.06);
+            ctx.restore();
+        };
+        const rankPill = (y, w = 880) => {
+            ctx.save(); ctx.translate(W / 2, y);
+            ctx.fillStyle = gold(-w / 2, w / 2); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 20;
+            ctx.beginPath(); ctx.roundRect(-w / 2, -52, w, 104, 52); ctx.fill();
+            ctx.shadowColor = 'transparent'; ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const rt = Lx.rank(it.rank); K.fitOneLine(ctx, rt, w - 60, 50, 28); ctx.fillText(rt, 0, 4);
+            ctx.restore();
+        };
+        const kundli = (y, s) => {
+            ctx.save();
+            ctx.translate(W / 2, y); ctx.scale(s, s); ctx.translate(-W / 2, -(Y0 + S / 2));
+            chart(ctx, it, 1, 1);
+            highlight(ctx, 1, 'good', 0.6);
+            const m = layout(null).chandra;
+            token(ctx, 'chandra', m[0], m[1], 1.2, it.lang, 1);
+            ctx.restore();
+        };
+        const topPill = y => pill(ctx, `${it.rashi_key} Rashi · ${api.YEAR}`, W / 2, y,
+            { bg: lk.dark ? lk.acc : lk.ink, fg: lk.dark ? '#1a0d00' : '#ffffff', size: 34, padX: 36 });
 
-        // 🏆 Rank ribbon
-        ctx.save();
-        ctx.translate(W / 2, 1040);
-        const rg = ctx.createLinearGradient(-430, 0, 430, 0);
-        rg.addColorStop(0, '#e9a92a'); rg.addColorStop(0.5, '#fde68a'); rg.addColorStop(1, '#e9a92a');
-        ctx.fillStyle = rg; ctx.shadowColor = 'rgba(90,60,20,0.35)'; ctx.shadowBlur = 20;
-        ctx.beginPath(); ctx.roundRect(-440, -52, 880, 104, 52); ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const rt = Lx.rank(it.rank);
-        K.fitOneLine(ctx, rt, 820, 50, 28);
-        ctx.fillText(rt, 0, 4);
-        ctx.restore();
-
-        // Chhoti kundli (poori kundli ko 0.5 scale par) + Chandra
-        ctx.save();
-        ctx.translate(W / 2, 1238); ctx.scale(0.4, 0.4); ctx.translate(-W / 2, -(Y0 + S / 2));
-        chart(ctx, it, 1, 1);
-        highlight(ctx, 1, 'good', 0.6);
-        const m = layout(null).chandra;
-        token(ctx, 'chandra', m[0], m[1], 1.2, it.lang, 1);
-        ctx.restore();
+        if (lay === 0) {                       // ---------- Classic
+            ctx.save(); ctx.translate(W / 2, 440);
+            for (let k = 0; k < 24; k++) {
+                ctx.rotate(Math.PI / 12);
+                ctx.fillStyle = k % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.04)';
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-90, -1300); ctx.lineTo(90, -1300); ctx.closePath(); ctx.fill();
+            }
+            ctx.restore();
+            topPill(195);
+            orb(W / 2, 440, 165);
+            big(Lx.title(it), W / 2, 760, W - 100, 150, 56, lk.ink);
+            big(Lx.coverYear, W / 2, 905, W - 100, 112, 48, lk.acc);
+            rankPill(1040);
+            kundli(1238, 0.4);
+        } else if (lay === 1) {                // ---------- Split
+            ctx.save(); ctx.translate(285, 480);
+            for (let k = 0; k < 6; k++) { ctx.strokeStyle = lk.acc; ctx.globalAlpha = 0.35 - k * 0.05; ctx.lineWidth = 10 - k; ctx.beginPath(); ctx.arc(0, 0, 190 + k * 70, 0, TAU); ctx.stroke(); }
+            ctx.restore();
+            topPill(195);
+            orb(285, 480, 150);
+            big(Lx.title(it), 735, 430, 560, 120, 56, lk.ink);
+            big(Lx.coverYear, 735, 560, 560, 92, 48, lk.acc);
+            rankPill(760);
+            kundli(1095, 0.6);
+        } else if (lay === 2) {                // ---------- Banner + medal
+            const oy = 520, r = 175;
+            ctx.save(); ctx.translate(W / 2, oy); ctx.fillStyle = lk.acc; ctx.globalAlpha = 0.25; ctx.beginPath();
+            for (let k = 0; k < 24; k++) { const rr = k % 2 ? r + 60 : r + 220, a = (k / 24) * TAU; ctx.lineTo(Math.sin(a) * rr, -Math.cos(a) * rr); }
+            ctx.closePath(); ctx.fill(); ctx.restore();
+            topPill(185);
+            orb(W / 2, oy, r);
+            // Poori chaudai ki patti — naam iske andar
+            const by = 780, bh = 200;
+            ctx.save();
+            ctx.fillStyle = lk.dark ? 'rgba(0,0,0,0.5)' : lk.ink; ctx.fillRect(0, by, W, bh);
+            ctx.fillStyle = lk.dark ? lk.acc : gold(0, W); ctx.fillRect(0, by - 10, W, 14); ctx.fillRect(0, by + bh - 4, W, 14);
+            ctx.restore();
+            big(Lx.title(it), W / 2, by + bh / 2 + 4, W - 120, 140, 56, '#ffffff', 'rgba(0,0,0,0.45)');
+            big(Lx.coverYear, W / 2, 1090, W - 100, 116, 48, lk.acc);
+            // Gol medal: #rank
+            const mx = 860, my = 330, mr = 92;
+            ctx.save();
+            ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.moveTo(mx - 50, my + 40); ctx.lineTo(mx - 80, my + 170); ctx.lineTo(mx - 30, my + 140); ctx.lineTo(mx - 10, my + 180); ctx.lineTo(mx, my + 60); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(mx + 50, my + 40); ctx.lineTo(mx + 80, my + 170); ctx.lineTo(mx + 30, my + 140); ctx.lineTo(mx + 10, my + 180); ctx.lineTo(mx, my + 60); ctx.fill();
+            const mg = ctx.createRadialGradient(mx - 30, my - 30, 10, mx, my, mr);
+            mg.addColorStop(0, '#fff6c4'); mg.addColorStop(0.6, '#f2b632'); mg.addColorStop(1, '#b7791f');
+            ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 24;
+            ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(mx, my, mr - 12, 0, TAU); ctx.stroke();
+            ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = K.font(76);
+            ctx.fillText('#' + it.rank, mx, my + 4);
+            ctx.restore();
+            pill(ctx, Lx.rank(it.rank).replace(/^🏆\s*/, ''), W / 2, 1230, { bg: gold(-400, 400), fg: '#4a2a05', size: 40, padX: 40 });
+        } else {                               // ---------- Poster: bada number
+            ctx.save();
+            ctx.globalAlpha = lk.dark ? 0.16 : 0.13; ctx.fillStyle = lk.dark ? '#ffffff' : lk.ink;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = K.font(it.rank >= 10 ? 560 : 720);
+            ctx.fillText('#' + it.rank, W / 2, 620);
+            ctx.restore();
+            topPill(195);
+            // Heere (diamond) ka frame — kundli jaisa
+            const oy = 560;
+            ctx.save(); ctx.translate(W / 2, oy); ctx.rotate(Math.PI / 4);
+            ctx.strokeStyle = lk.acc; ctx.lineWidth = 10; ctx.strokeRect(-190, -190, 380, 380);
+            ctx.globalAlpha = 0.5; ctx.lineWidth = 4; ctx.strokeRect(-225, -225, 450, 450);
+            ctx.restore();
+            orb(W / 2, oy, 150);
+            big(Lx.title(it), W / 2, 930, W - 100, 150, 56, lk.ink);
+            big(Lx.coverYear, W / 2, 1070, W - 100, 108, 48, lk.acc);
+            // Poonch wali ribbon
+            const ry = 1225, rw = 820;
+            ctx.save(); ctx.translate(W / 2, ry);
+            ctx.fillStyle = '#9a3412';
+            [-1, 1].forEach(sd => { ctx.beginPath(); ctx.moveTo(sd * (rw / 2 - 30), -30); ctx.lineTo(sd * (rw / 2 + 60), -30); ctx.lineTo(sd * (rw / 2 + 25), 18); ctx.lineTo(sd * (rw / 2 + 60), 66); ctx.lineTo(sd * (rw / 2 - 30), 66); ctx.fill(); });
+            ctx.fillStyle = gold(-rw / 2, rw / 2); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16;
+            ctx.fillRect(-rw / 2, -50, rw, 96);
+            ctx.shadowColor = 'transparent'; ctx.fillStyle = '#4a2a05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const rt = Lx.rank(it.rank); K.fitOneLine(ctx, rt, rw - 60, 46, 26); ctx.fillText(rt, 0, 0);
+            ctx.restore();
+        }
 
         // Neeche sawaal — 1420 par: Reels ke caption ke upar, aur profile grid (3:4) me bhi dikhe
         // Har rashi ka apna hook (AI, ganit ke strongest scenes se) — na ho to aam sawaal
-        pill(ctx, K.str(it.hook).trim() ? K.str(it.hook).trim() + ' 👇' : Lx.coverHook, W / 2, 1420, { bg: C.brown, size: 42, padX: 44 });
+        pill(ctx, K.str(it.hook).trim() ? K.str(it.hook).trim() + ' 👇' : Lx.coverHook, W / 2, 1420,
+            lk.dark ? { bg: 'rgba(0,0,0,0.55)', fg: '#ffffff', border: lk.acc, size: 42, padX: 44 } : { bg: lk.ink, size: 42, padX: 44 });
     }
 
     /** Video ka frame: pehle COVER_LEAD sec cover (aakhri 0.25 sec me intro me ghulta), phir animation. */

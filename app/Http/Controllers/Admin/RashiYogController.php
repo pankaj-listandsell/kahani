@@ -140,7 +140,16 @@ class RashiYogController extends Controller
             ]];
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, [],
                 ReelMusic::path($userId, 'ig_reel_music'));
-            $disk->put($jpg, $cover['binary']);
+            $rashiEn = RashiYog::RASHIS[$data['rashi']][0] ?? $data['rashi'];
+            $topicEn = RashiYog::TOPICS[$data['topic']][0] ?? $data['topic'];
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                "{$rashiEn} Rashi {$topicEn} 2027",
+                $data['title'] . ' ' . $data['text'],
+                $userId,
+                $cover['binary'],
+                'rashi_yog',
+            );
 
             $story = Story::firstOrCreate(
                 ['user_id' => $userId, 'type' => RashiYog::TYPE, 'language' => $lang],
@@ -172,10 +181,12 @@ class RashiYogController extends Controller
             AskedQuestion::remember($userId, RashiYog::TOPIC, $lang, RashiYog::doneKey($data['rashi'], $data['topic'], $lang));
 
             return response()->json([
-                'ok'       => true,
-                'card'     => $card->id,
-                'url'      => asset('storage/' . $mp4) . '?v=' . time(),
-                'redirect' => route('admin.rashi_yog.show', $story),
+                'ok'             => true,
+                'card'           => $card->id,
+                'url'            => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url'      => asset('storage/' . $jpg) . '?v=' . time(),
+                'cover_provider' => $coverProvider,
+                'redirect'       => route('admin.rashi_yog.show', $story),
             ]);
         } catch (\Throwable $e) {
             $disk->delete([$mp4, $jpg]);

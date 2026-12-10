@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PartCard;
+use App\Support\GeminiClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -63,7 +64,10 @@ class AiCaptionService
         Details: {$desc}
         TXT;
 
-        return $this->appendHashtags($this->callAi($prompt), self::TRENDING_HASHTAGS, 28);
+        return GeminiClient::withUser(
+            $story?->user_id,
+            fn () => $this->appendHashtags($this->callAi($prompt), self::TRENDING_HASHTAGS, 28),
+        );
     }
 
     /**
@@ -95,7 +99,10 @@ class AiCaptionService
         Details: {$desc}
         TXT;
 
-        return $this->appendHashtags($this->callAi($prompt), self::YOUTUBE_TRENDING_HASHTAGS, 15);
+        return GeminiClient::withUser(
+            $story?->user_id,
+            fn () => $this->appendHashtags($this->callAi($prompt), self::YOUTUBE_TRENDING_HASHTAGS, 15),
+        );
     }
 
     /**
@@ -106,7 +113,7 @@ class AiCaptionService
     private function callAi(string $prompt): string
     {
         // Gemini (agar key ho) — behtar + reliable; warna Pollinations par fallback
-        if (filled(config('services.gemini.key'))) {
+        if (GeminiClient::hasKeys()) {
             try {
                 return $this->callGemini($prompt);
             } catch (\Throwable $e) {
@@ -123,25 +130,19 @@ class AiCaptionService
             'contents'         => [['parts' => [['text' => $prompt]]]],
             'generationConfig' => ['temperature' => 1.0],
         ];
-        $lastError = 'Gemini caption fail.';
 
-        // Quota per-model — 2.5-flash busy ho to 2.0-flash try karo
-        foreach (['gemini-2.5-flash', 'gemini-2.0-flash'] as $model) {
-            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-            $res = Http::timeout(60)
-                ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                ->post($url, $payload);
+        $res = GeminiClient::generateContent(
+            ['gemini-2.5-flash', 'gemini-2.0-flash'],
+            $payload,
+            60,
+            [
+                'retry503'             => false,
+                'stripThinkingOnNon25' => false,
+                'accept'               => fn ($r) => trim((string) $r->json('candidates.0.content.parts.0.text')) !== '',
+            ],
+        );
 
-            if ($res->successful()) {
-                $text = trim((string) $res->json('candidates.0.content.parts.0.text'));
-                if ($text !== '') {
-                    return $this->cleanCaption($text);
-                }
-            }
-            $lastError = $res->json('error.message') ?? $lastError;
-        }
-
-        throw new \RuntimeException($lastError);
+        return $this->cleanCaption(trim((string) $res->json('candidates.0.content.parts.0.text')));
     }
 
     private function callPollinations(string $prompt): string

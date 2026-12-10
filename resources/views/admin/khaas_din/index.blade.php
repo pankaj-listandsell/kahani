@@ -93,6 +93,7 @@
 
 @push('scripts')
 @include('admin.partials._canvas_kit')
+@include('admin.partials._cover_kit')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')
 @include('admin.khaas_din._engine')
@@ -100,6 +101,8 @@
 (function () {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
     const K = window.CanvasKit, R = window.ReelEncoder, E = window.KhaasDinEngine, el = id => document.getElementById(id);
+    // 🖼 Cover: sirf icon + text, har video ka design alag (CoverKit)
+    const coverSpec = it => ({ title: it.event_label, sub: it.date_label, tag: '', icon: ({ shani: '🪐', guru: '🌟', surya: '☀️', chandra: '🌙', mangal: '🔴', shukra: '💖', budh: '🟢', rahu: '🐍', ketu: '☄️', grahan: '🌑', diya: '🪔', kite: '🪁', shivling: '🔱', kalash: '🏺', holi: '🎨', dhanush: '🏹', gada: '🚩', rakhi: '🧵', matki: '🍯', ganesh: '🐘', pitru: '🙏', crow: '🐦', lakshmi: '🪷', parvat: '🏔️', karva: '🌕', tulsi: '🌿', vat: '🌳', pustak: '📖', naag: '🐍' })[it.icon] || '✨', seed: (it.event_label || '') + it.language });
     const GEN_URL = @json(route('admin.khaas_din.generate')), VOICE_URL = @json(route('admin.khaas_din.voice')), SAVE_URL = @json(route('admin.khaas_din.save'));
     const items = [];
     const SHARE_URL = @json(route('admin.cards.share_caption', '__ID__'));   // 📤 Facebook pe Share (layout ka button)
@@ -179,9 +182,9 @@
             slot.appendChild(cv);
             window.ReelSafe?.attachOverlay(cv, { sheet: () => { const tl = E.timeline(it, it.voice && it.voiceSig === voiceSig(it) ? it.voice : null); return { total: tl.total, draw: (ctx, t) => E.frame(ctx, it, tl, t) }; } });
             it._canvas = cv;
-            E.drawCoverAt(cv, it);
+            CoverKit.drawAt(cv, coverSpec(it));
         }
-        const redraw = () => { if (it._canvas && !it._player && !it.videoUrl) E.drawCoverAt(it._canvas, it); };
+        const redraw = () => { if (it._canvas && !it._player && !it.videoUrl) CoverKit.drawAt(it._canvas, coverSpec(it)); };
 
         const play = b.querySelector('.play');
         play.addEventListener('click', () => {
@@ -243,7 +246,7 @@
             it._status('💾 Awaaz jod kar save ho raha hai…');
             const fd = new FormData();
             fd.append('video', blob, `din.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
-            fd.append('cover', E.coverDataUrl(it));
+            fd.append('cover', CoverKit.dataUrl(coverSpec(it)));
             fd.append('duration', tl.total.toFixed(3));
             if (it.voice) { fd.append('audio', it.voice.audio); fd.append('audio_at', tl.voiceAt.toFixed(3)); }
             fd.append('language', it.language);

@@ -246,7 +246,14 @@ class SalahController extends Controller
             } else {
                 $this->muxTimeline($video, $disk->path($mp4), (float) $data['duration'], []); // awaaz nahi bani — chup video
             }
-            $disk->put($jpg, $cover['binary']);
+            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+                $jpg,
+                (string) ($story->title ?: $this->type),
+                (string) $card->text,
+                $story->user_id,
+                $cover['binary'],
+                $this->type,
+            );
 
             $old = $card->image_path;
             $card->update(['image_path' => $jpg]);

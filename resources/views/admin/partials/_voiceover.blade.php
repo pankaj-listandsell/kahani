@@ -8,7 +8,7 @@
     </p>
 
     @if (empty($settings['tts_configured']))
-        <p class="text-sm text-amber-600 mb-3">⚠️ <code>GEMINI_API_KEY</code> .env me set nahi — voice tab tak band rahega. Free key: <a href="https://aistudio.google.com/apikey" target="_blank" class="underline">aistudio.google.com/apikey</a></p>
+        <p class="text-sm text-amber-600 mb-3">⚠️ Gemini API key set nahi (Settings me ya <code>.env</code> ke <code>GEMINI_API_KEY</code> me daalein) — voice tab tak band rahega. Free key: <a href="https://aistudio.google.com/apikey" target="_blank" class="underline">aistudio.google.com/apikey</a></p>
     @endif
 
     <div class="grid sm:grid-cols-2 gap-4">
