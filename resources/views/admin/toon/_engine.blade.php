@@ -689,9 +689,9 @@ window.ToonEngine = (function () {
     }
 
     // Subtitle: 2 line tak ke tukde, bole ja chuke shabd poore safed, aage wale halke; highlight shabd sunehre
-    const SUB = { maxW: 820, maxLines: 2, size: 66, minSize: 40, lh: 1.32 };   // 820: daayein Reels ke button tak na jaye
+    const SUB = { maxW: 820, maxLines: 2, size: 66, minSize: 40, lh: 1.32, gap: 4 };   // 820: daayein Reels ke button tak na jaye · gap: shabdon ke beech thodi khuli jagah
     function wrapWords(ctx, words, idxs, maxW) {
-        const space = ctx.measureText(' ').width;
+        const space = ctx.measureText(' ').width + SUB.gap;   // wahi gap jo likhte waqt — warna line maxW se bahar nikal jaati
         const lines = []; let line = [], w = 0;
         idxs.forEach(i => {
             const ww = ctx.measureText(words[i]).width;
@@ -703,7 +703,9 @@ window.ToonEngine = (function () {
         return lines;
     }
     const bare = w => w.replace(/[^\p{L}\p{M}\p{N}]/gu, '').toLowerCase();
-    function subtitles(ctx, text, local, dur, highlights = []) {
+    function subtitles(ctx, text, local, dur, highlights = [], opts = {}) {
+        const yBase = opts.y ?? Y.sub;
+        const showBox = opts.box !== false;
         const words = String(text || '').split(/\s+/).filter(Boolean);
         if (!words.length) return;
         const hl = new Set(highlights.flatMap(h => String(h).split(/\s+/)).map(bare).filter(Boolean));
@@ -734,24 +736,26 @@ window.ToonEngine = (function () {
             if (lines.length <= SUB.maxLines || size <= SUB.minSize) break;
             size -= 2;
         }
-        const lh = size * SUB.lh, top = Y.sub - ((lines.length - 1) * lh) / 2;
+        const lh = size * SUB.lh, top = yBase - ((lines.length - 1) * lh) / 2;
         ctx.save();
         ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
         ctx.font = K.font(size);
         ctx.lineJoin = 'round';
-        ctx.shadowColor = 'rgba(0,0,0,0.88)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3;
-        const space = ctx.measureText(' ').width;
+        ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 3;
+        const space = ctx.measureText(' ').width + SUB.gap;
         const yOff = (1 - fade) * 10;
 
-        // Subtle translucent backdrop pill behind subtitle block
-        const maxLineW = Math.max(...lines.map(ln => ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0)), 120);
-        ctx.save();
-        ctx.globalAlpha = fade * 0.48;
-        ctx.fillStyle = '#08050d';
-        ctx.beginPath();
-        ctx.roundRect((W - maxLineW) / 2 - 26, top - lh / 2 - 8 + yOff, maxLineW + 52, lines.length * lh + 16, 22);
-        ctx.fill();
-        ctx.restore();
+        // Subtle translucent backdrop pill behind subtitle block (disabled in clean storybook layout)
+        if (showBox) {
+            const maxLineW = Math.max(...lines.map(ln => ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0)), 120);
+            ctx.save();
+            ctx.globalAlpha = fade * 0.48;
+            ctx.fillStyle = '#08050d';
+            ctx.beginPath();
+            ctx.roundRect((W - maxLineW) / 2 - 26, top - lh / 2 - 8 + yOff, maxLineW + 52, lines.length * lh + 16, 22);
+            ctx.fill();
+            ctx.restore();
+        }
 
         lines.forEach((ln, li) => {
             const lw = ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0);
@@ -1426,6 +1430,17 @@ window.ToonEngine = (function () {
         STYLES.ai_scene = window.ToonAiSceneFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,
             effect, mandala, GOLD, imgReady, background });
     }
+    // 📖 Storybook Animation (@granthvani style — clean upper captions, paper grain, ambient leaves/fireflies)
+    if (window.ToonStorybookFactory) {
+        STYLES.storybook = window.ToonStorybookFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,
+            effect, mandala, GOLD, imgReady, background, subtitles, L });
+    }
+    // 🎭 2D Cutout Animation (Storybook) — parat-dar-parat manch, ReelDeities ke kirdaar (palak / bolta munh), camera focus.
+    //    Text ka UI kit Storybook wala hi (sharedStorybook); shivling / diya / kalash / tulsi = upar ke HEROES.
+    if (window.ToonCutoutStorybookFactory) {
+        STYLES.storybook_2d = window.ToonCutoutStorybookFactory({ K, W, H, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, theme,
+            GOLD, imgReady, heroes: HEROES, sharedStorybook: () => STYLES.storybook?.shared });
+    }
     // 🎨 Designer styles (✨ Divya Mandala, 🟧 Bold Poster) — alag file (_designer)
     if (window.ToonDesignFactory) {
         Object.assign(STYLES, window.ToonDesignFactory({ K, W, H, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, theme,
@@ -1446,15 +1461,20 @@ window.ToonEngine = (function () {
         // Naye styles (Granth / Countdown / Kya karein) — apna background aur scene
         const S = STYLES[it.style];
         if (S) {
-            const j = seg - 2, o = { j, local, dur, t, item: isItem ? it.items[j] : null };
+            const j = seg - 2, hl = isItem ? it.items[j].highlight || [] : [];
+            const o = { j, local, dur, t, item: isItem ? it.items[j] : null, segText: segs[seg], highlights: hl, subs };
             S.bg(ctx, it, t, o);
             if (seg === 0) S.intro(ctx, it, o);
             else if (seg === 1) S.overview(ctx, it, o);
             else if (isItem) S.item(ctx, it, o);
             else S.outro(ctx, it, o);
-            if (subs) subtitles(ctx, segs[seg], local, dur, isItem ? it.items[j].highlight || [] : []);
-            chrome(ctx, it);
-            fx(ctx, it, st, t);
+            if (S.customLayout) {
+                S.overlay?.(ctx, it, o);
+            } else {
+                if (subs) subtitles(ctx, segs[seg], local, dur, hl);
+                chrome(ctx, it);
+                fx(ctx, it, st, t);
+            }
             return;
         }
 
@@ -1493,7 +1513,7 @@ window.ToonEngine = (function () {
     const COVER_LEAD = 1.0;
     function drawCover(ctx, it) {
         const S = STYLES[it.style];
-        if (S) { S.bg(ctx, it, 0.7, {}); S.cover(ctx, it); chrome(ctx, it); return; }
+        if (S) { S.bg(ctx, it, 0.7, {}); S.cover(ctx, it); if (!S.customLayout) chrome(ctx, it); return; }
         background(ctx, it, 0.7);
         if (imgReady(it._imgEl)) {
             framedImage(ctx, it._imgEl, 540, 850, 700, 640, 1, 0, theme(it).accent);
@@ -1588,7 +1608,7 @@ window.ToonEngine = (function () {
 
     /** Poori video → Blob (MP4 via WebCodecs; warna webm via MediaRecorder). Awaaz server jodta hai. */
     async function encode(it, timing, onProgress) {
-        if (window.ReelDeities) await window.ReelDeities.load();   // 📜 Katha ke kirdaar — frame se pehle taiyaar
+        if (window.ReelDeities) await window.ReelDeities.load(undefined, true);   // 📜 Katha / 🎭 cutout ke kirdaar (+ roop) — frame se pehle taiyaar
         const canvas = document.createElement('canvas');
         canvas.width = 720; canvas.height = 1280;
         const ctx = canvas.getContext('2d', { alpha: false });

@@ -10,6 +10,12 @@
         cx / bottomY = pair kahan (beech, neeche), height = kitna lamba (design px)
         aura  = bhagwan ke peeche ghoomti roshni (human par apne aap band), float = halka upar-neeche
     ReelDeities.pick(text)                    → topic ke shabdon se bhagwan ki key (ya null)
+
+    Roop (variant) — sirf jin kirdaaron ke index.json me 'sit' / 'carry' hai (build-deities.cjs ke SIT / CARRY):
+        'sit'   = baitha, dhyan me (aankhen band)      'carry' = daayan haath aage (laalten / diya / lota pakadne ko)
+    await ReelDeities.load(keys, true)        → roop bhi load (2D Cutout Storybook ke liye)
+    ReelDeities.image(key, 'sit' | 'carry')   → taiyar <img> (roop na ho / load na hua ho to khada wala; kuch bhi nahi to null)
+    info(key) me chehre ka meta bhi: skin, line, kid, face, eyes, fangs — engine palak / bolta munh isi se banata hai.
 --}}
 @php
     $deityIndex = json_decode(@file_get_contents(public_path('images/deities/index.json')) ?: '{}', true) ?: [];
@@ -23,18 +29,39 @@ window.ReelDeities = window.ReelDeities || (function () {
     const HEAD = (150 + 30) / 590;              // sir ka beech (upar se kitna hissa)
     const imgs = {};
 
+    const VARIANTS = ['sit', 'carry'];
     const info = key => INDEX[key] || null;
-    const url = key => BASE + key + '.svg';
-    const ready = key => !!(imgs[key] && imgs[key].complete && imgs[key].naturalWidth);
+    const file = (key, v) => (v ? key + '_' + v : key);
+    const url = (key, v = '') => BASE + file(key, v) + '.svg';
+    const ready = (key, v = '') => { const im = imgs[file(key, v)]; return !!(im && im.complete && im.naturalWidth); };
 
-    function load(keys = KEYS) {
-        return Promise.all(keys.filter(k => INDEX[k]).map(k => new Promise(res => {
-            if (ready(k)) return res();
-            const im = imgs[k] || (imgs[k] = new Image());
-            im.onload = () => res(); im.onerror = () => res();
-            if (!im.src) im.src = url(k);
+    function load(keys = KEYS, variants = false) {
+        const list = [];
+        keys.filter(k => INDEX[k]).forEach(k => {
+            list.push([k, '']);
+            if (variants) VARIANTS.forEach(v => { if (INDEX[k][v]) list.push([k, v]); });
+        });
+        return Promise.all(list.map(([k, v]) => new Promise(res => {
+            if (ready(k, v)) return res();
+            const id = file(k, v), im = imgs[id] || (imgs[id] = new Image());
+            if (im.src && im.complete) return res();   // pehle hi load (ya fail) ho chuki — yahan atakna nahi
+            // Ek hi image ka kai jagah se intezaar ho sakta hai — onload ko overwrite nahi, sunne wale jodo
+            im.addEventListener('load', () => res(), { once: true });
+            im.addEventListener('error', () => res(), { once: true });
+            if (!im.src) im.src = url(k, v);
         })));
     }
+
+    /** Taiyar <img>: maanga hua roop, warna khada wala, warna null (aur peeche se load shuru). */
+    function image(key, variant = '') {
+        if (!INDEX[key]) return null;
+        const v = variant && INDEX[key][variant] ? variant : '';
+        if (ready(key, v)) return imgs[file(key, v)];
+        load([key], true);
+        return v && ready(key) ? imgs[key] : null;
+    }
+    /** Kya abhi wahi roop mil raha hai jo maanga (sit / carry)? — overlay ki jagah isi par tiki hai. */
+    const has = (key, variant) => !!(INDEX[key] && INDEX[key][variant] && ready(key, variant));
 
     function aura(ctx, x, y, r, t, alpha) {
         ctx.save();
@@ -96,6 +123,6 @@ window.ReelDeities = window.ReelDeities || (function () {
         return best && INDEX[best] ? best : null;
     }
 
-    return { KEYS, info, url, ready, load, draw, pick };
+    return { KEYS, info, url, ready, load, image, has, draw, pick };
 })();
 </script>

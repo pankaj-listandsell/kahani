@@ -22,7 +22,7 @@ trait BuildsVoiceReels
     protected function narrate(Request $request, GeminiTtsService $tts, string $style)
     {
         $data = $request->validate([
-            'language'   => ['required', 'in:hindi,english,gujarati'],
+            'language'   => ['required', 'in:hindi,english,gujarati,hinglish'],
             'segments'   => ['required', 'array', 'min:1', 'max:20'],
             'segments.*' => ['required', 'string', 'max:600'],
             'persona'    => ['nullable', 'string', 'in:' . implode(',', array_keys(GeminiTtsService::PERSONAS))],   // 🎙 kirdaar-aawaz

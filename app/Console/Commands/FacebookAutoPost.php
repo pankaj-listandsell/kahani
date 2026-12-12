@@ -117,8 +117,7 @@ class FacebookAutoPost extends Command
 
     /**
      * Is slot me kya post karna hai — [label, status wala card, fn() => post id].
-     * Kram: 🎬 Saptahik video → 📅 Panchang / 🔯 aaj ka Rashifal (12 photo ek album me)
-     * → 📺 aaj ke 3 Rashifal Reels → baaki cards.
+     * Kram: 🎬 Saptahik video → 📅 Panchang / 🔯 aaj ka Rashifal (best 6 rashi, ek-ek Reel) → baaki cards.
      */
     protected function nextJob(int $uid, FacebookService $facebook): ?array
     {
@@ -128,22 +127,14 @@ class FacebookAutoPost extends Command
             return ["Saptahik video (part #{$week->id})", $week->cards->first(), fn () => $facebook->postWeekVideo($week)];
         }
 
-        // 2) Aaj ka Panchang (ek photo) / Rashifal (saare cards ek album post me)
+        // 2) Aaj ka Panchang (ek photo) / Rashifal — Instagram wali hi rashi video, ek-ek Reel
+        //    (din ki best 6; album aur alag Rashifal Shorts ab nahi)
         if ($card = Story::nextRashifalCard($uid, 'facebook', 'fb_status')) {
-            $part = $card->part;
-            if ($part?->story?->type === 'rashifal') {
-                $cards = $part->cards->whereNull('fb_status')->values();
-
-                return ["Rashifal album (part #{$part->id}, {$cards->count()} photo)", $card, fn () => $facebook->postRashifalAlbum($part, $cards), $cards];
+            if ($card->part?->story?->type === 'rashifal') {
+                return ["Rashifal reel card #{$card->id}", $card, fn () => $facebook->postReel($card)];
             }
 
             return $this->cardJob($uid, $card, $facebook);
-        }
-
-        // 3) Aaj ke Rashifal Shorts → Facebook Reels
-        $short = Story::nextRashifalShortPart($uid, 'fb_status');
-        if ($short && $this->videoReady($uid, $short, 'yt/part-' . $short->id . '.mp4')) {
-            return ["Rashifal Reel (part #{$short->id})", $short->cards->first(), fn () => $facebook->postShortPart($short)];
         }
 
         $card = $this->nextPendingCard($uid);

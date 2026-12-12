@@ -4,6 +4,10 @@
  * Naya bhagwan jodna: DEITIES me ek entry (rang, mukut, haath ki vastu, mudra) aur dobara chalao.
  * Canvas / video engine me: window.ReelDeities (admin/partials/_reel_deities) — wahi keys.
  * viewBox 400×560: sir ~70…230, pair ~545 tak; beech x = 200.
+ * SIT me jo keys hain unka baitha (dhyan) roop bhi banta hai: <key>_sit.svg — aankhen band, haath ghutnon par, aasan.
+ * CARRY me jo keys hain unka "haath aage" roop: <key>_carry.svg — daayan haath (328, 306) par khaali; laalten / diya / lota / ghanti
+ *   engine canvas par usi haath me banata hai (lau hilti hai, dhara girti hai).
+ * index.json me har kirdaar ka chehra-meta (skin, kid, face, eyes, sit…) bhi — engine isi se palak jhapakna / bolta munh banata hai.
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +22,9 @@ const SKIN = {
     fair:    { base: '#f8d0a8', shade: '#eab182', line: '#b9774a' },
     hanuman: { base: '#ea7a3c', shade: '#cb5e26', line: '#8f3a12' },
     ganesh:  { base: '#f6b18c', shade: '#e6906a', line: '#a85a37' },
+    tan:     { base: '#eebd8e', shade: '#d99f6c', line: '#a5693c' },
+    shani:   { base: '#5568b4', shade: '#404f94', line: '#1f2a57' },
+    asura:   { base: '#9a82c2', shade: '#7b63a6', line: '#3f2f63' },
 };
 
 // ---------- chhote helpers ----------
@@ -49,6 +56,19 @@ function halo() {
     }
     return `<g id="halo"><path d="${rays}" fill="#ffd76b" opacity="0.45"/><circle cx="200" cy="150" r="122" fill="url(#halo)"/>
   <circle cx="200" cy="150" r="104" fill="none" stroke="${GOLD}" stroke-width="3" opacity="0.7"/></g>`;
+}
+
+/** ☀️ Surya dev ka prabhamandal: sunehra-laal sooraj ka gola + lambi nukeeli kirnein. */
+function sunHalo() {
+    let rays = '';
+    for (let i = 0; i < 32; i++) {
+        const a = (i / 32) * Math.PI * 2, w = 0.06, long = i % 2 ? 168 : 196;
+        rays += `M${f(200 + Math.cos(a - w) * 118)} ${f(150 + Math.sin(a - w) * 118)} L${f(200 + Math.cos(a) * long)} ${f(150 + Math.sin(a) * long)} L${f(200 + Math.cos(a + w) * 118)} ${f(150 + Math.sin(a + w) * 118)}Z `;
+    }
+    return `<g id="halo"><defs><radialGradient id="sun" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#fff6c2"/><stop offset="0.6" stop-color="#ffb21e"/><stop offset="1" stop-color="#f0571c"/></radialGradient></defs>
+  <path d="${rays}" fill="#ff9f1c" opacity="0.85"/><circle cx="200" cy="150" r="128" fill="url(#sun)"/>
+  <circle cx="200" cy="150" r="128" fill="none" stroke="#e0443e" stroke-width="5" opacity="0.6"/></g>`;
 }
 
 /** Haath: kandhe → kohni → hatheli (moti line, bahar patli rekha) + kangan. */
@@ -173,13 +193,16 @@ function eyes(d, y = 158, gap = 30, size = 1) {
     const w = 20 * size, hgt = 13 * size;
     return sym(sx => {
         const x = 200 + sx * gap;
-        return `<path d="M${x - w} ${y} Q${x} ${y - hgt - 2} ${x + w} ${y} Q${x} ${y + hgt - 2} ${x - w} ${y} Z" fill="#ffffff" stroke="${INK}" stroke-width="2.5"/>
-  <circle cx="${x + sx * 1}" cy="${y}" r="${f(8.5 * size)}" fill="#3a2414"/>
+        const brow = d.angry
+            ? `<path d="M${x + sx * (w + 2)} ${y - 36} L${x - sx * (w - 2)} ${y - 19}" stroke="${INK}" stroke-width="6.5" fill="none" stroke-linecap="round"/>`
+            : `<path d="M${x - w} ${y - 25} Q${x} ${y - 35} ${x + w} ${y - 25}" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+        return `<path d="M${x - w} ${y} Q${x} ${y - hgt - 2} ${x + w} ${y} Q${x} ${y + hgt - 2} ${x - w} ${y} Z" fill="${d.sclera || '#ffffff'}" stroke="${INK}" stroke-width="2.5"/>
+  <circle cx="${x + sx * 1}" cy="${y}" r="${f(8.5 * size)}" fill="${d.iris || '#3a2414'}"/>
   <circle cx="${x + sx * 1}" cy="${y}" r="${f(4.5 * size)}" fill="#120a05"/>
   <circle cx="${x + sx * 1 + 3}" cy="${y - 3}" r="${f(2.6 * size)}" fill="#fff"/>
   <path d="M${x - w - 1} ${y - 1} Q${x} ${y - hgt - 5} ${x + w + 1} ${y - 1}" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>
   <path d="M${x + sx * (w + 1)} ${y - 1} l${sx * 10} -6" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
-  <path d="M${x - w} ${y - 25} Q${x} ${y - 35} ${x + w} ${y - 25}" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  ${brow}`;
     });
 }
 function tilak(kind) {
@@ -200,6 +223,14 @@ function tilak(kind) {
             return `<circle cx="200" cy="120" r="6.5" fill="#d61f3c" stroke="#8f1020" stroke-width="1.5"/>`;
     }
 }
+/** Daadhi + nukeele daant (sirf jin kirdaaron me) — munh ke baad, moochh se pehle. */
+function beardFangs(d) {
+    return (d.beard ? `<path d="M127 170 Q118 264 200 310 Q282 264 273 170 Q263 208 232 214 Q200 224 168 214 Q137 208 127 170Z" fill="${d.beard}" stroke="#000" stroke-opacity="0.3" stroke-width="2"/>
+  <path d="M170 236 Q176 268 196 296 M230 236 Q224 268 204 296 M200 232 L200 300" stroke="#fff" stroke-opacity="0.16" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  ` : '')
+        + (d.fangs ? `<path d="M186 198 l5.5 13 l5.5 -11Z M203 200 l5.5 11 l5.5 -13Z" fill="#fffaf0" stroke="#5a3a3a" stroke-width="1.5" stroke-linejoin="round"/>
+  ` : '');
+}
 function face(d, sk) {
     if (d.face === 'ganesh') return ganeshHead(d, sk);
     if (d.face === 'hanuman') return hanumanHead(d, sk);
@@ -213,7 +244,7 @@ function face(d, sk) {
   <path d="M185 195 Q200 209 215 195" stroke="#b5383a" stroke-width="4" fill="none" stroke-linecap="round"/>
   <circle cx="158" cy="186" r="12" fill="#ff7f8a" opacity="0.35"/><circle cx="242" cy="186" r="12" fill="#ff7f8a" opacity="0.35"/>
   ${tilak(d.tilak)}
-  ${d.mustache ? `<path d="M200 186 Q186 180 172 192 Q186 190 200 192 Q214 190 228 192 Q214 180 200 186Z" fill="${d.mustache}"/>` : ''}
+  ${beardFangs(d)}${d.mustache ? `<path d="M200 186 Q186 180 172 192 Q186 190 200 192 Q214 190 228 192 Q214 180 200 186Z" fill="${d.mustache}"/>` : ''}
   ${d.glasses ? sym(sx => `<circle cx="${200 + sx * 30}" cy="158" r="25" fill="#fff" fill-opacity="0.12" stroke="#3a2a1a" stroke-width="4"/>`) + '<path d="M175 156 Q200 148 225 156" stroke="#3a2a1a" stroke-width="4" fill="none"/>' : ''}
   ${d.female && d.nath !== false ? `<circle cx="212" cy="181" r="7" fill="none" stroke="${GOLD}" stroke-width="2.5"/>` : ''}`;
 }
@@ -271,6 +302,26 @@ function jata() {
   <path d="M232 26 A24 24 0 1 0 250 70 A18 18 0 1 1 232 26Z" fill="#fffbe6" stroke="#e8d9a0" stroke-width="1.5"/>
   <path d="M196 22 Q186 8 198 -4 Q208 -14 200 -26" stroke="#9ad8ff" stroke-width="6" stroke-linecap="round" fill="none"/>
   <path d="M196 22 Q186 8 198 -4" stroke="#e8f7ff" stroke-width="2" fill="none"/>`;
+}
+/** Sadhu / muni ka joora (bina chandra-ganga ke) + rudraksh ki patti. */
+function topknot(hc = '#3a2516', flowers = false) {
+    return `<path d="M128 150 Q126 72 200 66 Q274 72 272 150 Q262 112 200 108 Q138 112 128 150Z" fill="${hc}"/>
+  <ellipse cx="200" cy="50" rx="34" ry="31" fill="${hc}" stroke="#000" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M176 44 Q200 26 224 44 M172 60 Q200 44 228 60" stroke="#fff" stroke-opacity="0.2" stroke-width="4" fill="none"/>
+  ${flowers
+        ? '<path d="M166 80 Q200 70 234 80" stroke="#ffd23f" stroke-width="9" stroke-dasharray="1 11" stroke-linecap="round" fill="none"/><path d="M172 80 Q200 72 228 80" stroke="#ff7a3c" stroke-width="9" stroke-dasharray="1 11" stroke-dashoffset="6" stroke-linecap="round" fill="none"/>'
+        : '<path d="M166 80 Q200 70 234 80" stroke="#7a3b1c" stroke-width="6" stroke-dasharray="1 9" stroke-linecap="round" fill="none"/>'}`;
+}
+/** Asura ke seeng + chhota mukut. */
+function horns() {
+    return sym(sx => `<path d="M${200 + sx * 44} 86 Q${200 + sx * 96} 62 ${200 + sx * 84} 6 Q${200 + sx * 62} 44 ${200 + sx * 22} 70 Z" fill="#f3e2bd" stroke="#8a6a3a" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M${200 + sx * 60} 62 Q${200 + sx * 76} 46 ${200 + sx * 80} 28" stroke="#8a6a3a" stroke-opacity="0.45" stroke-width="3" fill="none"/>`)
+        + `<path d="M150 104 Q200 84 250 104 L246 118 Q200 100 154 118Z" fill="url(#gold)" stroke="${GOLD_D}" stroke-width="2.5"/><circle cx="200" cy="100" r="7" fill="#c81e1e" stroke="${GOLD_D}" stroke-width="2"/>`;
+}
+/** Raja ka choga (peeche). */
+function cape(c = '#6d2a86') {
+    return `<path d="M132 258 Q78 400 92 542 L308 542 Q322 400 268 258 Z" fill="${c}" stroke="${INK}" stroke-opacity="0.35" stroke-width="3"/>
+  <path d="M94 534 Q200 552 306 534" stroke="url(#gold)" stroke-width="9" fill="none"/>`;
 }
 function tiara(gem = '#e0443e') {
     return `<path d="M148 104 Q200 80 252 104 L246 92 L226 96 L212 74 L200 92 L188 74 L174 96 L154 92 Z" fill="url(#gold)" stroke="${GOLD_D}" stroke-width="2.5" stroke-linejoin="round"/>
@@ -368,6 +419,20 @@ const ITEM = {
     stick: (x) => `<path d="M${x} 300 L${x} 548" stroke="#6b3a14" stroke-width="11" stroke-linecap="round"/>
   <path d="M${x} 300 Q${x + 4} 280 ${x + 22} 282" stroke="#6b3a14" stroke-width="11" stroke-linecap="round" fill="none"/>
   <path d="M${x} 300 L${x} 548" stroke="#a8742e" stroke-width="4"/>`,
+    scepter: (x) => `<path d="M${x} 262 L${x} 548" stroke="${GOLD_D}" stroke-width="11" stroke-linecap="round"/>
+  <path d="M${x} 262 L${x} 548" stroke="#ffd36b" stroke-width="5"/>
+  <circle cx="${x}" cy="246" r="20" fill="url(#gold)" stroke="${GOLD_D}" stroke-width="3"/><circle cx="${x}" cy="246" r="8" fill="#e0443e" stroke="${GOLD_D}" stroke-width="2"/>
+  <path d="M${x - 14} 270 h28 M${x - 12} 420 h24" stroke="${GOLD_D}" stroke-width="5"/>`,
+    dand: (x) => `<path d="M${x} 150 L${x} 548" stroke="#2b2f4a" stroke-width="12" stroke-linecap="round"/>
+  <path d="M${x} 150 L${x} 548" stroke="#7d86b8" stroke-width="4"/>
+  <path d="M${x - 26} 150 Q${x} 96 ${x + 26} 150 Q${x} 136 ${x - 26} 150Z" fill="#c9c9d6" stroke="#55566d" stroke-width="3"/>
+  <circle cx="${x}" cy="166" r="9" fill="#2f7de0" stroke="#1d3f7a" stroke-width="2"/>`,
+    kamandalu: (x, y) => `<g transform="translate(${x} ${y})">
+  <path d="M-16 -30 Q0 -52 16 -30" stroke="#6b3a14" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M-24 -8 Q-30 30 0 34 Q30 30 24 -8 Q0 -22 -24 -8Z" fill="#c0702e" stroke="#6b3a14" stroke-width="3"/>
+  <ellipse cx="0" cy="-12" rx="17" ry="6" fill="#8a4a1c" stroke="#6b3a14" stroke-width="2.5"/>
+  <path d="M-20 10 Q0 18 20 10" stroke="${GOLD}" stroke-width="3" fill="none"/>
+</g>`,
     lotusSeat: () => {
         let p = '';
         for (let i = -4; i <= 4; i++) p += `<ellipse cx="${200 + i * 26}" cy="${520 - (4 - Math.abs(i)) * 4}" rx="22" ry="40" transform="rotate(${i * 9} ${200 + i * 26} 540)" fill="${i % 2 ? '#ff8fb1' : '#ff6f9f'}" stroke="#c43b6e" stroke-width="2"/>`;
@@ -386,6 +451,8 @@ const POSE = {
     // Baayan haath dand / dhanush / lathi pakde (x ≈ 100), daayan aashirvaad
     staff:  sk => ({ back: '', front: arm(sk, L_SH, [104, 300], [100, 336]) + arm(sk, R_SH, [300, 330], [282, 298], { palm: true }) }),
     staffR: sk => ({ back: '', front: arm(sk, L_SH, [112, 330], [146, 372]) + arm(sk, R_SH, [296, 300], [300, 336]) }),
+    carry:  sk => ({ back: '', front: arm(sk, L_SH, [112, 330], [146, 372]) + arm(sk, R_SH, [300, 332], [328, 306]) }),
+    dhyan:  sk => ({ back: '', front: arm(sk, L_SH, [98, 348], [104, 430], { bangle: 'none' }) + arm(sk, R_SH, [302, 348], [296, 430], { bangle: 'none' }) }),
     namaste: sk => ({ back: '', front: arm(sk, L_SH, [140, 330], [192, 300], { bangle: 'none' }) + arm(sk, R_SH, [260, 330], [208, 300], { bangle: 'none' })
         + `<path d="M200 262 Q186 290 190 318 L210 318 Q214 290 200 262Z" fill="${sk.base}" stroke="${sk.line}" stroke-width="3"/><path d="M200 266 L200 316" stroke="${sk.line}" stroke-width="2"/>` }),
 };
@@ -406,6 +473,7 @@ const DEITIES = {
     lakshmi:   { name: 'माता लक्ष्मी', skin: 'fair', female: true, seated: true, dress: '#e8335f', dress2: '#c41f4a', blouse: '#ffb020', pallu: '#ff5c8a', veil: '#ffb020', pose: 'bless', four: ['lotus', 'lotus'], right: 'coins', crown: () => mukut(0.78), tilak: 'bindi' },
     durga:     { name: 'माँ दुर्गा', skin: 'fair', female: true, dress: '#d4202f', dress2: '#a8121f', blouse: '#ffb020', pallu: '#ff4040', veil: '#d4202f', pose: 'bless', four: ['lotus', 'trishul'], crown: () => mukut(0.85), tilak: 'bindi' },
     saraswati: { name: 'माँ सरस्वती', skin: 'fair', female: true, dress: '#fbf7ee', dress2: '#efe6d2', blouse: '#ffcc33', pallu: '#ffffff', veil: '#fff7e0', pose: 'veena', item: 'veena', crown: () => tiara('#2f7de0'), tilak: 'bindi' },
+    surya:     { name: 'सूर्य देव', skin: 'fair', dress: '#ff8a1f', dress2: '#e0601a', uttariya: '#ffd23f', pose: 'bless', left: 'lotus', crown: () => mukut(0.95, '#e0443e'), tilak: 'namam', garland: true, sunHalo: true },
     vishnu:    { name: 'भगवान विष्णु', skin: 'blue', dress: '#ffcc33', dress2: '#f5a623', uttariya: '#e0443e', pose: 'bless', four: ['shankh', 'chakra'], left: 'lotus', crown: () => mukut(1), tilak: 'namam', garland: true },
 
     // 👨‍👩‍👧‍👦 Aam kirdaar (kahani ke log) — bina prabhamandal
@@ -414,50 +482,90 @@ const DEITIES = {
     lady:  { name: 'महिला', human: true, skin: 'fair', female: true, halo: false, dress: '#7b3fe4', dress2: '#5b26b8', blouse: '#ffb020', pallu: '#9b5cf0', hair: 'bun', tilak: 'bindi', pose: 'hold', both: 'thali' },
     man:   { name: 'पुरुष', human: true, skin: 'fair', halo: false, shirt: '#ffffff', legs: '#f5f0e6', hair: 'short', mustache: '#1d1410', earrings: false, necklace: false, tilak: 'none', pose: 'namaste' },
     dada:  { name: 'दादाजी', human: true, skin: 'fair', halo: false, shirt: '#fbf7ee', legs: '#fbf7ee', hair: 'short', hairColor: '#e8e4dc', mustache: '#f2efe8', glasses: true, earrings: false, necklace: false, tilak: 'namam', pose: 'staffR', item: 'stick' },
+    mother: { name: 'माँ', human: true, skin: 'fair', female: true, halo: false, dress: '#ef6f2e', dress2: '#c94a17', blouse: '#2f9e6a', pallu: '#f79a4a', veil: '#f79a4a', tilak: 'bindi', pose: 'namaste' },
+    rishi: { name: 'ऋषि', human: true, skin: 'tan', halo: false, dress: '#f39a2b', dress2: '#d9701a', uttariya: '#f7b24a', pose: 'bless', left: 'kamandalu', crown: () => topknot('#4a3020'), hairCap: false, hairColor: '#4a3020', beard: '#4a3020', mustache: '#3a2516', earrings: false, necklace: false, tilak: 'tripundra',
+        extras: () => '<path d="M152 256 Q214 300 246 356" stroke="#fffaf0" stroke-width="4" fill="none"/>' + rudraksha() },
+    narad: { name: 'नारद मुनि', human: true, skin: 'fair', halo: false, dress: '#ffcc33', dress2: '#f5a623', uttariya: '#ff7a3c', pose: 'veena', item: 'veena', crown: () => topknot('#1d1410', true), hairCap: false, tilak: 'namam', garland: true, necklace: false },
+    king:  { name: 'राजा', human: true, skin: 'fair', halo: false, shirt: '#b3202a', legs: '#f3e3b5', mustache: '#1d1410', pose: 'staffR', item: 'scepter', crown: () => mukut(0.92, '#2f7de0'), tilak: 'bindi', back: () => cape() },
+    shani: { name: 'शनि देव', skin: 'shani', dress: '#2e3168', dress2: '#15173a', uttariya: '#6a4fc0', mustache: '#0f0f1a', pose: 'staff', item: 'dand', crown: () => mukut(0.9, '#2f7de0'), tilak: 'tripundra' },
+    asura: { name: 'असुर', type: 'other', skin: 'asura', halo: false, dress: '#4a2460', dress2: '#22102e', uttariya: '#b3202a', belly: true, mustache: '#120a14', angry: true, iris: '#c81e1e', sclera: '#ffe9a8', fangs: true, pose: 'gada', right: 'gada', crown: horns, hairColor: '#120a14', tilak: 'none' },
     dadi:  { name: 'दादीजी', human: true, skin: 'fair', female: true, halo: false, dress: '#fbf3df', dress2: '#efe2c2', blouse: '#c98a2e', pallu: '#f5e6c4', veil: '#f5e6c4', hairColor: '#e8e4dc', glasses: true, nath: false, necklace: false, tilak: 'bindi', pose: 'namaste' },
 };
 
-function build(key, d) {
+/** Baitha (dhyan) roop: palthi + aasan. Rang wahi jo khade roop me neeche ke kapde ka. */
+const SIT = ['shiv', 'parvati', 'ganesh', 'hanuman', 'shani', 'rishi', 'narad', 'king', 'asura', 'boy', 'girl', 'man', 'lady', 'dada', 'dadi', 'mother'];
+function sitLower(d, sk) {
+    const fill = d.legs ? `fill="${d.legs}"` : 'fill="url(#dress)"';
+    return `<ellipse cx="200" cy="497" rx="166" ry="21" fill="#b5532a" stroke="#6b2f14" stroke-width="3"/>
+  <path d="M52 497 Q200 512 348 497" stroke="#e9a04a" stroke-width="4" stroke-dasharray="14 10" fill="none"/>
+  <path d="M146 348 Q200 362 254 348 Q332 374 340 440 Q342 488 286 492 L114 492 Q58 488 60 440 Q68 374 146 348 Z" ${fill} stroke="${INK}" stroke-opacity="0.35" stroke-width="3"/>
+  ${d.stripes ? '<path d="M96 420 q14 6 26 0 M150 440 q14 6 26 0 M222 440 q14 6 26 0 M280 420 q14 6 26 0 M120 462 q14 6 26 0 M254 462 q14 6 26 0" stroke="#2b1a12" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.8"/>' : ''}
+  <path d="M88 446 Q170 470 240 478 M312 446 Q230 470 160 478" stroke="#000" stroke-opacity="0.16" stroke-width="5" fill="none" stroke-linecap="round"/>
+  ${d.legs ? '' : '<path d="M72 476 Q200 500 328 476" stroke="url(#gold)" stroke-width="8" fill="none"/>'}
+  ${d.shirt ? `<path d="M142 346 Q200 360 258 346 L266 392 Q200 408 134 392 Z" fill="${d.shirt}" stroke="${INK}" stroke-opacity="0.35" stroke-width="3"/>` : `<path d="M146 346 Q200 362 254 346 L256 364 Q200 380 144 364 Z" fill="url(#gold)" stroke="${GOLD_D}" stroke-width="2"/>`}
+  <ellipse cx="168" cy="484" rx="23" ry="10" fill="${sk.base}" stroke="${sk.line}" stroke-width="3"/><ellipse cx="232" cy="484" rx="23" ry="10" fill="${sk.base}" stroke="${sk.line}" stroke-width="3"/>`;
+}
+const CARRY = ['boy', 'girl', 'man', 'lady', 'dada', 'dadi', 'mother', 'rishi'];
+/** Baithe roop ko itna neeche sarkao ki aasan zameen (y ≈ 552) par aaye. */
+const sitDy = d => (d.kid ? 28 : 34);
+
+function build(key, d, variant = '') {
     const sk = SKIN[d.skin];
-    const pose = POSE[d.pose](sk);
+    const sit = variant === 'sit', carry = variant === 'carry';
+    if (sit) d = { ...d, eyes: 'calm' };
+    if (carry) d = { ...d, item: null, both: null, left: null, right: null };   // haath khaali — vastu engine banata hai
+    const pose = POSE[sit ? 'dhyan' : carry ? 'carry' : d.pose](sk);
     const parts = [];
     parts.push(defs(d));
-    if (d.halo !== false) parts.push(halo());
-    if (d.back) parts.push(d.back());
+    if (d.halo !== false) parts.push(d.sunHalo ? sunHalo() : halo());
+    if (d.back && !sit) parts.push(d.back());
     parts.push(veilBack(d), hairBack(d));
-    if (d.four) {
-        parts.push(fourArms(sk));
-        const [l, r] = d.four;
-        if (l === 'trishul') parts.push(ITEM.trishul(84, 300)); else if (l) parts.push(l === 'lotus' ? ITEM.lotus(84, 200, 1) : ITEM[l](84, 200));
-        if (r === 'trishul') parts.push(ITEM.trishul(316, 300)); else if (r) parts.push(r === 'lotus' ? ITEM.lotus(316, 200, 1) : ITEM[r](316, 196));
+    if (sit) {
+        if (key === 'shiv') parts.push(ITEM.trishul(46, 330));
+        parts.push(sitLower(d, sk));
+    } else {
+        if (d.four) {
+            parts.push(fourArms(sk));
+            const [l, r] = d.four;
+            if (l === 'trishul') parts.push(ITEM.trishul(84, 300)); else if (l) parts.push(l === 'lotus' ? ITEM.lotus(84, 200, 1) : ITEM[l](84, 200));
+            if (r === 'trishul') parts.push(ITEM.trishul(316, 300)); else if (r) parts.push(r === 'lotus' ? ITEM.lotus(316, 200, 1) : ITEM[r](316, 196));
+        }
+        parts.push(d.legs ? pants(d, sk) : lower(d));
+        if (d.seated) parts.push(ITEM.lotusSeat()); else parts.push(feet(sk));
     }
-    parts.push(d.legs ? pants(d, sk) : lower(d));
-    if (d.seated) parts.push(ITEM.lotusSeat()); else parts.push(feet(sk));
     parts.push(torso(d, sk), drape(d));
     if (d.necklace !== false) parts.push(necklace());
     if (d.shirt && !d.female) parts.push(`<path d="M200 246 L200 318" stroke="#000" stroke-opacity="0.18" stroke-width="3"/><circle cx="200" cy="266" r="3.5" fill="#fff"/><circle cx="200" cy="288" r="3.5" fill="#fff"/>`);
     if (d.garland) parts.push(garland());
     if (d.extras) parts.push(d.extras());
-    if (d.item === 'veena') parts.push(ITEM.veena());
-    if (d.item === 'stick') parts.push(ITEM.stick(300));
-    if (d.pose === 'staff' && d.key === 'shiv') parts.push(ITEM.trishul(100, 330));
+    if (!sit) {
+        if (d.item === 'veena') parts.push(ITEM.veena());
+        if (d.item === 'stick') parts.push(ITEM.stick(300));
+        if (d.item === 'scepter') parts.push(ITEM.scepter(300));
+        if (d.item === 'dand') parts.push(ITEM.dand(100));
+        if (d.pose === 'staff' && d.key === 'shiv') parts.push(ITEM.trishul(100, 330));
+    }
     if (!pose.over) parts.push(pose.front);
-    if (d.both === 'lotus' && pose.both) parts.push(ITEM.lotus(pose.both[0], pose.both[1], 1.25));
-    if (d.both === 'thali' && pose.both) parts.push(ITEM.thali(pose.both[0], pose.both[1] + 6));
-    if (d.left === 'lotus' && pose.lh) parts.push(ITEM.lotus(pose.lh[0], pose.lh[1] - 10, 1));
-    if (d.left === 'modak' && pose.lh) parts.push(ITEM.modak(pose.lh[0], pose.lh[1] - 22));
-    if (d.right === 'gada' && pose.rh) parts.push(ITEM.gada(pose.rh[0], pose.rh[1], 8));
-    if (d.right === 'coins' && pose.rh) parts.push(ITEM.coins(pose.rh[0], pose.rh[1]));
-    if (d.leftHand) parts.push(`<circle cx="${d.leftHand[0]}" cy="${d.leftHand[1]}" r="15" fill="${sk.base}" stroke="${sk.line}" stroke-width="3"/>`);
+    if (!sit) {
+        if (d.both === 'lotus' && pose.both) parts.push(ITEM.lotus(pose.both[0], pose.both[1], 1.25));
+        if (d.both === 'thali' && pose.both) parts.push(ITEM.thali(pose.both[0], pose.both[1] + 6));
+        if (d.left === 'lotus' && pose.lh) parts.push(ITEM.lotus(pose.lh[0], pose.lh[1] - 10, 1));
+        if (d.left === 'modak' && pose.lh) parts.push(ITEM.modak(pose.lh[0], pose.lh[1] - 22));
+        if (d.left === 'kamandalu' && pose.lh) parts.push(ITEM.kamandalu(pose.lh[0], pose.lh[1] + 34));
+        if (d.right === 'gada' && pose.rh) parts.push(ITEM.gada(pose.rh[0], pose.rh[1], 8));
+        if (d.right === 'coins' && pose.rh) parts.push(ITEM.coins(pose.rh[0], pose.rh[1]));
+        if (d.leftHand) parts.push(`<circle cx="${d.leftHand[0]}" cy="${d.leftHand[1]}" r="15" fill="${sk.base}" stroke="${sk.line}" stroke-width="3"/>`);
+    }
     parts.push(face(d, sk));
     if (d.crown) parts.push(d.crown());
     if (pose.over) { parts.push(ITEM.flute()); parts.push(pose.front); }
+    const kid = d.kid ? ' transform="translate(200 552) scale(0.86) translate(-200 -552)"' : '';
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -30 400 590" width="400" height="590">
 <title>${d.name}</title>
-<g${d.kid ? ' transform="translate(200 552) scale(0.86) translate(-200 -552)"' : ''}>
+${sit ? `<g transform="translate(0 ${sitDy(d)})">` : ''}<g${kid}>
 ${parts.filter(Boolean).join('\n')}
-</g>
+</g>${sit ? '</g>' : ''}
 </svg>
 `;
     return svg;
@@ -468,7 +576,21 @@ const index = {};
 for (const [key, d] of Object.entries(DEITIES)) {
     d.key = key;
     fs.writeFileSync(path.join(OUT, key + '.svg'), build(key, d));
-    index[key] = { name: d.name, type: d.human ? 'human' : 'deity' };
+    const sk = SKIN[d.skin];
+    // name / type purane jaise; baaki = chehre ka meta (engine: palak, bolta munh, baitha roop)
+    index[key] = { name: d.name, type: d.type || (d.human ? 'human' : 'deity'), skin: sk.base, line: sk.line };
+    if (d.kid) index[key].kid = true;
+    if (d.face) index[key].face = d.face;
+    if (d.eyes === 'calm') index[key].eyes = 'calm';
+    if (d.fangs) index[key].fangs = true;
+    if (SIT.includes(key)) {
+        fs.writeFileSync(path.join(OUT, key + '_sit.svg'), build(key, d, 'sit'));
+        index[key].sit = sitDy(d);
+    }
+    if (CARRY.includes(key)) {
+        fs.writeFileSync(path.join(OUT, key + '_carry.svg'), build(key, d, 'carry'));
+        index[key].carry = true;
+    }
 }
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
-console.log('✓', Object.keys(index).length, 'SVG →', OUT);
+console.log('✓', Object.keys(index).length, 'kirdaar +', SIT.length, 'baithe +', CARRY.length, 'haath-aage roop →', OUT);

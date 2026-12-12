@@ -86,34 +86,31 @@
 
     @if ($story->type === 'rashifal' && $cards->isNotEmpty())
         @php
-            $fbLeft = $cards->filter(fn ($c) => $c->fb_status !== 'posted');
-            $fbBusy = $cards->contains(fn ($c) => $c->fb_status === 'posting' && $c->updated_at?->gt(now()->subMinutes(\App\Models\PartCard::POSTING_STALE_MINUTES)));
+            $SK = \App\Models\PartCard::SKIPPED;
+            $social = fn (string $col) => [
+                'go'     => $cards->filter(fn ($c) => $c->{$col} !== $SK)->count(),
+                'posted' => $cards->where($col, 'posted')->count(),
+                'failed' => $cards->firstWhere($col, 'failed'),
+            ];
+            $fb = $social('fb_status');
+            $yt = $social('yt_status');
+            $hasBest = $cards->contains(fn ($c) => $c->fb_status === $SK || $c->yt_status === $SK);
         @endphp
-        {{-- 📘 Facebook: saare rashi cards ek album post me --}}
-        <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm mb-6 flex items-center justify-between gap-3 flex-wrap">
-            <div>
-                <h3 class="font-bold">📘 Facebook Album — saari rashi ek post me</h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    @if ($fbLeft->isEmpty())
-                        ✅ Saare {{ $cards->count() }} cards Facebook par post ho gaye
-                    @elseif ($fbBusy)
-                        ⏳ Post ho raha hai…
-                    @else
-                        {{ $fbLeft->count() }} / {{ $cards->count() }} cards baaki •
-                        auto-post {{ \Illuminate\Support\Carbon::parse($story->category)->format('d M') }} ko ek album me bhejega
-                        @if ($f = $fbLeft->firstWhere('fb_status', 'failed'))
-                            <br>❌ Pichhli baar fail: {{ \Illuminate\Support\Str::limit($f->fb_error, 120) }}
-                        @endif
-                    @endif
-                </p>
-            </div>
-            @if ($fbLeft->isNotEmpty() && ! $fbBusy)
-                <form method="POST" action="{{ route('admin.rashifal.facebook', $story) }}"
-                      onsubmit="if(!confirm('{{ $fbLeft->count() }} photo ka album abhi Facebook par bhejein?')) return false; this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Facebook par ja raha hai…'">
-                    @csrf
-                    <button class="text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg px-4 py-2">📘 Facebook par Album bhejo</button>
-                </form>
-            @endif
+        {{-- 🍀 Facebook + YouTube: Instagram wali hi rashi video, sirf din ki best 6 (ek-ek Reel / Short) --}}
+        <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm mb-6">
+            <h3 class="font-bold">📘 Facebook + ▶️ YouTube — din ni best {{ \App\Models\Story::RASHI_SOCIAL_LIMIT }} rashi</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Instagram par saari {{ $cards->count() }} • Facebook (Reel) + YouTube (Short) par e j video,
+                {{ $hasBest ? '🍀 nishaan vali rashi' : 'Mesh thi pehli ' . \App\Models\Story::RASHI_SOCIAL_LIMIT . ' (juna save)' }} •
+                auto-post {{ \Illuminate\Support\Carbon::parse($story->category)->format('d M') }} ko
+            </p>
+            <p class="text-xs text-slate-600 mt-1">
+                📘 Facebook: {{ $fb['posted'] }} / {{ min($fb['go'], \App\Models\Story::RASHI_SOCIAL_LIMIT) }} post
+                @if ($fb['failed']) • ❌ {{ \Illuminate\Support\Str::limit($fb['failed']->fb_error, 100) }} @endif
+                &nbsp;·&nbsp;
+                ▶️ YouTube: {{ $yt['posted'] }} / {{ min($yt['go'], \App\Models\Story::RASHI_SOCIAL_LIMIT) }} upload
+                @if ($yt['failed']) • ❌ {{ \Illuminate\Support\Str::limit($yt['failed']->yt_error, 100) }} @endif
+            </p>
         </div>
     @endif
 
@@ -146,6 +143,9 @@
                                 <input type="checkbox" name="ids[]" value="{{ $card->id }}" class="bulk-card rounded border-slate-300 accent-indigo-600 w-4 h-4 cursor-pointer">
                                 <span class="text-[11px] font-bold text-indigo-600">🔯 Card {{ $i + 1 }}</span>
                             </label>
+                            @if ($story->type === 'rashifal' && $card->fb_status !== \App\Models\PartCard::SKIPPED && $cards->contains(fn ($c) => $c->fb_status === \App\Models\PartCard::SKIPPED))
+                                <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5" title="Facebook + YouTube par bhi jase">🍀 FB + YT</span>
+                            @endif
                         </div>
                         @php
                             $mp4 = \App\Support\PrebuiltReel::path($card);

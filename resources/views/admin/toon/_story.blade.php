@@ -371,7 +371,7 @@ window.ToonStoryFactory = function (h) {
                 const sp = pos[item.speaker];
                 if (sp && item.say) bubble(ctx, item.say, sp.x, sp.headY, (local - 0.6) / 0.4);
             });
-            caption(ctx, it, item.name, local, dur);
+            if (!item.hide_badge) caption(ctx, it, item.name, local, dur);   // hide_badge = naam AI ka nahi (line ke pehle shabd)
             cut(ctx, local);
         },
         // 4) Seekh + aashirvaad + sawaal

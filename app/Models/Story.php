@@ -85,6 +85,30 @@ class Story extends Model
         'all'     => '🔯 12 Rashi',          // purane saved (ab nahi bante)
     ];
 
+    /** Setting: is samay ("HH:MM") ke baad agle din ka rashifal aaj hi post ho (khaali = sirf usi din). */
+    public const RASHI_ADVANCE_KEY = 'rashi_advance_from';
+
+    /** Facebook + YouTube par ek din ke rashifal ki zyada se zyada itni rashi video (Instagram par saari 12). */
+    public const RASHI_SOCIAL_LIMIT = 6;
+
+    /**
+     * Rashifal (cards + Shorts) kis din ka post ho sakta hai: hamesha aaj ka; aur 'rashi_advance_from'
+     * set ho aur wo samay ho chuka ho to agle din ka bhi (aaj ka bacha pehle, phir kal ka — category kram).
+     *
+     * @return list<string> Y-m-d
+     */
+    public static function rashifalPostDays(int $userId): array
+    {
+        $days = [now()->toDateString()];
+        $from = trim((string) Setting::getFor($userId, self::RASHI_ADVANCE_KEY, ''));
+        if (preg_match('/^(\d{1,2}):(\d{2})$/', $from, $m)
+            && now()->gte(now()->startOfDay()->setTime((int) $m[1], (int) $m[2]))) {
+            $days[] = now()->addDay()->toDateString();
+        }
+
+        return $days;
+    }
+
     /**
      * 🎬 Is hafte ka Saptahik video (type 'rashifal_week', category = Somvar) jo upload nahi hua.
      * Sirf usi hafte (Somvar–Ravivar) — purane hafte ka kabhi nahi.
@@ -129,9 +153,9 @@ class Story extends Model
     public static function nextRashifalShortPart(int $userId, string $statusCol = 'yt_status'): ?Part
     {
         $stories = static::where('status', 'published')->where('user_id', $userId)
-            ->where('type', 'rashifal_short')->where('category', now()->toDateString())
+            ->where('type', 'rashifal_short')->whereIn('category', static::rashifalPostDays($userId))
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
-            ->orderBy('id')->get();
+            ->orderBy('category')->orderBy('id')->get();
 
         foreach ($stories as $story) {
             foreach ($story->parts as $part) {
@@ -155,25 +179,35 @@ class Story extends Model
 
     public static function nextRashifalCard(int $userId, string $platform, string $statusCol): ?PartCard
     {
+        $today = now()->toDateString();
         $stories = static::where('status', 'published')
             ->where('user_id', $userId)
-            // 📅 Panchang bhi isi tarah sirf usi din — rashifal se pehle
-            ->whereIn('type', ['panchang', 'rashifal'])
-            ->where('category', now()->toDateString())
+            // 📅 Panchang hamesha sirf usi din — rashifal se pehle. ⏰ Rashifal: aaj ka, aur
+            // (rashi_advance_from ke baad) kal ka bhi — aaj ka bacha pehle, phir kal ka.
+            ->where(fn ($q) => $q->where(fn ($p) => $p->where('type', 'panchang')->where('category', $today))
+                ->orWhere(fn ($r) => $r->where('type', 'rashifal')->whereIn('category', static::rashifalPostDays($userId))))
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
+            ->orderBy('category')
             ->orderByRaw("CASE WHEN type = 'panchang' THEN 0 ELSE 1 END")
             ->orderBy('id')
             ->get();
 
         foreach ($stories as $story) {
-            if (! $story->targetsPlatform($platform)) {
+            $rashi = $story->type === 'rashifal';
+            // Rashifal ab teeno platform par (purane saved — sirf IG + FB wale — bhi YouTube par jaate hain)
+            if (! $rashi && ! $story->targetsPlatform($platform)) {
                 continue;
             }
-            foreach ($story->parts as $part) {
-                foreach ($part->cards as $card) {
-                    if ($card->{$statusCol} === null) {
-                        return $card;
-                    }
+            $cards = $story->parts->flatMap->cards;
+            // 🍀 FB + YouTube: ek din ke rashifal se max 6 (naye me baaki 6 pehle se 'skipped';
+            // purane saved me jo pehle 6 gaye/try hue, bas wahi)
+            if ($rashi && $platform !== 'instagram'
+                && $cards->filter(fn ($c) => ! in_array($c->{$statusCol}, [null, PartCard::SKIPPED], true))->count() >= self::RASHI_SOCIAL_LIMIT) {
+                continue;
+            }
+            foreach ($cards as $card) {
+                if ($card->{$statusCol} === null) {
+                    return $card;
                 }
             }
         }

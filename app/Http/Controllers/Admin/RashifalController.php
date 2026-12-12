@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Part;
 use App\Models\Story;
 use App\Services\FacebookService;
+use App\Services\GeminiTtsService;
 use App\Services\InstagramService;
 use App\Services\ViralStudioAiService;
 use App\Services\YoutubeService;
@@ -42,7 +43,20 @@ class RashifalController extends Controller
             ->orderByDesc('category')->latest('id')->get()
             ->unique('category')->values();
 
-        return view('admin.rashifal.index', ['collections' => $query->get(), 'weeks' => $weeks]);
+        return view('admin.rashifal.index', [
+            'collections'  => $query->get(),
+            'weeks'        => $weeks,
+            'advanceFrom'  => (string) Setting::getFor(auth()->id(), Story::RASHI_ADVANCE_KEY, ''),
+        ]);
+    }
+
+    /** ⏰ Agle din ka rashifal aaj kis samay se post ho ("HH:MM"; khaali = sirf usi din, pehle jaisa). */
+    public function advance(Request $request)
+    {
+        $data = $request->validate(['from' => ['nullable', 'regex:/^([01]?\d|2[0-3]):[0-5]\d$/']]);
+        Setting::putFor(auth()->id(), Story::RASHI_ADVANCE_KEY, (string) ($data['from'] ?? ''));
+
+        return response()->json(['ok' => true, 'from' => (string) ($data['from'] ?? '')]);
     }
 
     public function show(Story $story)
@@ -163,18 +177,21 @@ class RashifalController extends Controller
             'cards.*.caption' => ['nullable', 'string', 'max:2200'], // Instagram caption limit
             'cards.*.hashtags'=> ['nullable', 'string', 'max:2000'],
             'cards.*.image'   => ['required', 'string'],
+            'best'            => ['nullable', 'array', 'max:12'],   // 🍀 din ki best 6 (card order) — FB + YouTube ke liye
+            'best.*'          => ['integer', 'between:1,13'],
         ]);
 
         try {
             $cardsInput = $data['cards'];
+            $best = array_map('intval', $data['best'] ?? []);
 
             $story = Story::create([
                 'user_id'  => auth()->id(),
                 'title'    => 'Rashifal — ' . Carbon::parse($data['date'])->format('d M Y'),
                 'type'     => 'rashifal',
                 'category' => $data['date'],
-                // YouTube ke liye alag Shorts (rashifal_short) bante hain — ye 12 cards sirf IG + FB
-                'platforms' => ['instagram', 'facebook'],
+                // Instagram par 12; Facebook + YouTube par yahi video, sirf din ki best 6 (baaki 'skipped')
+                'platforms' => ['instagram', 'facebook', 'youtube'],
                 'language' => $data['language'] ?? 'gujarati',
                 'status'   => 'published',
                 'tts_mode' => 'music', // naye cards: Reel Audio pehle se "Music only" (page par badal sakte ho)
@@ -197,7 +214,9 @@ class RashifalController extends Controller
                     'image_path' => $path,
                     'text'       => $cardItem['text'],
                     'ig_caption' => $caption !== '' ? $caption : null,
-                ])->id;
+                ] + ($best && ! in_array((int) $cardItem['order'], $best, true)
+                    ? ['fb_status' => PartCard::SKIPPED, 'yt_status' => PartCard::SKIPPED]
+                    : []))->id;
             }
 
             return response()->json([
@@ -485,7 +504,17 @@ class RashifalController extends Controller
     }
 
     /**
+     * 🎙 Ek rashi video ki AI awaaz: drishyon ki lines (RashifalVideo.voiceSegments) → ek WAV + har line ka shuru.
+     * Browser isi ke hisaab se drishya badalta hai, phir cardVideo() me awaaz video ke saath judti hai.
+     */
+    public function voice(Request $request, GeminiTtsService $tts)
+    {
+        return $this->narrate($request, $tts, 'rashifal');
+    }
+
+    /**
      * 🎬 Ek rashi card ki animated video: browser ki MP4 (bina awaaz) + music + sound effect → Reels spec MP4.
+     * audio (voice() ka WAV) ho to wo bhi, voice_at second par (music chalu ho to awaaz ke neeche dab jaata hai).
      * Card ab "PrebuiltReel" ban jaata hai (cards/vp-rashi-….jpg + .mp4) — auto-post image ki jagah yahi video
      * reel ki tarah bhejta hai (wahi din, wahi Mesh→Meen kram). Cover = wahi rashi card (JPEG).
      */
@@ -498,7 +527,9 @@ class RashifalController extends Controller
         $data = $request->validate([
             'video'      => ['required', 'file', 'max:204800'],
             'cover'      => ['required', 'string', 'max:8000000'],
-            'duration'   => ['required', 'numeric', 'between:4,90'],
+            'duration'   => ['required', 'numeric', 'between:4,150'],   // awaaz ke saath ~45-60 sec
+            'audio'      => ['nullable', 'string', 'regex:#^tts/[a-f0-9]{40}\.wav$#'],
+            'voice_at'   => ['nullable', 'numeric', 'between:0,5'],
             'pops'       => ['nullable', 'array', 'max:8'],
             'pops.*'     => ['numeric', 'between:0,90'],
             'whooshes'   => ['nullable', 'array', 'max:8'],
@@ -516,6 +547,13 @@ class RashifalController extends Controller
         }
 
         $disk = Storage::disk('public');
+        $voiceAbs = null;
+        if (! empty($data['audio'])) {
+            if (! $disk->exists($data['audio'])) {
+                return response()->json(['ok' => false, 'error' => 'Awaaz ki file nahi mili — dobara banao.'], 422);
+            }
+            $voiceAbs = $disk->path($data['audio']);
+        }
         $base = PrebuiltReel::PREFIX . 'rashi-' . Str::uuid();
         $mp4  = $base . '.mp4';
         $jpg  = $base . '.jpg';
@@ -536,9 +574,12 @@ class RashifalController extends Controller
                     $synth[] = ['kind' => 'whoosh', 'at' => (float) $t];
                 }
             }
-            // Awaaz nahi hai, isliye music poori video me saaf (thoda ooncha)
+            if ($voiceAbs) {
+                $tracks[] = ['path' => $voiceAbs, 'at' => (float) ($data['voice_at'] ?? 0), 'gain' => 1.0, 'voice' => true];
+            }
+            // Awaaz ho to music dheema (aur awaaz ke neeche aur dabta hai); na ho to poori video me saaf, thoda ooncha
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'],
-                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), 0.45);
+                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), $voiceAbs ? 0.3 : 0.45);
             $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
                 $jpg,
                 (string) ($story->title ?: 'Aaj ka Rashifal'),

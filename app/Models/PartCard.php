@@ -42,6 +42,9 @@ class PartCard extends Model
         return $this->belongsTo(Part::class);
     }
 
+    /** Is platform par jaan-boojh kar nahi bhejna (jaise rashifal: FB + YouTube par sirf din ki best 6). */
+    public const SKIPPED = 'skipped';
+
     /** Ek card wali reel / Short me card kitni der dikhe (seconds) — chhota ho ya bada, 15–30. */
     public const REEL_MIN_SECONDS = 15;
 

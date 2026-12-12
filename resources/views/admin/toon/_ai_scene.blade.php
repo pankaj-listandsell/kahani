@@ -194,7 +194,7 @@ window.ToonAiSceneFactory = function (h) {
             effect(ctx, item.effect || 'sparkles', 540, 820, local, t, theme(it).accent);
             if (item.type === 'upay') {
                 upayPanel(ctx, it, item, local);
-            } else if (K.str(item.name).trim()) {
+            } else if (!item.hide_badge && K.str(item.name).trim()) {   // hide_badge = naam AI ka nahi (line ke pehle shabd)
                 const a = Math.min(easeOut((local - 0.15) / 0.35), clamp((dur - local) / 0.35));
                 if (a > 0.01) {
                     pill(ctx, item.name, 540, Y.header, {

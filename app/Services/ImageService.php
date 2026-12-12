@@ -124,6 +124,7 @@ class ImageService
         int $width = 720,
         int $height = 1280,
         ?int $userId = null,
+        ?string $style = null,
     ): array {
         $uid   = $userId ?? Auth::id();
         $clean = trim(preg_replace('/\s+/', ' ', $subject));
@@ -134,9 +135,14 @@ class ImageService
             if ($height <= $width) {
                 $prompt = str_replace('vertical 9:16 portrait composition', $framing, $prompt);
             }
+            if ($style === 'storybook') {
+                $prompt = "2D Indian folk storybook vector illustration, subtle paper grain texture, clean dark ink outlines, warm amber lantern light and deep twilight teal tones, {$prompt}";
+            }
         } else {
-            $base   = $clean !== '' ? $clean : 'serene Indian Hindu temple courtyards with glowing oil lamps';
-            $prompt = "cinematic Indian devotional digital painting, {$base}, divine warm golden light, rich detailed artwork, {$framing}, no text, no letters, no words, no watermark";
+            $base = $clean !== '' ? $clean : 'serene Indian Hindu temple courtyards with glowing oil lamps';
+            $prompt = $style === 'storybook'
+                ? "2D Indian folk storybook vector illustration, {$base}, clean dark ink outlines, expressive stylized characters, subtle warm paper grain texture, glowing warm amber highlights over deep twilight teal atmosphere, clean upper sky space, {$framing}, no text, no letters, no words, no watermark"
+                : "cinematic Indian devotional digital painting, {$base}, divine warm golden light, rich detailed artwork, {$framing}, no text, no letters, no words, no watermark";
         }
 
         ['bytes' => $bytes, 'provider' => $provider] = $this->generateCoverBytes($prompt, $uid);

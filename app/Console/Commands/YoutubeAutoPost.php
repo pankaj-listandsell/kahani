@@ -130,29 +130,8 @@ class YoutubeAutoPost extends Command
             return;
         }
 
-        // Aaj ke Rashifal Shorts (roz 1 theme + 12 ek-rashi) — har ek poora part = ek Short
-        if ($part = Story::nextRashifalShortPart($uid)) {
-            $first = $part->cards->first();
-            $this->note($uid, "Rashifal Short (part #{$part->id}) upload shuru (is line par atka = server ne process kill kiya)");
-            Log::info('YT auto-post: Rashifal Short shuru', ['user' => $uid, 'part' => $part->id]);
-
-            try {
-                $id = $youtube->postPart($part);
-                $this->info("User #{$uid}: uploaded Rashifal Short (part #{$part->id}) → {$id}");
-                $this->recordSuccess($uid, 'yt', $now);
-                $this->note($uid, "Rashifal Short (part #{$part->id}) upload ho gaya → {$id}");
-                Log::info('YT auto-post: Rashifal Short ho gaya', ['user' => $uid, 'part' => $part->id, 'video' => $id]);
-            } catch (CardBusyException $e) {
-                $this->note($uid, 'Rashifal Short busy: ' . $e->getMessage());
-            } catch (\Throwable $e) {
-                $this->error("User #{$uid} Rashifal Short (part #{$part->id}) failed: " . $e->getMessage());
-                $this->recordFailure($uid, 'yt', $first, $e, $now);
-                $this->note($uid, "Rashifal Short (part #{$part->id}) fail: " . $e->getMessage());
-            }
-
-            return;
-        }
-
+        // 🔯 Rashifal: alag Shorts (rashifal_short) ab nahi — Instagram wali hi rashi video, din ki best 6
+        // (nextPendingCard → Story::nextRashifalCard sabse pehle)
         $card = $this->nextPendingCard($uid);
         if (! $card) {
             $this->note($uid, 'koi pending card nahi mila');

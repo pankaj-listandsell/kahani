@@ -119,9 +119,12 @@ class ToonKathaUpgradeTest extends TestCase
         $res = $this->actingAs($this->adminUser())->get(route('admin.toon.index'));
 
         $res->assertOk();
+        $res->assertSee('value="storybook_2d"', false);
+        $res->assertSee('value="storybook"', false);
         $res->assertSee('value="ai_scene"', false);
         $res->assertSee('id="bgm"', false);
         $res->assertSee('id="sfx"', false);
+        $res->assertSee('id="cta"', false);   // 💬 Ant me Comment / Share button
     }
 
     public function test_toon_generate_ai_scene_and_two_step_translation_preserve_visuals(): void
@@ -265,9 +268,14 @@ class ToonKathaUpgradeTest extends TestCase
         config()->set('services.cloudflare.token', 'cf-tok-1');
         config()->set('services.cloudflare.image_model', '@cf/black-forest-labs/flux-1-schnell');
 
+        $capturedPrompts = [];
         $png = $this->validPngBytes(1024, 1024);
         Http::fake([
-            'api.cloudflare.com/*' => fn (Request $req) => Http::response($png, 200, ['Content-Type' => 'image/png']),
+            'api.cloudflare.com/*' => function (Request $req) use (&$capturedPrompts, $png) {
+                $capturedPrompts[] = (string) ($req->data()['prompt'] ?? '');
+
+                return Http::response($png, 200, ['Content-Type' => 'image/png']);
+            },
         ]);
 
         $user = $this->adminUser();
@@ -275,9 +283,11 @@ class ToonKathaUpgradeTest extends TestCase
         $res916 = $this->actingAs($user)->postJson(route('admin.toon.image.ai'), [
             'subject' => 'ancient golden Indian Shiva temple at twilight mist',
             'ratio'   => '9:16',
+            'style'   => 'storybook',
         ])->assertOk();
 
         $res916->assertJsonPath('ok', true)->assertJsonPath('provider', 'cloudflare');
+        $this->assertStringContainsString('2D Indian folk storybook vector illustration', $capturedPrompts[0] ?? '');
         $info916 = getimagesizefromstring(Storage::disk('public')->get($res916->json('path')));
         $this->assertSame([720, 1280], [$info916[0], $info916[1]]);
 
@@ -288,6 +298,355 @@ class ToonKathaUpgradeTest extends TestCase
 
         $info11 = getimagesizefromstring(Storage::disk('public')->get($res11->json('path')));
         $this->assertSame([768, 768], [$info11[0], $info11[1]]);
+    }
+
+    public function test_toon_generate_storybook_preserves_ambient_and_art_style(): void
+    {
+        config()->set('word_filter.ai', false);
+        config()->set('services.gemini.key', '');
+        config()->set('services.gemini.keys', 'test-gemini-key');
+        config()->set('services.gemini.text_models', ['gemini-2.5-flash']);
+
+        $hindiJson = json_encode([
+            'title'         => 'पीपल और शनि देव',
+            'subtitle'      => 'पिप्पलाद की कथा',
+            'tag'           => 'शिव पुराण',
+            'theme'         => 'night',
+            'persona'       => 'dadi',
+            'image_query'   => 'young Indian girl holding glowing brass lantern near ancient sacred Peepal tree at night',
+            'question_hook' => 'रात को पीपल के पास भूत?',
+            'hook'          => 'इसके पीछे छुपा पावन रहस्य',
+            'intro'         => 'दादी, रात में उस पीपल के पेड़ के अंदर से रोशनी क्यों आती है?',
+            'source'        => 'शिव पुराण',
+            'overview'      => 'बेटा, वह भूत नहीं बल्कि मुनि पिप्पलाद की भक्ति की कथा है।',
+            'items'         => [
+                [
+                    'type'        => 'story',
+                    'name'        => 'पिप्पलाद',
+                    'line'        => 'बालक पिप्पलाद ने उसी पीपल वृक्ष के नीचे कठोर तपस्या की।',
+                    'highlight'   => ['पिप्पलाद'],
+                    'image_query' => 'young Indian sage boy meditating under glowing Peepal tree in deep blue starry night',
+                    'camera'      => 'zoom_in',
+                    'ambient'     => 'leaves',
+                ],
+                [
+                    'type'        => 'story',
+                    'name'        => 'शनि देव',
+                    'line'        => 'शनि देव ने प्रसन्न होकर सोलह वर्ष तक रक्षा का वरदान दिया।',
+                    'highlight'   => ['वरदान'],
+                    'image_query' => 'blue-skinned Lord Shani Dev in golden crown standing with folded hands before young sage',
+                    'camera'      => 'zoom_out',
+                    'ambient'     => 'fireflies',
+                ],
+                [
+                    'type'        => 'upay',
+                    'name'        => 'स्मरण',
+                    'line'        => 'शनिवार को पीपल के नीचे दीपक जलाना शुभ माना जाता है।',
+                    'highlight'   => ['दीपक'],
+                    'points'      => ['शनिवार को दीप जलाएं', 'वृक्ष को प्रणाम करें'],
+                    'image_query' => 'warm glowing clay diya lamp placed at the base of giant Peepal tree roots',
+                    'camera'      => 'pan_left',
+                    'ambient'     => 'embers',
+                ],
+            ],
+            'moral'     => 'पीपल को डर से नहीं श्रद्धा से देखें',
+            'outro'     => 'कमेंट में हर हर महादेव लिखें और बताएं यह कथा कैसी लगी।',
+            'question'  => 'क्या आप पीपल की पूजा करते हैं?',
+            'caption'   => 'पीपल वृक्ष की पावन कथा। 🙏',
+            'hashtags'  => '#Peepal #ShaniDev #Bhakti',
+        ], JSON_UNESCAPED_UNICODE);
+
+        $gujJson = json_encode([
+            'title'         => 'પીપળો અને શનિ દેવ',
+            'subtitle'      => 'પિપ્પલાદની કથા',
+            'tag'           => 'શિવ પુરાણ',
+            'theme'         => 'saffron',
+            'persona'       => 'veer',
+            'image_query'   => 'ignored',
+            'question_hook' => 'રાત્રે પીપળા પાસે ભૂત?',
+            'hook'          => 'આ પાછળનું પવિત્ર રહસ્ય',
+            'intro'         => 'દાદી, રાત્રે પેલા પીપળાના વૃક્ષ પાસે પ્રકાશ કેમ દેખાય છે?',
+            'source'        => 'શિવ પુરાણ',
+            'overview'      => 'બેટા, એ ભૂત નથી પરંતુ મુનિ પિપ્પલાદની ભક્તિની કથા છે.',
+            'items'         => [
+                [
+                    'type'      => 'story',
+                    'name'      => 'પિપ્પલાદ',
+                    'line'      => 'બાળક પિપ્પલાદે તે જ પીપળાના વૃક્ષ નીચે કઠોર તપસ્યા કરી.',
+                    'highlight' => ['પિપ્પલાદે'],
+                    'ambient'   => 'embers',
+                ],
+                [
+                    'type'      => 'story',
+                    'name'      => 'શનિ દેવ',
+                    'line'      => 'શનિ દેવે પ્રસન્ન થઈને સોળ વર્ષ સુધી રક્ષાનું વરદાન આપ્યું.',
+                    'highlight' => ['વરદાન'],
+                ],
+                [
+                    'type'      => 'upay',
+                    'name'      => 'સ્મરણ',
+                    'line'      => 'શનિવારે પીપળા નીચે દીવો પ્રગટાવવો શુભ માનવામાં આવે છે.',
+                    'highlight' => ['દીવો'],
+                    'points'    => ['શનિવારે દીવો કરો', 'વૃક્ષને પ્રણામ કરો'],
+                ],
+            ],
+            'moral'     => 'પીપળાને ડરથી નહીં શ્રદ્ધાથી જુઓ',
+            'outro'     => 'કમેન્ટમાં હર હર મહાદેવ લખો અને જણાવો કે આ કથા કેવી લાગી.',
+            'question'  => 'શું તમે પીપળાની પૂજા કરો છો?',
+            'caption'   => 'પીપળાના વૃક્ષની પાવન કથા. 🙏',
+            'hashtags'  => '#Peepal #ShaniDev #GujaratiBhakti',
+        ], JSON_UNESCAPED_UNICODE);
+
+        $call = 0;
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => function () use (&$call, $hindiJson, $gujJson) {
+                $call++;
+
+                return Http::response([
+                    'candidates' => [['content' => ['parts' => [['text' => $call === 1 ? $hindiJson : $gujJson]]]]],
+                ], 200);
+            },
+        ]);
+
+        $user = $this->adminUser();
+        $r1 = $this->actingAs($user)->postJson(route('admin.toon.generate'), [
+            'topic'     => 'रात को पीपल के पास भूत?',
+            'languages' => ['hindi'],
+            'mode'      => 'storybook',
+        ])->assertOk();
+
+        $r1->assertJsonPath('items.0.style', 'storybook');
+        $r1->assertJsonPath('items.0.items.0.ambient', 'leaves');
+        $r1->assertJsonPath('items.0.items.1.ambient', 'fireflies');
+
+        $r2 = $this->actingAs($user)->postJson(route('admin.toon.generate'), [
+            'topic'     => '',
+            'languages' => ['gujarati'],
+            'mode'      => 'storybook',
+            'source'    => $r1->json('items.0'),
+        ])->assertOk();
+
+        $r2->assertJsonPath('items.0.style', 'storybook');
+        $r2->assertJsonPath('items.0.theme', 'night');
+        $r2->assertJsonPath('items.0.items.0.ambient', 'leaves');
+        $r2->assertJsonPath('items.0.items.1.ambient', 'fireflies');
+    }
+
+    public function test_toon_generate_cutout_storybook_preserves_choreography(): void
+    {
+        config()->set('word_filter.ai', false);
+        config()->set('services.gemini.key', '');
+        config()->set('services.gemini.keys', 'test-gemini-key');
+        config()->set('services.gemini.text_models', ['gemini-2.5-flash']);
+
+        $hindiJson = json_encode([
+            'title'         => 'पीपल और शनि देव',
+            'subtitle'      => 'पिप्पलाद की कथा',
+            'tag'           => 'शिव पुराण',
+            'theme'         => 'night',
+            'stage'         => 'peepal_night',
+            'persona'       => 'dadi',
+            'question_hook' => 'रात को पीपल के पास भूत?',
+            'hook'          => 'इसके पीछे छुपा पावन रहस्य',
+            'intro'         => 'दादी, रात में उस पीपल के पेड़ के अंदर कौन देख रहा है?',
+            'source'        => 'शिव पुराण',
+            'overview'      => 'बेटा, वह भूत नहीं बल्कि मुनि पिप्पलाद की पवित्र कथा है।',
+            'items'         => [
+                [
+                    'type'      => 'story',
+                    'stage'     => 'peepal_night',
+                    'cast'      => ['owl'],
+                    'pose'      => 'curious',
+                    'focus'     => 'top_hollow',
+                    'prop'      => 'none',
+                    'ambient'   => 'fireflies',
+                    'name'      => '',
+                    'line'      => 'पेड़ के खोखले में चमकीली आंखें एक नन्हे उल्लू की थीं।',
+                    'highlight' => ['उल्लू'],
+                    'badges'    => [],
+                ],
+                [
+                    'type'      => 'story',
+                    'stage'     => 'peepal_night',
+                    'cast'      => ['pippalad', 'shani_dev'],
+                    'actions'   => ['pippalad' => 'meditate', 'Shani Dev' => 'pray'],   // AI ke kachche naam — key par aane chahiye
+                    'pose'      => 'meditate',
+                    'speaker'   => 'shani_dev',
+                    'say'       => 'वरदान मांगो मुनि',
+                    'object'    => 'shivling',
+                    'focus'     => 'center',
+                    'prop'      => 'diya',
+                    'ambient'   => 'leaves',
+                    'name'      => 'पिप्पलाद',
+                    'line'      => 'मुनि पिप्पलाद के तप से शनि देव ने रक्षा का वचन दिया।',
+                    'highlight' => ['पिप्पलाद'],
+                    'badges'    => ['गाधि', 'कौशिक', 'पिप्पलाद'],
+                ],
+                [
+                    'type'      => 'upay',
+                    'stage'     => 'peepal_night',
+                    'cast'      => ['dadi', 'girl'],
+                    'pose'      => 'explain',
+                    'focus'     => 'top_hollow',   // khokhle me koi nahi → center
+                    'prop'      => 'diya',
+                    'ambient'   => 'embers',
+                    'name'      => 'स्मरण',
+                    'line'      => 'शनिवार को पीपल के नीचे दीपक जलाना शुभ माना जाता है।',
+                    'highlight' => ['दीपक'],
+                    'points'    => ['शनिवार को दीप जलाएं', 'वृक्ष को प्रणाम करें'],
+                    'badges'    => [],
+                ],
+            ],
+            'moral'     => 'पीपल को डर से नहीं श्रद्धा से देखें',
+            'outro'     => 'कमेंट में हर हर महादेव लिखें और यह कथा कैसी लगी बताएं।',
+            'question'  => 'क्या आप पीपल की पूजा करते हैं?',
+            'caption'   => 'पीपल वृक्ष की पावन कथा। 🙏',
+            'hashtags'  => '#Peepal #ShaniDev #Bhakti',
+        ], JSON_UNESCAPED_UNICODE);
+
+        $gujJson = json_encode([
+            'title'         => 'પીપળો અને શનિ દેવ',
+            'subtitle'      => 'પિપ્પલાદની કથા',
+            'tag'           => 'શિવ પુરાણ',
+            'theme'         => 'saffron',
+            'stage'         => 'forest',
+            'persona'       => 'veer',
+            'question_hook' => 'રાત્રે પીપળા પાસે ભૂત?',
+            'hook'          => 'આ પાછળનું પવિત્ર રહસ્ય',
+            'intro'         => 'દાદી, રાત્રે પેલા પીપળાના વૃક્ષની અંદર કોણ જોઈ રહ્યું છે?',
+            'source'        => 'શિવ પુરાણ',
+            'overview'      => 'બેટા, એ ભૂત નથી પરંતુ મુનિ પિપ્પલાદની પવિત્ર કથા છે.',
+            'items'         => [
+                [
+                    'type'      => 'story',
+                    'stage'     => 'forest',
+                    'cast'      => ['girl'],
+                    'focus'     => 'wide',
+                    'name'      => '',
+                    'line'      => 'વૃક્ષની બખોલમાં ચમકતી આંખો એક નાનકડા ઘુવડની હતી.',
+                    'highlight' => ['ઘુવડની'],
+                ],
+                [
+                    'type'      => 'story',
+                    'name'      => 'પિપ્પલાદ',
+                    'say'       => 'વરદાન માંગો મુનિ',
+                    'line'      => 'મુનિ પિપ્પલાદની તપસ્યાથી શનિ દેવે રક્ષાનું વચન આપ્યું.',
+                    'highlight' => ['પિપ્પલાદની'],
+                    'badges'    => ['ગાધિ', 'કૌશિક', 'પિપ્પલાદ'],
+                ],
+                [
+                    'type'      => 'upay',
+                    'name'      => 'સ્મરણ',
+                    'line'      => 'શનિવારે પીપળા નીચે દીવો પ્રગટાવવો શુભ માનવામાં આવે છે.',
+                    'highlight' => ['દીવો'],
+                    'points'    => ['શનિવારે દીવો કરો', 'વૃક્ષને પ્રણામ કરો'],
+                ],
+            ],
+            'moral'     => 'પીપળાને ડરથી નહીં શ્રદ્ધાથી જુઓ',
+            'outro'     => 'કમેન્ટમાં હર હર મહાદેવ લખો અને આ કથા કેવી લાગી તે જણાવો.',
+            'question'  => 'શું તમે પીપળાની પૂજા કરો છો?',
+            'caption'   => 'પીપળાના વૃક્ષની પાવન કથા. 🙏',
+            'hashtags'  => '#Peepal #ShaniDev #GujaratiBhakti',
+        ], JSON_UNESCAPED_UNICODE);
+
+        $call = 0;
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => function () use (&$call, $hindiJson, $gujJson) {
+                $call++;
+
+                return Http::response([
+                    'candidates' => [['content' => ['parts' => [['text' => $call === 1 ? $hindiJson : $gujJson]]]]],
+                ], 200);
+            },
+        ]);
+
+        $user = $this->adminUser();
+        $r1 = $this->actingAs($user)->postJson(route('admin.toon.generate'), [
+            'topic'     => 'रात को पीपल के पास भूत?',
+            'languages' => ['hindi'],
+            'mode'      => 'storybook_2d',
+        ])->assertOk();
+
+        $r1->assertJsonPath('items.0.style', 'storybook_2d');
+        $r1->assertJsonPath('items.0.stage', 'peepal_night');
+        $r1->assertJsonPath('items.0.items.0.focus', 'top_hollow');
+        $r1->assertJsonPath('items.0.items.1.cast.0', 'rishi');
+        $r1->assertJsonPath('items.0.items.1.cast.1', 'shani');
+        $r1->assertJsonPath('items.0.items.1.actions.rishi', 'meditate');
+        $r1->assertJsonPath('items.0.items.1.actions.shani', 'pray');
+        $r1->assertJsonPath('items.0.items.1.speaker', 'shani');
+        $r1->assertJsonPath('items.0.items.1.object', 'shivling');
+        $r1->assertJsonPath('items.0.items.1.badges.0', 'गाधि');
+        // Naam AI ne nahi diya → line ke pehle shabd, par screen par nahi (hide_badge)
+        $r1->assertJsonPath('items.0.items.0.hide_badge', true);
+        $this->assertNotSame('', $r1->json('items.0.items.0.name'));
+        $this->assertArrayNotHasKey('hide_badge', $r1->json('items.0.items.1'));
+        // Khokhle ka close-up sirf ullu / aankhon ke saath
+        $r1->assertJsonPath('items.0.items.2.focus', 'center');
+        $r1->assertJsonPath('items.0.items.2.actions.dadi', 'explain');
+
+        $r2 = $this->actingAs($user)->postJson(route('admin.toon.generate'), [
+            'topic'     => '',
+            'languages' => ['gujarati'],
+            'mode'      => 'storybook_2d',
+            'source'    => $r1->json('items.0'),
+        ])->assertOk();
+
+        $r2->assertJsonPath('items.0.style', 'storybook_2d');
+        $r2->assertJsonPath('items.0.stage', 'peepal_night');
+        $r2->assertJsonPath('items.0.items.0.focus', 'top_hollow');
+        $r2->assertJsonPath('items.0.items.0.cast.0', 'owl');
+        $r2->assertJsonPath('items.0.items.1.actions.shani', 'pray');
+        $r2->assertJsonPath('items.0.items.1.object', 'shivling');
+        $r2->assertJsonPath('items.0.items.1.say', 'વરદાન માંગો મુનિ');
+    }
+
+    public function test_cutout_actor_names_resolve_by_whole_word(): void
+    {
+        $ai = app(\App\Services\ViralStudioAiService::class);
+        $resolve = new \ReflectionMethod($ai, 'resolveCutoutActorKey');
+        $resolve->setAccessible(true);
+
+        $cases = [
+            'hanuman'            => 'hanuman',
+            'Hanuman Ji'         => 'hanuman',
+            'lord_shiva'         => 'shiv',
+            'narad_muni'         => 'narad',      // "muni" (rishi) se pehle khud ki key
+            'maa'                => 'mother',     // pehle "maa" durga ban jaati thi
+            'parvati_mata'       => 'parvati',
+            'lakshmi-devi'       => 'lakshmi',
+            'raja harishchandra' => 'king',       // "hari" (vishnu) ka tukda nahi
+            'woman'              => 'lady',       // "man" ka tukda nahi
+            'bhakt_prahlad'      => 'boy',
+            'demon_king_ravan'   => 'asura',
+            'grand mother'       => 'dadi',
+            'pippalad'           => 'rishi',
+            'person'             => null,         // "son" ka tukda nahi → koi galat kirdaar nahi
+            ''                   => null,
+        ];
+        foreach ($cases as $raw => $want) {
+            $this->assertSame($want, $resolve->invoke($ai, (string) $raw), "cast naam: [{$raw}]");
+        }
+    }
+
+    public function test_every_cutout_cast_key_has_a_vector_character(): void
+    {
+        // 🎭 engine kirdaar public/images/deities/<key>.svg se banata hai (ullu / aankhen / shishu canvas par)
+        $index = \App\Services\ViralStudioAiService::storyCast();
+        foreach (array_diff(\App\Services\ViralStudioAiService::CUTOUT_CAST, ['owl', 'hollow_eyes', 'baby_glow']) as $key) {
+            $this->assertArrayHasKey($key, $index, "index.json me kirdaar nahi: {$key} (node resources/deities/build-deities.cjs)");
+            $this->assertFileExists(public_path("images/deities/{$key}.svg"));
+            foreach (['sit', 'carry'] as $variant) {
+                if (! empty($index[$key][$variant])) {
+                    $this->assertFileExists(public_path("images/deities/{$key}_{$variant}.svg"));
+                }
+            }
+        }
+        // Dhyan (meditate) aur haath ki vastu (laalten / lota) inhi roopon par tiki hai
+        $this->assertNotEmpty($index['rishi']['sit'] ?? null);
+        $this->assertNotEmpty($index['girl']['carry'] ?? null);
+        // Asura "log" nahi — 📜 Katha ke AI prompt (deity | human) me nahi jaata
+        $this->assertSame('other', $index['asura']['type']);
     }
 
     public function test_toon_save_uses_mux_timeline_with_bgm_and_whoosh_sfx(): void

@@ -975,6 +975,13 @@ PROMPT;
     }
 
     public const AI_SCENE_CAMERAS = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right'];
+    public const STORYBOOK_AMBIENTS = ['leaves', 'embers', 'fireflies', 'petals'];
+    public const CUTOUT_STAGES = ['peepal_night', 'temple_night', 'temple_day', 'forest', 'river', 'ashram', 'palace', 'devlok'];
+    public const CUTOUT_CAST = ['girl', 'boy', 'man', 'lady', 'dada', 'dadi', 'mother', 'rishi', 'narad', 'king', 'asura', 'shani', 'shiv', 'parvati', 'ganesh', 'hanuman', 'krishna', 'radha', 'ram', 'sita', 'lakshmi', 'saraswati', 'vishnu', 'durga', 'owl', 'hollow_eyes', 'baby_glow'];
+    public const CUTOUT_FOCUSES = ['wide', 'center', 'left', 'right', 'top_hollow'];
+    public const CUTOUT_POSES = ['walk_in', 'curious', 'talk', 'explain', 'weeping', 'meditate', 'pray', 'bless', 'appear', 'offer_jal', 'ring_bell'];
+    public const CUTOUT_PROPS = ['none', 'lantern', 'diya'];
+    public const CUTOUT_OBJECTS = ['none', 'shivling', 'bell', 'diya', 'tulsi', 'havan', 'kalash', 'baby_glow', 'owl_hollow'];
 
     /** Bina topic di gayi katha ke liye automatic devotional mystery topic prompt. */
     protected function autoKathaTopic(array $recent = []): string
@@ -990,6 +997,202 @@ from the Puranas, Ramayana, Mahabharata or well-known temple tradition (e.g. why
 Today is {$today}: if a festival or holy day is coming within the next 2 weeks, a katha linked to it is a great choice. Otherwise prefer a story about: {$nudge}.
 Pick a topic with a strong "why?" question that people search for.{$avoid}
 AUTO;
+    }
+
+    /** Shared script retry + script check loop for AI scene & Storybook kathas. */
+    protected function generateStoryLoop(string $prompt, string $language, string $scriptRule, callable $parser): array
+    {
+        $tries = 0;
+        $bad = null;
+        do {
+            $raw = $this->callGeminiJson($prompt . ($tries ? "\n\nYOUR PREVIOUS ANSWER WAS REJECTED ({$bad}). Rewrite it fully. Every non-English field must strictly follow: {$scriptRule}" : ''), 200);
+            $script = $parser($raw);
+            $bad = $this->toonScriptIssue($script, $language);
+        } while ($bad && ! str_starts_with($bad, 'galat akshar') && ++$tries < 3);
+
+        if ($bad) {
+            if (! str_starts_with($bad, 'galat akshar')) {
+                throw new \RuntimeException("AI ki katha adhuri ya galat bhasha me hai ({$bad}) — dobara \"Script banao\" dabao.");
+            }
+            $script['warning'] = $bad;
+        }
+
+        return $script;
+    }
+
+    /**
+     * Topic → 📖 Storybook Animation (@granthvani style): conversational hook + cohesive 2D Indian storybook scenes + crisp upper captions.
+     */
+    public function generateStorybookKatha(string $topic, string $language = 'hindi', int $count = 0, ?array $source = null, array $recent = []): array
+    {
+        if (trim($topic) === '' && ! $source) {
+            $topic = $this->autoKathaTopic($recent);
+        }
+        [$count, $countRule] = $this->toonCount($count, $source, 'scenes');
+        $themes = implode('|', self::TOON_THEMES);
+        $cameras = implode('|', self::AI_SCENE_CAMERAS);
+        $ambients = implode('|', self::STORYBOOK_AMBIENTS);
+        $themeHint = self::TOON_THEME_HINT;
+        $personas = $this->personaHint();
+        $langPrompt = $this->langPrompt($language);
+        $scriptRule = $language === 'gujarati'
+            ? 'Gujarati script (ગુજરાતી લિપિ) ONLY — natural spoken Gujarati. No Hindi/Devanagari, no English words, no Roman letters.'
+            : 'Hindi in Devanagari script ONLY. No English words, no Roman letters.';
+
+        $schema = <<<SCHEMA
+Return ONLY one raw JSON object with keys:
+- `title`: 2-5 word curiosity title shown in mini header.
+- `subtitle`: 2-4 word subtitle.
+- `tag`: 1-2 word devotional brand/series tag (e.g. "भक्ति कथा", "पौराणिक गाथा", "शिव पुराण").
+- `theme`: one of {$themes} — colour mood ({$themeHint}). Prefer night/peacock/saffron/royal for atmospheric storybook lighting.
+- `persona`: warm storytelling narrator voice from: {$personas}. Prefer dadi/kathavachak/sakhi/mata.
+- `image_query`: 16-28 ENGLISH words for the establishing storybook scene (setting, lighting, characters in 2D Indian folk storybook style — NO text/letters).
+- `question_hook`: short intrigue question (4-8 words, ends with "?").
+- `hook`: 4-8 words curiosity line for thumbnail (no emoji).
+- `intro`: voiceover 10-18 words — start like a vivid conversational hook or curious question (e.g. a child asking why something happens at night or in a temple).
+- `source`: 1-3 word source heading (e.g. "शिव पुराण", "प्राचीन कथा"), or "".
+- `overview`: voiceover 10-18 words — warm answer teasing the secret and transitioning into the past story.
+- `items`: {$countRule} storybook beats in smooth chronological order (backstory → trial/tapasya → divine encounter → secret revealed → key takeaway). If an upay fits, only the LAST item may have `type` "upay". Each item:
+    - `type`: "story" or "upay" (optional, last item only).
+    - `points`: for "upay" only: 1-3 short belief-based points (2-6 words each); [] otherwise.
+    - `name`: 1-3 words subtle character/moment label shown cleanly (e.g. "पिप्पलाद", "शनि देव") or "" if not needed.
+    - `line`: crisp conversational voiceover 10-20 words per beat (easy to read as dynamic 2-line captions).
+    - `highlight`: 1-2 important words copied verbatim from `line` (highlighted gold).
+    - `image_query`: 16-28 ENGLISH words describing THIS exact visual moment for 2D Indian folk storybook art (keep recurring setting & character clothes consistent across scenes — e.g. girl in red-yellow dress with brass lantern, sage boy in orange dhoti under Peepal tree; NO text/letters).
+    - `camera`: one of {$cameras} — pick "zoom_in" for dramatic close-ups (faces, glowing objects) and "zoom_out" for wide story reveals.
+    - `ambient`: one of {$ambients} — subtle floating particles ("leaves" for trees/nature, "embers" for lamps/tapasya, "fireflies" for night mystery, "petals" for divine blessing).
+- `moral`: story lesson in 4-10 words.
+- `outro`: voiceover 12-22 words: concise moral + warm comment prompt.
+- `question`: same question in 4-9 words for screen.
+- `caption`: 1-2 short lines for post (max 2 emojis; no "like/follow/share/comment YES").
+- `hashtags`: 5-8 relevant hashtags. No #viral/#trending/#fyp.
+SCHEMA;
+
+        if ($source) {
+            $json = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Translate this storybook katha script into {$langPrompt}. LANGUAGE RULE: every non-English text field must strictly be in {$scriptRule}
+Keep EXACT English values for `theme`, `persona`, `image_query` (top-level & each item), `camera`, `ambient`, `effect`, and `type`.
+Keep the same number of items and copy `highlight` words verbatim from translated `line`. Hashtags may be in English.
+
+{$json}
+
+{$schema}
+PROMPT;
+        } else {
+            $prompt = <<<PROMPT
+You write viral, emotional 2D Indian storybook katha reels (45-70 seconds) like popular mythological storytelling channels in {$langPrompt}.
+LANGUAGE RULE: every narration/title/label/caption must be in {$scriptRule}. ONLY `image_query`, `theme`, `persona`, `camera`, `ambient`, and `type` stay in English.
+Topic: {$topic}
+
+Storytelling rules:
+- Start with suspense/curiosity (a real question people wonder about), reveal the sacred mythological story with warmth and emotional depth.
+- Keep narration crisp, conversational, and respectful of Hindu scriptures without inventing fake verses or claiming guaranteed rewards/cures.
+- Voiceover lines (`intro`, `overview`, `line`, `outro`) are read by TTS: NO emoji, NO symbols, write numbers in words.
+
+{$schema}
+PROMPT;
+        }
+
+        return $this->generateStoryLoop($prompt, $language, $scriptRule, fn (array $raw) => $this->aiSceneFromRaw($raw, $count, $source, 'storybook'));
+    }
+
+    /**
+     * Topic → 🎭 2D Cutout Animation (Storybook): @granthvani jaisi layered stage + animated SVG cutouts + camera focus zoom.
+     */
+    public function generateCutoutStorybookKatha(string $topic, string $language = 'hindi', int $count = 0, ?array $source = null, array $recent = []): array
+    {
+        if (trim($topic) === '' && ! $source) {
+            $topic = $this->autoKathaTopic($recent);
+        }
+        [$count, $countRule] = $this->toonCount($count, $source, 'scenes');
+        $themes = implode('|', self::TOON_THEMES);
+        $stages = implode('|', self::CUTOUT_STAGES);
+        $castList = implode('|', self::CUTOUT_CAST);
+        $focuses = implode('|', self::CUTOUT_FOCUSES);
+        $poses = implode('|', self::CUTOUT_POSES);
+        $props = implode('|', self::CUTOUT_PROPS);
+        $objects = implode('|', self::CUTOUT_OBJECTS);
+        $ambients = implode('|', self::STORYBOOK_AMBIENTS);
+        $themeHint = self::TOON_THEME_HINT;
+        $personas = $this->personaHint();
+        $langPrompt = $this->langPrompt($language);
+        $scriptRule = $language === 'gujarati'
+            ? 'Gujarati script (ગુજરાતી લિપિ) ONLY — natural spoken Gujarati. No Hindi/Devanagari, no English words, no Roman letters.'
+            : 'Hindi in Devanagari script ONLY. No English words, no Roman letters.';
+
+        $schema = <<<SCHEMA
+Return ONLY one raw JSON object with keys:
+- `title`: 2-5 word curiosity title for mini header.
+- `subtitle`: 2-4 word subtitle.
+- `tag`: 1-2 word devotional series tag (e.g. "भक्ति कथा", "पौराणिक गाथा").
+- `theme`: one of {$themes} — sky mood ({$themeHint}). Match story time (sunrise/saffron for morning/temple, night/peacock/royal for night/mystery).
+- `stage`: main recurring landmark backdrop from: {$stages}.
+- `persona`: warm narrator voice from: {$personas} (prefer dadi/kathavachak/sakhi/mata).
+- `question_hook`: short intrigue question (4-8 words, ends with "?").
+- `hook`: 4-8 words curiosity line for cover (no emoji).
+- `intro`: voiceover 10-18 words — MUST be a curiosity QUESTION (the child asking why / what is the secret), never a statement that already gives the answer.
+- `source`: 1-3 word source label (e.g. "शिव पुराण"), or "".
+- `overview`: voiceover 10-18 words — warm transition leading into the katha.
+- `items`: {$countRule} 2D animated cutout choreography beats in chronological order. Last beat may optionally be `type` "upay".
+  CRITICAL: Match EVERY scene's `stage`, `cast`, `actions`, `object`, `speaker`, and `say` directly to what happens in `line`!
+  The video opens and closes by itself with the storyteller and a listening child (chosen from `persona`) on the main `stage` — do NOT put them in `cast`; `cast` is only who appears INSIDE the katha.
+  Keep it visual: change `stage` when the story moves to another place, and never repeat the same cast + stage + actions in two beats in a row.
+  Each beat:
+    - `type`: "story" or "upay" (optional, last item only).
+    - `points`: for "upay" only: 1-3 short belief takeaways (2-5 words each); [] otherwise.
+    - `badges`: optional 1-3 ultra-short 1-2 word names shown on popping green leaves at climax/upay (e.g. ["गाधि", "कौशिक", "पिप्पलाद"]), else [].
+    - `stage`: one of {$stages} (match time & setting of this exact beat: temple_day, temple_night, peepal_night, forest, river, ashram, palace, devlok).
+    - `cast`: 1-3 exact character keys, ONLY from: {$castList}
+      EVERY god or person named in `line` MUST be in `cast` ("माता सीता ने बताया" → sita is on stage). Prefer 2 characters in a beat — one alone on the stage looks empty.
+      (Use king for raja/kubera, asura for demon/rakshasa, narad for Narad Muni, rishi for sage/pandit/sudama, man/lady/boy/girl/dada/dadi/mother for people, shiv/krishna/ram/hanuman/ganesh/durga/lakshmi/parvati/saraswati/vishnu/shani/ram/sita/radha for deities).
+    - `actions`: object mapping EACH key in `cast` (same spelling as in `cast`) to their own action from {$poses} (e.g. {"boy": "pray", "shiv": "bless"} or {"mother": "weeping", "baby_glow": "appear"} or {"man": "offer_jal", "shiv": "appear"}).
+      walk_in = arrives on stage · curious = wonders / asks (a "?" pops) · talk / explain = speaking · weeping = crying · meditate = sits in tapasya with closed eyes (sages, kings, asuras, children, Shiv, Parvati, Hanuman, Ganesh)
+      pray = folded hands · bless = gives a boon (golden light flows to the others) · appear = a god appears in divine light · offer_jal = pours water (needs `object` shivling or tulsi) · ring_bell = rings the bell (use `object` bell; whenever `line` talks about a bell ringing, someone must have this action).
+    - `pose`: primary action from {$poses}.
+    - `speaker`: one key from `cast` who speaks in this beat, or "narrator".
+    - `say`: 2-5 crisp words in output language for the speaker's speech bubble (e.g. "जय श्रीराम!", "वरदान मांगो वत्स"), or "" when speaker is "narrator". Give a bubble in most story beats — dialogue keeps people watching.
+    - `object`: central interactive stage object matching `line`, from: {$objects} (use shivling for abhishek/jal, bell for temple bell, diya for deep daan, tulsi for tulsi worship, havan for yagna, kalash for puja, baby_glow for infant, owl_hollow for peepal owl, else none).
+    - `focus`: camera target from: {$focuses} (use "top_hollow" ONLY when owl/hollow_eyes/owl_hollow is in peepal_night; "left"/"right" to zoom on speaking character; "center" for ritual/object; "wide" for full scene).
+    - `prop`: prop held in the hand of the first person in `cast` (girl/boy/man/lady/dada/dadi/mother/rishi), from {$props} ("lantern" for night curiosity, "diya" for worship/storytelling, "none" otherwise).
+    - `ambient`: one of {$ambients}.
+    - `name`: required 1-3 word character/scene title in the output language (e.g. "पिप्पलाद", "शनि देव", "भक्त की भक्ति").
+    - `line`: crisp storytelling narration 10-18 words (natural spoken rhythm).
+    - `highlight`: 1-2 important words copied verbatim from `line` (glows gold).
+- `moral`: story lesson in 4-10 words.
+- `outro`: voiceover 12-22 words: concise moral + comment prompt.
+- `question`: same question in 4-9 words for screen.
+- `caption`: 1-2 short post lines (max 2 emojis; no "like/follow/share/comment YES").
+- `hashtags`: 5-8 relevant hashtags. No #viral/#trending/#fyp.
+SCHEMA;
+
+        if ($source) {
+            $json = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Translate this 2D cutout storybook katha into {$langPrompt}. LANGUAGE RULE: every non-English field (including `badges`, `points`, `say`, `name`, `line`, `highlight`, `question_hook`, `moral`) must strictly be in {$scriptRule}
+Keep EXACT English values for `theme`, `stage`, `persona`, `cast`, `actions`, `pose`, `speaker`, `object`, `focus`, `prop`, `ambient`, and `type`.
+Copy `highlight` words verbatim from translated `line`. Hashtags may be in English.
+
+{$json}
+
+{$schema}
+PROMPT;
+        } else {
+            $prompt = <<<PROMPT
+You choreograph viral 2D cutout animated Indian mythological reels (45-70 seconds) in {$langPrompt}.
+LANGUAGE RULE: narration/titles/labels/badges must strictly be in {$scriptRule}. Visual choreography keys (`theme`, `stage`, `persona`, `cast`, `pose`, `focus`, `prop`, `ambient`, `type`) stay in English.
+Topic: {$topic}
+
+Choreography & Safety rules:
+- Use visual storytelling hooks (e.g. child + elder asking why, or dramatic moment) with consistent characters across scenes.
+- Do not invent fake scripture verses or promise guaranteed worldly results; keep devotional respect.
+- Voiceover lines (`intro`, `overview`, `line`, `outro`) are read by TTS: NO emoji, NO symbols, write numbers in words.
+
+{$schema}
+PROMPT;
+        }
+
+        return $this->generateStoryLoop($prompt, $language, $scriptRule, fn (array $raw) => $this->cutoutStorybookFromRaw($raw, $count, $source));
     }
 
     /**
@@ -1067,22 +1270,7 @@ Story & Safety rules:
 PROMPT;
         }
 
-        $tries = 0;
-        $bad = null;
-        do {
-            $raw = $this->callGeminiJson($prompt . ($tries ? "\n\nYOUR PREVIOUS ANSWER WAS REJECTED ({$bad}). Rewrite it fully. Every non-English field must strictly follow: {$scriptRule}" : ''), 200);
-            $script = $this->aiSceneFromRaw($raw, $count, $source);
-            $bad = $this->toonScriptIssue($script, $language);
-        } while ($bad && ! str_starts_with($bad, 'galat akshar') && ++$tries < 3);
-
-        if ($bad) {
-            if (! str_starts_with($bad, 'galat akshar')) {
-                throw new \RuntimeException("AI ki katha adhuri ya galat bhasha me hai ({$bad}) — dobara \"Script banao\" dabao.");
-            }
-            $script['warning'] = $bad;
-        }
-
-        return $script;
+        return $this->generateStoryLoop($prompt, $language, $scriptRule, fn (array $raw) => $this->aiSceneFromRaw($raw, $count, $source, 'ai_scene'));
     }
 
     /**
@@ -1196,8 +1384,8 @@ PROMPT;
         return $script;
     }
 
-    /** AI ka JSON → 🎬 AI Cinematic Video script: har drishya ke liye AI painting prompt, camera motion aur seekh. */
-    protected function aiSceneFromRaw(array $raw, int $count, ?array $source): array
+    /** AI ka JSON → AI Cinematic / Storybook Video script: har drishya ke liye AI painting prompt, camera motion aur seekh. */
+    protected function aiSceneFromRaw(array $raw, int $count, ?array $source, string $style = 'ai_scene'): array
     {
         if (array_is_list($raw) && isset($raw[0]) && is_array($raw[0])) {
             $raw = $raw[0];
@@ -1206,7 +1394,7 @@ PROMPT;
         $s = fn ($v) => trim(preg_replace('/\s+/u', ' ', (string) (is_array($v) ? implode(' ', $v) : $v)));
         $rawItems = is_array($raw['items'] ?? null) ? array_values($raw['items']) : [];
 
-        $script['style'] = 'ai_scene';
+        $script['style'] = $style;
         $script['setting'] = 'temple';
         $script['action'] = 'none';
         $script['image_query'] = mb_substr($s($raw['image_query'] ?? '') ?: ($script['image_query'] ?: $script['title']), 0, 180);
@@ -1219,11 +1407,19 @@ PROMPT;
             $pts = array_values(array_filter(array_map(fn ($p) => mb_substr($s($p), 0, 60), is_array($r['points'] ?? null) ? $r['points'] : [])));
             $it['type'] = $i === $last && $s($r['type'] ?? '') === 'upay' && $pts ? 'upay' : 'story';
             $it['points'] = $it['type'] === 'upay' ? array_slice($pts, 0, 3) : [];
+            if ($it['name'] === '' && $it['line'] !== '') {
+                $it['name'] = mb_substr(implode(' ', array_slice(preg_split('/\s+/u', $it['line'], -1, PREG_SPLIT_NO_EMPTY), 0, 2)), 0, 30);
+                $it['hide_badge'] = true;
+            }
             $it['image_query'] = mb_substr($s($r['image_query'] ?? '') ?: ($it['image_query'] ?: $script['image_query']), 0, 180);
             $cam = $s($r['camera'] ?? '');
             $it['camera'] = in_array($cam, self::AI_SCENE_CAMERAS, true)
                 ? $cam
                 : self::AI_SCENE_CAMERAS[$i % count(self::AI_SCENE_CAMERAS)];
+            $amb = $s($r['ambient'] ?? '');
+            $it['ambient'] = in_array($amb, self::STORYBOOK_AMBIENTS, true)
+                ? $amb
+                : self::STORYBOOK_AMBIENTS[$i % count(self::STORYBOOK_AMBIENTS)];
         }
         unset($it);
 
@@ -1232,7 +1428,7 @@ PROMPT;
                 $script[$k] = $source[$k] ?? $script[$k];
             }
             foreach ($script['items'] as $i => &$it) {
-                foreach (['image_query', 'camera', 'effect', 'type'] as $k) {
+                foreach (['image_query', 'camera', 'ambient', 'effect', 'type'] as $k) {
                     if (isset($source['items'][$i][$k])) {
                         $it[$k] = $source['items'][$i][$k];
                     }
@@ -1240,6 +1436,184 @@ PROMPT;
             }
             unset($it);
         }
+
+        return $this->withPersona($script, $raw, $source);
+    }
+
+    /**
+     * AI ke diye naam ("hanuman_ji", "Lord Shiva", "narad_muni", "maa", "raja harishchandra") → cutout kirdaar ki key.
+     * Shabd-dar-shabd milaan (tukde par nahi): "hari" kabhi "harishchandra" me, ya "man" "woman" me nahi fansta.
+     * Pehle wo shabd jo khud ek key hai (hanuman, narad, shiv…), phir upnaam. Kuch na mile to null — galat kirdaar kabhi nahi.
+     */
+    public const CUTOUT_ALIASES = [
+        'shiv'      => ['shiva', 'mahadev', 'mahadeva', 'shankar', 'bholenath', 'bhole', 'neelkanth', 'rudra', 'mahakal'],
+        'krishna'   => ['kanha', 'kanhaiya', 'govind', 'gopal', 'murlidhar', 'keshav', 'shyam', 'vasudev'],
+        'hanuman'   => ['hanumat', 'bajrang', 'bajrangbali', 'pavanputra', 'maruti', 'anjaney'],
+        'ganesh'    => ['ganesha', 'ganpati', 'ganapati', 'vinayak', 'gajanan', 'lambodar'],
+        'shani'     => ['shanidev', 'shanidevta'],
+        'ram'       => ['rama', 'raghav', 'raghunath', 'shriram'],
+        'sita'      => ['janaki', 'vaidehi', 'maithili'],
+        'radha'     => ['radhika', 'radharani'],
+        'parvati'   => ['gauri', 'uma', 'sati'],
+        'durga'     => ['kali', 'ambika', 'amba', 'ambe', 'bhavani', 'chandi', 'devi'],
+        'lakshmi'   => ['laxmi', 'mahalakshmi', 'kamala'],
+        'saraswati' => ['sharda', 'sharada'],
+        'vishnu'    => ['hari', 'narayan', 'narayana'],
+        'narad'     => ['narada', 'devarshi'],
+        'king'      => ['raja', 'maharaja', 'emperor', 'samrat', 'kubera', 'kuber', 'dashrath', 'dasharath', 'harishchandra', 'janak', 'indra', 'prince', 'rajkumar', 'yama', 'yamraj'],
+        'asura'     => ['asur', 'demon', 'rakshasa', 'rakshas', 'ravan', 'ravana', 'hiranyakashipu', 'bhasmasur', 'mahishasur', 'daitya', 'kans', 'kansa'],
+        'rishi'     => ['muni', 'sage', 'sadhu', 'guru', 'pandit', 'brahmin', 'brahman', 'pujari', 'priest', 'sant', 'saint', 'tapasvi', 'yogi', 'pippalad', 'sudama', 'valmiki', 'vashishtha', 'vishwamitra', 'durvasa', 'brahma'],
+        'boy'       => ['child', 'kid', 'balak', 'son', 'grandson', 'beta', 'prahlad', 'dhruv', 'dhruva', 'nachiketa'],
+        'girl'      => ['balika', 'daughter', 'granddaughter', 'beti'],
+        'mother'    => ['maa', 'mata', 'mom', 'yashoda', 'kaushalya', 'anjana', 'kunti'],
+        'dadi'      => ['grandmother', 'grandma', 'nani', 'bua'],
+        'dada'      => ['grandfather', 'grandpa', 'nana', 'babaji'],
+        'lady'      => ['woman', 'wife', 'patni', 'shabari', 'sabari', 'meera', 'meerabai', 'bhaktin'],
+        'man'       => ['bhakt', 'bhakta', 'devotee', 'villager', 'farmer', 'kisan', 'husband', 'pati', 'merchant', 'sevak'],
+        'baby_glow' => ['baby', 'infant', 'shishu', 'newborn'],
+        'owl'       => ['ullu', 'bird'],
+        'hollow_eyes' => ['eyes'],
+    ];
+
+    protected function resolveCutoutActorKey(string $raw): ?string
+    {
+        $k = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '_', $raw), '_'));
+        if ($k === '') {
+            return null;
+        }
+        if (in_array($k, self::CUTOUT_CAST, true)) {
+            return $k;
+        }
+        $words = array_values(array_filter(explode('_', $k), fn ($w) => $w !== ''));
+        // "grand_mother" / "old_woman" jaise do shabd → pehle bade rishte pehchaano
+        $joined = implode('', $words);
+        foreach (['grandmother' => 'dadi', 'grandfather' => 'dada', 'oldwoman' => 'dadi', 'oldman' => 'dada', 'babyglow' => 'baby_glow', 'holloweyes' => 'hollow_eyes'] as $needle => $key) {
+            if (str_contains($joined, $needle)) {
+                return $key;
+            }
+        }
+        // "demon_king_ravan" → asura (raja nahi): rakshas ka shabd sab se pehle
+        if (array_intersect($words, ['asura', ...self::CUTOUT_ALIASES['asura']])) {
+            return 'asura';
+        }
+        // "parvati_mata" → parvati (maa nahi): jo shabd khud key hai wo upnaam se pehle
+        foreach ($words as $w) {
+            if (in_array($w, self::CUTOUT_CAST, true)) {
+                return $w;
+            }
+        }
+        // Naam aksar ant me hota hai ("bhakt_prahlad" → boy, "raja_harishchandra" → king) — peeche se dekho
+        foreach (array_reverse($words) as $w) {
+            foreach (self::CUTOUT_ALIASES as $key => $names) {
+                if (in_array($w, $names, true)) {
+                    return $key;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** AI ka JSON → 🎭 2D Cutout Animation Storybook script (stages, actors, poses, focus, props, stage objects, leaf badges). */
+    protected function cutoutStorybookFromRaw(array $raw, int $count, ?array $source): array
+    {
+        if (array_is_list($raw) && isset($raw[0]) && is_array($raw[0])) {
+            $raw = $raw[0];
+        }
+        $script = $this->normalizeToonKatha($raw, $count);
+        $s = fn ($v) => trim(preg_replace('/\s+/u', ' ', (string) (is_array($v) ? implode(' ', $v) : $v)));
+        $rawItems = is_array($raw['items'] ?? null) ? array_values($raw['items']) : [];
+
+        $script['style'] = 'storybook_2d';
+        $script['setting'] = 'temple';
+        $script['action'] = 'none';
+        $st = $s($raw['stage'] ?? '');
+        $script['stage'] = in_array($st, self::CUTOUT_STAGES, true) ? $st : 'peepal_night';
+        $script['moral'] = mb_substr($s($raw['moral'] ?? ''), 0, 120);
+        $script['question_hook'] = mb_substr($s($raw['question_hook'] ?? ''), 0, 90);
+
+        $last = count($script['items']) - 1;
+        $prevCast = ['rishi'];
+        foreach ($script['items'] as $i => &$it) {
+            $r = $rawItems[$i] ?? [];
+            $pts = array_values(array_filter(array_map(fn ($p) => mb_substr($s($p), 0, 60), is_array($r['points'] ?? null) ? $r['points'] : [])));
+            $it['type'] = $i === $last && $s($r['type'] ?? '') === 'upay' && $pts ? 'upay' : 'story';
+            $it['points'] = $it['type'] === 'upay' ? array_slice($pts, 0, 3) : [];
+            if ($it['name'] === '' && $it['line'] !== '') {
+                $it['name'] = mb_substr(implode(' ', array_slice(preg_split('/\s+/u', $it['line'], -1, PREG_SPLIT_NO_EMPTY), 0, 2)), 0, 30);
+                $it['hide_badge'] = true;
+            }
+            $badges = array_values(array_filter(array_map(fn ($b) => mb_substr($s($b), 0, 24), is_array($r['badges'] ?? null) ? $r['badges'] : [])));
+            $it['badges'] = array_slice($badges, 0, 3);
+            $ist = $s($r['stage'] ?? '');
+            $it['stage'] = in_array($ist, self::CUTOUT_STAGES, true) ? $ist : $script['stage'];
+
+            $rawCast = is_array($r['cast'] ?? null) ? $r['cast'] : preg_split('/[\s,|]+/', (string) ($r['cast'] ?? ''));
+            $cast = [];
+            foreach ($rawCast as $rk) {
+                if ($resolved = $this->resolveCutoutActorKey($s($rk))) {
+                    $cast[] = $resolved;
+                }
+            }
+            $cast = array_values(array_unique($cast));
+            $it['cast'] = $prevCast = array_slice($cast ?: $prevCast, 0, 3);
+
+            $pose = $s($r['pose'] ?? '');
+            $it['pose'] = in_array($pose, self::CUTOUT_POSES, true) ? $pose : 'talk';
+
+            // AI aksar actions me wahi kachcha naam likhta hai jo cast me ("shani_dev" => "bless") — use bhi key par lao
+            $rawActions = [];
+            foreach (is_array($r['actions'] ?? null) ? $r['actions'] : [] as $name => $act) {
+                if (($ak = $this->resolveCutoutActorKey((string) $name)) && ! isset($rawActions[$ak])) {
+                    $rawActions[$ak] = $s($act);
+                }
+            }
+            $actions = [];
+            foreach ($it['cast'] as $ck) {
+                $pa = $rawActions[$ck] ?? $it['pose'];
+                $actions[$ck] = in_array($pa, self::CUTOUT_POSES, true) ? $pa : $it['pose'];
+            }
+            $it['actions'] = $actions;
+
+            $sp = $this->resolveCutoutActorKey($s($r['speaker'] ?? '')) ?: 'narrator';
+            $it['speaker'] = in_array($sp, $it['cast'], true) ? $sp : 'narrator';
+            $it['say'] = mb_substr($s($r['say'] ?? ''), 0, 65);
+
+            $obj = $s($r['object'] ?? '');
+            $it['object'] = in_array($obj, self::CUTOUT_OBJECTS, true) ? $obj : 'none';
+            $focus = $s($r['focus'] ?? '');
+            $it['focus'] = in_array($focus, self::CUTOUT_FOCUSES, true) ? $focus : 'wide';
+            // Khokhle ka close-up tabhi jab wahan ullu / aankhen hon — warna camera khaali ped par ja atakta
+            if ($it['focus'] === 'top_hollow' && $it['object'] !== 'owl_hollow' && ! array_intersect(['owl', 'hollow_eyes'], $it['cast'])) {
+                $it['focus'] = 'center';
+            }
+            $prop = $s($r['prop'] ?? '');
+            $it['prop'] = in_array($prop, self::CUTOUT_PROPS, true) ? $prop : 'none';
+            $amb = $s($r['ambient'] ?? '');
+            $it['ambient'] = in_array($amb, self::STORYBOOK_AMBIENTS, true) ? $amb : self::STORYBOOK_AMBIENTS[$i % count(self::STORYBOOK_AMBIENTS)];
+        }
+        unset($it);
+
+        if ($source) {
+            foreach (['theme', 'stage'] as $k) {
+                $script[$k] = $source[$k] ?? $script[$k];
+            }
+            foreach ($script['items'] as $i => &$it) {
+                foreach (['stage', 'cast', 'actions', 'pose', 'speaker', 'object', 'focus', 'prop', 'ambient', 'type'] as $k) {
+                    if (isset($source['items'][$i][$k])) {
+                        $it[$k] = $source['items'][$i][$k];
+                    }
+                }
+            }
+            unset($it);
+        }
+
+        foreach ($script['items'] as &$it) {
+            if (($it['speaker'] ?? 'narrator') === 'narrator') {
+                $it['say'] = '';
+            }
+        }
+        unset($it);
 
         return $this->withPersona($script, $raw, $source);
     }
@@ -1273,6 +1647,10 @@ PROMPT;
             $pts = array_values(array_filter(array_map(fn ($p) => mb_substr($s($p), 0, 60), is_array($r['points'] ?? null) ? $r['points'] : [])));
             $it['type'] = $i === $last && $s($r['type'] ?? '') === 'upay' && $pts ? 'upay' : 'story';
             $it['points'] = $it['type'] === 'upay' ? array_slice($pts, 0, 3) : [];
+            if ($it['name'] === '' && $it['line'] !== '') {
+                $it['name'] = mb_substr(implode(' ', array_slice(preg_split('/\s+/u', $it['line'], -1, PREG_SPLIT_NO_EMPTY), 0, 2)), 0, 30);
+                $it['hide_badge'] = true;
+            }
             $scene = $s($r['scene'] ?? '');
             $it['scene'] = in_array($scene, self::STORY_SCENES, true) ? $scene : self::STORY_SCENES[$i % count(self::STORY_SCENES)];
             $it['image_query'] = mb_substr($s($r['image_query'] ?? '') ?: $it['image_query'], 0, 180);
@@ -1462,7 +1840,8 @@ PROMPT;
         $all = implode(' ', array_merge($texts, [$script['title'], $script['subtitle'], $script['question'], $script['hook'], $script['moral'] ?? ''],
             array_column($script['items'], 'name'), array_column($script['items'], 'result'),
             array_column($script['items'], 'say'), array_values($script['characters'] ?? []), [$script['question_hook'] ?? ''],
-            ...array_map(fn ($it) => $it['points'] ?? [], $script['items'])));
+            ...array_map(fn ($it) => $it['points'] ?? [], $script['items']),
+            ...array_map(fn ($it) => $it['badges'] ?? [], $script['items'])));   // 🍃 patte ke naam bhi sahi lipi me
         $letters = preg_match_all('/[\p{L}\p{M}]/u', $all);
         if ($letters > 0 && preg_match_all('/[' . $target . ']/u', $all) / $letters < 0.9) {
             return 'galat bhasha/lipi';

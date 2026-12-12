@@ -153,7 +153,12 @@ class GeminiTtsService
     /** Kirdaar-aawaz ka chhota, saaf "sirf padho" instruction (rashifal / katha jaisa dhaancha — TTS 400 se bachne ke liye). */
     protected function personaInstruction(string $persona, string $language): string
     {
-        $lang = match ($language) { 'gujarati' => 'Gujarati', 'english' => 'Indian English', default => 'Hindi' };
+        $lang = match ($language) {
+            'gujarati' => 'Gujarati',
+            'english'  => 'Indian English',
+            'hinglish' => 'Hindi (written in Roman letters — read it with natural Hindi pronunciation)',
+            default    => 'Hindi',
+        };
         $tone = self::PERSONAS[$persona][1];
 
         return "Read the following {$lang} story aloud exactly as written, in a {$tone} voice "

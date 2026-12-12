@@ -60,6 +60,7 @@ class Menu
         $items = array_filter(self::all(), fn ($m, $key) => ! $m['restrict'] || ($user && $user->canSeeMenu($key)), ARRAY_FILTER_USE_BOTH);
 
         if ($user?->isAdmin()) {
+            $items['custom_reels'] = ['route' => 'admin.custom_reels.index', 'active' => 'admin.custom_reels.*', 'icon' => '🎞️', 'label' => 'Admin Video Vault', 'restrict' => false];
             $items['users'] = ['route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => '👥', 'label' => 'Users', 'restrict' => false];
         }
 

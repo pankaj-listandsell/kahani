@@ -1,74 +1,182 @@
 {
   "krishna": {
     "name": "श्री कृष्ण",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#5b90e0",
+    "line": "#2a4c8f"
   },
   "radha": {
     "name": "राधा रानी",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a"
   },
   "shiv": {
     "name": "महादेव",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#9dbde9",
+    "line": "#47669c",
+    "eyes": "calm",
+    "sit": 34
   },
   "parvati": {
     "name": "माता पार्वती",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34
   },
   "ganesh": {
     "name": "श्री गणेश",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f6b18c",
+    "line": "#a85a37",
+    "face": "ganesh",
+    "sit": 34
   },
   "hanuman": {
     "name": "हनुमान जी",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#ea7a3c",
+    "line": "#8f3a12",
+    "face": "hanuman",
+    "sit": 34
   },
   "ram": {
     "name": "श्री राम",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#4a74c4",
+    "line": "#223d74"
   },
   "sita": {
     "name": "माता सीता",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a"
   },
   "lakshmi": {
     "name": "माता लक्ष्मी",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a"
   },
   "durga": {
     "name": "माँ दुर्गा",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a"
   },
   "saraswati": {
     "name": "माँ सरस्वती",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a"
+  },
+  "surya": {
+    "name": "सूर्य देव",
+    "type": "deity",
+    "skin": "#f8d0a8",
+    "line": "#b9774a"
   },
   "vishnu": {
     "name": "भगवान विष्णु",
-    "type": "deity"
+    "type": "deity",
+    "skin": "#5b90e0",
+    "line": "#2a4c8f"
   },
   "boy": {
     "name": "लड़का",
-    "type": "human"
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "kid": true,
+    "sit": 28,
+    "carry": true
   },
   "girl": {
     "name": "लड़की",
-    "type": "human"
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "kid": true,
+    "sit": 28,
+    "carry": true
   },
   "lady": {
     "name": "महिला",
-    "type": "human"
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34,
+    "carry": true
   },
   "man": {
     "name": "पुरुष",
-    "type": "human"
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34,
+    "carry": true
   },
   "dada": {
     "name": "दादाजी",
-    "type": "human"
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34,
+    "carry": true
+  },
+  "mother": {
+    "name": "माँ",
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34,
+    "carry": true
+  },
+  "rishi": {
+    "name": "ऋषि",
+    "type": "human",
+    "skin": "#eebd8e",
+    "line": "#a5693c",
+    "sit": 34,
+    "carry": true
+  },
+  "narad": {
+    "name": "नारद मुनि",
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34
+  },
+  "king": {
+    "name": "राजा",
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34
+  },
+  "shani": {
+    "name": "शनि देव",
+    "type": "deity",
+    "skin": "#5568b4",
+    "line": "#1f2a57",
+    "sit": 34
+  },
+  "asura": {
+    "name": "असुर",
+    "type": "other",
+    "skin": "#9a82c2",
+    "line": "#3f2f63",
+    "fangs": true,
+    "sit": 34
   },
   "dadi": {
     "name": "दादीजी",
-    "type": "human"
+    "type": "human",
+    "skin": "#f8d0a8",
+    "line": "#b9774a",
+    "sit": 34,
+    "carry": true
   }
 }

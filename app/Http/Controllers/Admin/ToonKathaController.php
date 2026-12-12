@@ -62,18 +62,18 @@ class ToonKathaController extends Controller
             'count'       => ['nullable', 'integer', 'between:0,8'],   // 0 / khaali = AI topic ke hisaab se (3-8)
             'languages'   => ['required', 'array', 'min:1', 'max:2'],
             'languages.*' => ['in:hindi,gujarati'],
-            'mode'        => ['nullable', 'in:ai_scene,story,katha,kahani'],
+            'mode'        => ['nullable', 'in:storybook_2d,storybook,ai_scene,story,katha,kahani'],
             'source'      => ['nullable', 'array'],
         ]);
         @set_time_limit(420);
 
         try {
             $langs = array_values(array_intersect(['hindi', 'gujarati'], $data['languages']));
-            $mode = $data['mode'] ?? 'ai_scene';
+            $mode = $data['mode'] ?? 'storybook_2d';
             $count = (int) ($data['count'] ?? 0);
             $topic = trim((string) ($data['topic'] ?? ''));
-            if ($topic === '' && ! in_array($mode, ['story', 'ai_scene'], true) && empty($data['source'])) {
-                return response()->json(['ok' => false, 'error' => 'Is mode me topic likhna zaroori hai (bina topic AI Cinematic ya 📜 Katha me).'], 422);
+            if ($topic === '' && ! in_array($mode, ['story', 'ai_scene', 'storybook', 'storybook_2d'], true) && empty($data['source'])) {
+                return response()->json(['ok' => false, 'error' => 'Is mode me topic likhna zaroori hai (bina topic 2D Cutout Storybook, Storybook, AI Cinematic ya 📜 Katha me).'], 422);
             }
             $data['topic'] = $topic;
             // Bina topic: pichhli videos ke title AI ko — wahi katha dobara na bane
@@ -82,10 +82,12 @@ class ToonKathaController extends Controller
             $first = $data['source'] ?? null;
             foreach ($langs as $lang) {
                 $script = match ($mode) {
-                    'ai_scene' => $ai->generateAiSceneKatha($data['topic'], $lang, $count, $first, $recent),
-                    'kahani'   => $ai->generateBhaktiKahani($data['topic'], $lang, $count, $first),
-                    'katha'    => $ai->generateToonKatha($data['topic'], $lang, $count, $first),
-                    default    => $ai->generateStoryKatha($data['topic'], $lang, $count, $first, $recent),
+                    'storybook_2d' => $ai->generateCutoutStorybookKatha($data['topic'], $lang, $count, $first, $recent),
+                    'storybook'    => $ai->generateStorybookKatha($data['topic'], $lang, $count, $first, $recent),
+                    'ai_scene'     => $ai->generateAiSceneKatha($data['topic'], $lang, $count, $first, $recent),
+                    'kahani'       => $ai->generateBhaktiKahani($data['topic'], $lang, $count, $first),
+                    'katha'        => $ai->generateToonKatha($data['topic'], $lang, $count, $first),
+                    default        => $ai->generateStoryKatha($data['topic'], $lang, $count, $first, $recent),
                 };
                 $first ??= $script;
                 $items[] = ['lang' => $lang] + $script;
@@ -105,13 +107,14 @@ class ToonKathaController extends Controller
         $data = $request->validate([
             'subject' => ['required', 'string', 'max:200'],
             'ratio'   => ['nullable', 'in:9:16,1:1'],
+            'style'   => ['nullable', 'in:storybook,ai_scene,default'],
         ]);
         @set_time_limit(200);
 
         [$w, $h] = ($data['ratio'] ?? '9:16') === '1:1' ? [768, 768] : [720, 1280];
 
         try {
-            $res = $images->saveToonSceneImage($data['subject'], $this->sceneImageDir(), $w, $h, auth()->id());
+            $res = $images->saveToonSceneImage($data['subject'], $this->sceneImageDir(), $w, $h, auth()->id(), $data['style'] ?? null);
 
             return response()->json([
                 'ok'       => true,

@@ -43,7 +43,9 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎭 Kis tarah ki video</label>
                 <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
-                    <option value="ai_scene" selected>🎬 AI Cinematic Video (Har scene AI art)</option>
+                    <option value="storybook_2d" selected>🎭 2D Cutout Animation (Storybook)</option>
+                    <option value="storybook">📖 AI Illustrated Storybook</option>
+                    <option value="ai_scene">🎬 AI Cinematic Video (Har scene AI art)</option>
                     <option value="story">📜 Katha (kirdaar + AI backdrop)</option>
                     <option value="katha">🔢 Point wise (gyaan / niyam)</option>
                     <option value="kahani">📖 Bhakti Kahani (cartoon baal bhakt)</option>
@@ -89,6 +91,10 @@
             <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer select-none">
                 <input type="checkbox" id="sfx" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500">
                 <span>✨ Scene Transition Whoosh SFX</span>
+            </label>
+            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer select-none" title="🎭 2D Cutout aur 📖 Storybook video ke ant me seekh ke neeche Comment + Share ke button">
+                <input type="checkbox" id="cta" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                <span>💬 Ant me Comment / Share button</span>
             </label>
         </div>
         <p class="text-[11px] text-slate-500 leading-relaxed">
@@ -142,6 +148,8 @@
 @include('admin.toon._kahani')
 @include('admin.toon._story')
 @include('admin.toon._ai_scene')
+@include('admin.toon._storybook')
+@include('admin.toon._cutout_storybook')
 @include('admin.toon._designer')
 @include('admin.toon._engine')
 <script>
@@ -161,10 +169,17 @@
     const STYLES = @json(\App\Services\ViralStudioAiService::TOON_STYLES);
     const EFFECTS = @json(\App\Services\ViralStudioAiService::TOON_EFFECTS);
     const ENTRIES = @json(\App\Services\ViralStudioAiService::TOON_ENTRIES);
-    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani', mandala: '✨ Divya Mandala', poster: '🟧 Bold Poster', story: '📜 Katha', ai_scene: '🎬 AI Cinematic' };
+    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani', mandala: '✨ Divya Mandala', poster: '🟧 Bold Poster', story: '📜 Katha', ai_scene: '🎬 AI Cinematic', storybook: '📖 Storybook', storybook_2d: '🎭 2D Cutout Storybook' };
     const STORY_SCENES = @json(\App\Services\ViralStudioAiService::STORY_SCENES);
     const STORY_ACTIONS = @json(\App\Services\ViralStudioAiService::STORY_ACTIONS);
     const AI_SCENE_CAMERAS = @json(\App\Services\ViralStudioAiService::AI_SCENE_CAMERAS);
+    const STORYBOOK_AMBIENTS = @json(\App\Services\ViralStudioAiService::STORYBOOK_AMBIENTS);
+    const CUTOUT_STAGES = @json(\App\Services\ViralStudioAiService::CUTOUT_STAGES);
+    const CUTOUT_CAST = @json(\App\Services\ViralStudioAiService::CUTOUT_CAST);
+    const CUTOUT_FOCUSES = @json(\App\Services\ViralStudioAiService::CUTOUT_FOCUSES);
+    const CUTOUT_POSES = @json(\App\Services\ViralStudioAiService::CUTOUT_POSES);
+    const CUTOUT_PROPS = @json(\App\Services\ViralStudioAiService::CUTOUT_PROPS);
+    const CUTOUT_OBJECTS = @json(\App\Services\ViralStudioAiService::CUTOUT_OBJECTS);
     const PERSONAS = @json(collect(\App\Services\GeminiTtsService::PERSONAS)->map(fn ($p) => $p[2]), JSON_UNESCAPED_UNICODE);   // key → label
     const STORY_CAST = Object.keys(@json(\App\Services\ViralStudioAiService::storyCast(), JSON_UNESCAPED_UNICODE));
     const KAHANI_SCENES = @json(\App\Services\ViralStudioAiService::KAHANI_SCENES);
@@ -179,6 +194,8 @@
     document.querySelectorAll('#examples .ex').forEach(b => b.addEventListener('click', () => { el('topic').value = b.textContent.trim(); }));
     // 🎨 Design sirf Point wise me
     el('mode').addEventListener('change', () => el('designWrap').classList.toggle('hidden', el('mode').value !== 'katha'));
+    // 💬 Comment / Share button: jo video abhi bani nahi un sab par turant lagu (🎭 2D Cutout + 📖 Storybook ka outro)
+    el('cta').addEventListener('change', () => items.forEach(it => { if (!it.videoUrl) it.cta = el('cta').checked; }));
 
     const progress = (text, pct) => {
         el('progressBox').classList.toggle('hidden', text === null);
@@ -203,8 +220,8 @@
         if (busy) return;
         const topic = el('topic').value.trim();
         const mode = el('mode').value;
-        // 🎬 AI Cinematic aur 📜 Katha me topic optional (AI khud chunega); baaki modes me zaroori
-        if (!['story', 'ai_scene'].includes(mode) && topic.length < 3) { alert('Is mode me topic likho (ya 🎬 AI Cinematic / 📜 Katha chuno).'); return; }
+        // 🎭 2D Cutout Storybook, 📖 Storybook, 🎬 AI Cinematic aur 📜 Katha me topic optional
+        if (!['story', 'ai_scene', 'storybook', 'storybook_2d'].includes(mode) && topic.length < 3) { alert('Is mode me topic likho (ya 🎭 2D Cutout Storybook / 📖 Storybook / 📜 Katha chuno).'); return; }
         const languages = el('language').value.split(',');
         busy = true;
         el('genBtn').disabled = true;
@@ -225,11 +242,11 @@
             }
             const group = 'g' + Date.now();
             const design = mode === 'katha' ? el('design').value : '';   // khaali = AI ka chuna style
-            const fresh = genItems.map(it => ({ ...it, ...(design ? { style: design } : {}), group, voice: null, videoUrl: null, status: '' }));
+            const fresh = genItems.map(it => ({ ...it, ...(design ? { style: design } : {}), cta: el('cta').checked, group, voice: null, videoUrl: null, status: '' }));
             items = [...items, ...fresh];
-            await Promise.all([K.ensureFonts(), window.ReelDeities ? window.ReelDeities.load() : null]);
+            await Promise.all([K.ensureFonts(), window.ReelDeities ? window.ReelDeities.load(undefined, true) : null]);   // + baithe / haath-aage roop (2D cutout)
             renderAll();
-            autoImages(fresh.filter(x => x.style !== 'kahani')); // AI scenes + Katha AI backdrops + Pixabay · peeche chalta hai
+            autoImages(fresh.filter(x => x.style !== 'kahani' && x.style !== 'storybook_2d')); // kahani & 2D cutout vector instant render hote hain
             el('makeAllBtn').disabled = !items.some(it => !it.videoUrl);
             progress(null);
         } catch (e) {
@@ -313,8 +330,21 @@
 
         // Edit — text badla to purani awaaz bekaar (dobara banegi)
         const fields = box.querySelector('.fields');
-        const changed = () => { it.voice = null; if (it._canvas && !it._player) E.drawCoverAt(it._canvas, it); };
-        if (!it.videoUrl) imageSection(fields, it);
+        // 🎭 2D cutout: jis drishya ko edit kiya (it._peek = segment) wahi turant canvas par — badlaav dekhne ko poora preview na chalana pade
+        const changed = () => {
+            it.voice = null;
+            if (!it._canvas || it._player) return;
+            if (it.style === 'storybook_2d' && it._peek != null) {
+                const tm = E.estimateTiming(E.segments(it)), i = Math.min(it._peek, tm.starts.length - 1);
+                const dur = (tm.starts[i + 1] ?? tm.seconds) - tm.starts[i];
+                const ctx = it._canvas.getContext('2d');
+                E.prep(ctx, it._canvas);
+                E.frame(ctx, it, tm, tm.starts[i] + dur * 0.62);
+            } else {
+                E.drawCoverAt(it._canvas, it);
+            }
+        };
+        if (!it.videoUrl && it.style !== 'storybook_2d') imageSection(fields, it);
         const addField = (label, get, set, rows = 2) => {
             const wrap = document.createElement('label');
             wrap.className = 'block';
@@ -339,7 +369,8 @@
         row.className = 'grid grid-cols-2 gap-2';
         fields.appendChild(row);
         const into = fn => { const before = fields.lastChild; fn(); const added = fields.lastChild; if (added !== before) row.appendChild(added); };
-        if (it.style === 'ai_scene') { aiSceneFields(it, fields, into, addField, addSelect); return box; }
+        if (it.style === 'storybook_2d') { cutoutStorybookFields(it, fields, into, addField, addSelect); return box; }
+        if (it.style === 'ai_scene' || it.style === 'storybook') { aiSceneFields(it, fields, into, addField, addSelect); return box; }
         if (it.style === 'story') { storyFields(it, fields, into, addField, addSelect); return box; }
         into(() => addSelect('🎬 Style', it.style === 'kahani' ? [...STYLES, 'kahani'] : STYLES, () => it.style || 'mandir', v => { it.style = v; }));
         if (it.style === 'kahani') into(() => addSelect('👦 Baal bhakt', ['boy', 'girl'], () => it.child || 'boy', v => { it.child = v; }));
@@ -410,8 +441,12 @@
             r.className = 'grid grid-cols-2 gap-2';
             fields.appendChild(r);
             addSelect('🎥 Camera motion', AI_SCENE_CAMERAS, () => x.camera || 'zoom_in', v => { x.camera = v; }); r.appendChild(fields.lastChild);
-            addSelect('✨ Effect', EFFECTS, () => x.effect || 'sparkles', v => { x.effect = v; }); r.appendChild(fields.lastChild);
-            addField('Screen caption', () => x.name, v => { x.name = v; }, 1);
+            if (it.style === 'storybook') {
+                addSelect('🌿 Ambient FX', STORYBOOK_AMBIENTS, () => x.ambient || 'leaves', v => { x.ambient = v; }); r.appendChild(fields.lastChild);
+            } else {
+                addSelect('✨ Effect', EFFECTS, () => x.effect || 'sparkles', v => { x.effect = v; }); r.appendChild(fields.lastChild);
+            }
+            addField('Screen caption', badgeName(x), setBadgeName(x), 1);
             addField('🎙 Awaaz', () => x.line, v => { x.line = v; }, 3);
             if (x.type === 'upay') addField('✅ Upay ke kadam (har line ek)', () => (x.points || []).join('\n'), v => { x.points = v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3); }, 3);
             addField('Sunehre shabd (comma se)', () => (x.highlight || []).join(', '), v => { x.highlight = v.split(',').map(s => s.trim()).filter(Boolean); }, 1);
@@ -419,6 +454,87 @@
         addField('🙏 Seekh (screen)', () => it.moral, v => { it.moral = v; }, 1);
         addField('🎙 Outro (awaaz)', () => it.outro, v => { it.outro = v; }, 3);
         addField('Screen sawaal', () => it.question, v => { it.question = v; }, 1);
+        addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
+        addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
+    }
+
+    // Drishya ka naam: AI ne na diya ho to server line ke pehle shabd rakh kar hide_badge lagata hai (screen par nahi dikhta).
+    // Yahan wo khaali dikhe; kuch likhte hi patti chalu, mita do to band.
+    const badgeName = x => () => (x.hide_badge ? '' : x.name);
+    const setBadgeName = x => v => { if (v.trim()) { x.name = v; x.hide_badge = false; } else { x.hide_badge = true; } };
+
+    /** 🎭 2D Cutout Animation Storybook edit fields (stage, cast, poses, camera focus, props, leaf badges). */
+    function cutoutStorybookFields(it, fields, into, addField0, addSelect0) {
+        // peek: kaun sa segment canvas par dikhe (null = cover · 0 intro · 1 overview · j + 2 drishya · last = outro)
+        let peek = null;
+        // pk = field bante waqt ka peek (closure me `peek` khud baad me badal jaata hai)
+        const addField = (label, get, set, rows) => { const pk = peek; addField0(label, get, v => { it._peek = pk; set(v); }, rows); };
+        const addSelect = (label, options, get, set) => { const pk = peek; addSelect0(label, options, get, v => { it._peek = pk; set(v); }); };
+        into(() => addSelect('🎨 Rang mood', THEMES, () => it.theme, v => { it.theme = v; }));
+        into(() => addSelect('🏞 Main Stage', CUTOUT_STAGES, () => it.stage || 'peepal_night', v => { it.stage = v; }));
+        into(() => addSelect('🎙 Aawaz', Object.keys(PERSONAS), () => it.persona || 'dadi', v => { it.persona = v; }));
+        addField('❓ Bada sawaal (shuru me)', () => it.question_hook, v => { it.question_hook = v; }, 1);
+        addField('🏷 Upar ka tag', () => it.tag, v => { it.tag = v; }, 1);
+        addField('📜 Title', () => it.title, v => { it.title = v; }, 1);
+        addField('✨ Hook (cover)', () => it.hook, v => { it.hook = v; }, 1);
+        peek = 0;
+        addField('🎙 Intro (awaaz)', () => it.intro, v => { it.intro = v; }, 3);
+        peek = 1;
+        addField('🔍 Source / heading', () => it.source, v => { it.source = v; }, 1);
+        addField('🎙 Overview (awaaz)', () => it.overview, v => { it.overview = v; }, 3);
+        it.items.forEach((x, j) => {
+            peek = j + 2;
+            const head = document.createElement('div');
+            head.className = 'pt-2 mt-2 border-t border-slate-100 font-bold text-purple-700';
+            head.textContent = `${x.type === 'upay' ? '✨ Upay' : '🎭 Scene ' + (j + 1)} · ${x.hide_badge ? (x.cast || []).join(', ') : (x.name || (x.cast || []).join(', '))}`;
+            fields.appendChild(head);
+            const r = document.createElement('div'); r.className = 'grid grid-cols-3 gap-2'; fields.appendChild(r);
+            addSelect('🏞 Stage', CUTOUT_STAGES, () => x.stage || it.stage || 'peepal_night', v => { x.stage = v; }); r.appendChild(fields.lastChild);
+            addSelect('🎥 Camera', CUTOUT_FOCUSES, () => x.focus || 'wide', v => { x.focus = v; }); r.appendChild(fields.lastChild);
+            addSelect('🌿 Ambient', STORYBOOK_AMBIENTS, () => x.ambient || 'leaves', v => { x.ambient = v; }); r.appendChild(fields.lastChild);
+            const r2 = document.createElement('div'); r2.className = 'grid grid-cols-3 gap-2'; fields.appendChild(r2);
+            addSelect('🏮 Haath me', CUTOUT_PROPS, () => x.prop || 'none', v => { x.prop = v; }); r2.appendChild(fields.lastChild);
+            addSelect('🗿 Stage Object', CUTOUT_OBJECTS, () => x.object || 'none', v => { x.object = v; }); r2.appendChild(fields.lastChild);
+            // Engine har kirdaar ka apna action padhta hai (x.actions) — "sab ka action" sab par ek saath lagata hai
+            const actText = () => (x.cast || []).map(k => `${k}: ${(x.actions || {})[k] || x.pose || 'talk'}`).join(', ');
+            let actBox = null;
+            addSelect('💃 Sab ka action', CUTOUT_POSES, () => x.pose || 'talk', v => {
+                x.pose = v;
+                x.actions = Object.fromEntries((x.cast || []).map(k => [k, v]));
+                if (actBox) actBox.value = actText();
+            }); r2.appendChild(fields.lastChild);
+            addField(`👥 Cast (comma se, max 3: ${CUTOUT_CAST.join(', ')})`, () => (x.cast || []).join(', '), v => {
+                const picked = [...new Set(v.split(',').map(s => s.trim().toLowerCase()).filter(k => CUTOUT_CAST.includes(k)))].slice(0, 3);
+                x.cast = picked.length ? picked : ['rishi'];
+                if (actBox) actBox.value = actText();
+            }, 1);
+            addField(`🎬 Har kirdaar ka action (key: action — ${CUTOUT_POSES.join(', ')})`, actText, v => {
+                const next = {};
+                v.split(',').forEach(pair => {
+                    const m = pair.match(/^\s*([a-z_]+)\s*:\s*([a-z_]+)\s*$/i);
+                    if (m && (x.cast || []).includes(m[1].toLowerCase()) && CUTOUT_POSES.includes(m[2].toLowerCase())) next[m[1].toLowerCase()] = m[2].toLowerCase();
+                });
+                x.actions = next;      // jo kirdaar chhoot gaya uska action = "sab ka action"
+            }, 1);
+            actBox = fields.lastChild.querySelector('textarea');
+            addField('🗣 Speaker & Bubble (key: dialogue)', () => x.speaker && x.speaker !== 'narrator' ? `${x.speaker}: ${x.say || ''}` : '', v => {
+                const m = v.match(/^([a-z_]+)\s*:\s*(.*)$/i);
+                if (m && (x.cast || []).includes(m[1].trim())) { x.speaker = m[1].trim(); x.say = m[2].trim(); }
+                else { x.speaker = 'narrator'; x.say = ''; }
+            }, 1);
+            addField('🏷 Neeche ka naam (khaali = nahi dikhega)', badgeName(x), setBadgeName(x), 1);
+            addField('🍃 Leaf pop badges (comma se, max 3)', () => (x.badges || []).join(', '), v => {
+                x.badges = v.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
+            }, 1);
+            addField('🎙 Awaaz', () => x.line, v => { x.line = v; }, 3);
+            if (x.type === 'upay') addField('✅ Upay ke kadam (har line ek)', () => (x.points || []).join('\n'), v => { x.points = v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3); }, 3);
+            addField('Sunehre shabd (comma se)', () => (x.highlight || []).join(', '), v => { x.highlight = v.split(',').map(s => s.trim()).filter(Boolean); }, 1);
+        });
+        peek = it.items.length + 2;
+        addField('🙏 Seekh (screen)', () => it.moral, v => { it.moral = v; }, 1);
+        addField('🎙 Outro (awaaz)', () => it.outro, v => { it.outro = v; }, 3);
+        addField('Screen sawaal', () => it.question, v => { it.question = v; }, 1);
+        peek = null;
         addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
         addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
     }
@@ -503,19 +619,20 @@
     async function autoImages(fresh) {
         const it = fresh[0];
         if (!it) return;
-        const useAiScene = it.style === 'ai_scene' || it.style === 'story';
+        const useAiScene = it.style === 'ai_scene' || it.style === 'storybook' || it.style === 'story';
+        const aiStyle = it.style === 'storybook' ? 'storybook' : (it.style === 'ai_scene' ? 'ai_scene' : 'default');
         const slots = [-1, ...it.items.map((_, j) => j)];
         let done = 0;
         for (const pos of slots) {
             fresh.forEach(x => x._status && x._status(
                 useAiScene
-                    ? `🎨 AI scene painting ban rahi hai… ${done}/${slots.length}`
+                    ? `🎨 ${it.style === 'storybook' ? 'Storybook illustration' : 'AI scene'} ban rahi hai… ${done}/${slots.length}`
                     : `🖼 Tasveerein aa rahi hain… ${done}/${slots.length}`
             ));
             try {
                 const q = queryOf(it, pos);
                 if (useAiScene) {
-                    const d = await post(IMG_AI_URL, { subject: q, ratio: '9:16' });
+                    const d = await post(IMG_AI_URL, { subject: q, ratio: '9:16', style: aiStyle });
                     await setImage(it, pos, d.url);
                 } else {
                     const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 2);
@@ -591,8 +708,9 @@
                 btn.disabled = true;
                 msg.textContent = '✨ AI artwork ban rahi hai…';
                 try {
-                    const ratio = (it.style === 'ai_scene' || it.style === 'story') ? '9:16' : '1:1';
-                    const d = await post(IMG_AI_URL, { subject: q.value.trim() || queryOf(it, pos), ratio });
+                    const ratio = (it.style === 'ai_scene' || it.style === 'storybook' || it.style === 'story') ? '9:16' : '1:1';
+                    const aiStyle = it.style === 'storybook' ? 'storybook' : (it.style === 'ai_scene' ? 'ai_scene' : 'default');
+                    const d = await post(IMG_AI_URL, { subject: q.value.trim() || queryOf(it, pos), ratio, style: aiStyle });
                     await setImage(it, pos, d.url);
                     msg.textContent = `✅ AI tasveer lag gayi (${d.provider || 'ai'})`;
                 } catch (e) { msg.textContent = '⚠️ ' + e.message; }

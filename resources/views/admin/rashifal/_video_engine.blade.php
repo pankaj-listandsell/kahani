@@ -6,11 +6,19 @@
     · 💧 jal: bulbule + lehrein) aur page ke design (bhasha) ka rang — 12 video ek jaisi na lagen.
 
     Page apni bhasha / design ka data `info` me deta hai (index.blade.php → videoInfo):
-      { idx, symbol, name, letters, head, date, sky: [3 rang], accent, labels: { day, love, career, health, num, color, do, dont, upay },
+      { idx, lang, symbol, name, letters, head, date, sky: [3 rang], accent, labels: { day, love, career, health, num, color, do, dont, upay },
         rating (1-5), scores: { love, career, health } (0-100), num: fn (ank → bhasha ke ank), colorHex, moon: text | '',
-        cta, follow, note }
-    timeline(item, info) → har drishya kab (second);  frame(ctx, item, info, tl, t);  cues(tl) → pop / whoosh / ding ke samay.
-    Zaroorat: CanvasKit + ReelEncoder pehle load hon.
+        cta, follow, note, devta: { key, line } | null }
+    timeline(item, info, voice?) → har drishya kab (second);  frame(ctx, item, info, tl, t);  cues(tl) → pop / whoosh / ding ke samay.
+
+    🐏 Rashi ka mascot (RashiMascots, _mascots): cover par poora kirdaar (haath hilata), phir chhota ho kar upar baayein
+       gol avatar ban jaata hai — beech ka card us ka bolta bubble. Din ki rating = chehra (5 = chamakti aankhen + taare,
+       2 = sambhal ke). "Na karein" par sir hilata hai, ant me haath hilata hai.
+    🙏 Din ke devta (info.devta = { key, line }): upay ke drishya me aashirvaad dete (ReelDeities, wahi vaar wala message).
+    🎙 Awaaz: voiceSegments(item, info) → har drishya ki line (bhasha anusaar, ank shabdon me). Server ki TTS ke
+       { starts, seconds } (+ lead) timeline(…, voice) ko dene par har drishya awaaz ke saath badalta hai aur mascot ka
+       munh bolte waqt hilta hai. Awaaz na ho to pehle jaisa: padhne layak samay + sound effect.
+    Zaroorat: CanvasKit + ReelEncoder pehle load hon (mascot / devta na hon to purana medal + diya).
 --}}
 <script>
 window.RashifalVideo = (function () {
@@ -47,7 +55,65 @@ window.RashifalVideo = (function () {
     /** Padhne layak samay: lambai ke hisaab se (kam se kam ReelSafe.readSec + 0.6 s aane-jaane ka), min..max ke beech. */
     const readTime = (text, min, max) => clamp(Math.max(str(text).length / 13 + 1.3, RS.readSec(text) + 0.6), min, max);
 
-    function timeline(item, info) {
+    // ---------- 🎙 Awaaz ki lines (har drishya ki ek) ----------
+    const NUMW = {
+        hindi:    ['शून्य', 'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस'],
+        gujarati: ['શૂન્ય', 'એક', 'બે', 'ત્રણ', 'ચાર', 'પાંચ', 'છ', 'સાત', 'આઠ', 'નવ', 'દસ'],
+        hinglish: ['shunya', 'ek', 'do', 'teen', 'char', 'paanch', 'chhah', 'saat', 'aath', 'nau', 'das'],
+    };
+    const SAY = {
+        hindi: {
+            cover: (name, head) => `${name} राशि, ${head}।`,
+            stars: n => `आज का दिन पाँच में से ${n} सितारों वाला है।`,
+            meter: (l, c, h) => `प्रेम में ${l}, कामकाज में ${c} और स्वास्थ्य में ${h} अंक।`,
+            lucky: (n, col) => `आज का शुभ अंक ${n} और शुभ रंग ${col}।`,
+            doL: 'यह करें', dontL: 'यह न करें', upayL: 'उपाय', end: '।',
+        },
+        gujarati: {
+            cover: (name, head) => `${name} રાશિ, ${head}.`,
+            stars: n => `આજનો દિવસ પાંચમાંથી ${n} તારાનો છે.`,
+            meter: (l, c, h) => `પ્રેમમાં ${l}, કામકાજમાં ${c} અને સ્વાસ્થ્યમાં ${h} ગુણ.`,
+            lucky: (n, col) => `આજનો શુભ અંક ${n} અને શુભ રંગ ${col}.`,
+            doL: 'આ કરો', dontL: 'આ ન કરો', upayL: 'ઉપાય', end: '.',
+        },
+        hinglish: {
+            cover: (name, head) => `${name} rashi, ${head}.`,
+            stars: n => `Aaj ka din paanch mein se ${n} sitaron wala hai.`,
+            meter: (l, c, h) => `Prem mein ${l}, kaamkaaj mein ${c} aur swasthya mein ${h} ank.`,
+            lucky: (n, col) => `Aaj ka shubh ank ${n} aur shubh rang ${col}.`,
+            doL: 'Ye karein', dontL: 'Ye na karein', upayL: 'Upay', end: '.',
+        },
+    };
+    /** Emoji / chinh hata kar bolne layak (TTS "red heart" na bole). */
+    const speakable = v => str(v).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}👇]/gu, '').replace(/[:：]\s*$/, '').replace(/\s+/g, ' ').trim();
+    const endWith = (s, e) => (s === '' || /[.।!?]$/.test(s) ? s : s + e);
+    /**
+     * Awaaz ke tukde — timeline ke drishyon ke kram me: cover, stars, pred, meter, lucky, (do), (upay), cta.
+     * Server inhi ko jod kar ek WAV banata hai aur har tukde ka shuru (starts) lautata hai.
+     */
+    function voiceSegments(item, info) {
+        const S = SAY[info.lang] || SAY.hindi, W = NUMW[info.lang] || NUMW.hindi;
+        const word = n => { const k = parseInt(n, 10); return String(k) === str(n) && k >= 0 && k <= 10 ? W[k] : str(n); };
+        const out = [];
+        out.push({ scene: 'cover', text: S.cover(info.name, speakable(info.head)) });
+        const n = clamp(parseInt(info.rating, 10) || 3, 1, 5);
+        out.push({ scene: 'stars', text: [S.stars(word(n)), endWith(speakable(info.moon), S.end)].filter(Boolean).join(' ') });
+        out.push({ scene: 'pred', text: endWith(speakable(item.prediction), S.end) });
+        const sc = info.scores || {};
+        out.push({ scene: 'meter', text: S.meter(word(Math.round((sc.love || 0) / 10)), word(Math.round((sc.career || 0) / 10)), word(Math.round((sc.health || 0) / 10))) });
+        out.push({ scene: 'lucky', text: S.lucky(word(item.lucky_number), speakable(item.lucky_color) || '—') });
+        if (str(item.do) || str(item.dont)) {
+            out.push({ scene: 'do', text: [str(item.do) ? `${S.doL} — ${endWith(speakable(item.do), S.end)}` : '', str(item.dont) ? `${S.dontL} — ${endWith(speakable(item.dont), S.end)}` : ''].filter(Boolean).join(' ') });
+        }
+        if (str(item.upay)) {
+            const dv = info.devta && str(info.devta.line) ? endWith(speakable(info.devta.line), S.end) + ' ' : '';
+            out.push({ scene: 'upay', text: `${dv}${S.upayL} — ${endWith(speakable(item.upay), S.end)}`, lead: dv });
+        }
+        out.push({ scene: 'cta', text: endWith(speakable(info.cta), S.end) });
+        return out;
+    }
+
+    function timeline(item, info, voice = null) {
         const tl = { coverEnd: 2.4 };
         let t = tl.coverEnd;
         const add = (key, d) => { tl[key] = t; t += d; };
@@ -62,9 +128,22 @@ window.RashifalVideo = (function () {
         add('ctaAt', 2.6);
         tl.total = t + 0.2;
         // Drishya ki soochi [shuru, ant, naam] — progress ke bindu aur badlaav isi se
-        tl.scenes = [['starsAt', 'stars'], ['predAt', 'pred'], ['meterAt', 'meter'], ['luckyAt', 'lucky']]
-            .concat(tl.hasDo ? [['doAt', 'do']] : []).concat(tl.hasUpay ? [['upayAt', 'upay']] : []).concat([['ctaAt', 'cta']])
-            .map(([k, name], i, all) => ({ name, at: tl[k], end: i + 1 < all.length ? tl[all[i + 1][0]] : tl.total }));
+        const keys = [['starsAt', 'stars'], ['predAt', 'pred'], ['meterAt', 'meter'], ['luckyAt', 'lucky']]
+            .concat(tl.hasDo ? [['doAt', 'do']] : []).concat(tl.hasUpay ? [['upayAt', 'upay']] : []).concat([['ctaAt', 'cta']]);
+
+        // 🎙 Awaaz ho to har drishya usi ke tukde ke saath (thoda pehle aata hai), aakhir me 0.9 s thehrav
+        const segs = voice ? voiceSegments(item, info) : null;
+        if (segs && Array.isArray(voice.starts) && voice.starts.length === segs.length && voice.seconds > 0) {
+            const lead = +voice.lead || 0, at = i => lead + (+voice.starts[i] || 0);
+            tl.voiced = true;
+            tl.coverEnd = Math.max(1.8, at(1) - 0.15);
+            keys.forEach(([k], i) => { tl[k] = Math.max(i ? tl[keys[i - 1][0]] + 1.2 : tl.coverEnd, at(i + 1) - 0.15); });
+            tl.total = Math.max(tl.ctaAt + 2.2, lead + voice.seconds + 0.9);
+            // Munh kab hile: har tukde ke shuru se agle tukde se thoda pehle tak
+            tl.talk = segs.map((_, i) => [at(i), (i + 1 < segs.length ? at(i + 1) : lead + voice.seconds) - 0.3]);
+            tl.upayLead = (segs.find(x => x.scene === 'upay') || {}).lead || '';
+        }
+        tl.scenes = keys.map(([k, name], i, all) => ({ name, at: tl[k], end: i + 1 < all.length ? tl[all[i + 1][0]] : tl.total }));
         return tl;
     }
 
@@ -220,12 +299,23 @@ window.RashifalVideo = (function () {
         });
         ctx.restore();
     }
-    function card(ctx, info, x, y, w, h, a = 0.5) {
+    /** Card; tail = { x0, x1, tx, ty } ho to upar ek nok (mascot ka bolta bubble). */
+    function bubblePath(ctx, x, y, w, h, r, tail) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        if (tail) { ctx.lineTo(tail.x0, y); ctx.lineTo(tail.tx, tail.ty); ctx.lineTo(tail.x1, y); }
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+    function card(ctx, info, x, y, w, h, a = 0.5, tail = null) {
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
-        rr(ctx, x, y, w, h, 36); ctx.fillStyle = `rgba(8,6,28,${a})`; ctx.fill();
+        bubblePath(ctx, x, y, w, h, 36, tail); ctx.fillStyle = `rgba(8,6,28,${a})`; ctx.fill();
         ctx.restore();
-        rr(ctx, x, y, w, h, 36); ctx.strokeStyle = rgba(info.accent, 0.75); ctx.lineWidth = 4; ctx.stroke();
+        bubblePath(ctx, x, y, w, h, 36, tail); ctx.strokeStyle = rgba(info.accent, 0.75); ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke();
     }
     function label(ctx, info, text, y) {
         ctx.save();
@@ -342,7 +432,35 @@ window.RashifalVideo = (function () {
                 ctx.restore();
             });
         },
-        upay(ctx, item, info, k, d) {
+        upay(ctx, item, info, k, d, tl) {
+            // 🙏 Din ke devta aashirvaad dete — bolne wali line ke baad upay ke shabd chalte hain
+            const dv = info.devta, RD = window.ReelDeities;
+            if (dv && RD && RD.ready(dv.key)) {
+                const p = easeBack((k - 0.1) / 0.6), base = SC.y + 440;
+                glow(ctx, 540, base - 190, 320, '#ffd875', 0.42 * clamp(p));
+                ctx.save();
+                ctx.translate(540, base); ctx.scale(Math.max(0.01, p), Math.max(0.01, p)); ctx.translate(-540, -base);
+                RD.draw(ctx, dv.key, 540, base, 350, { t: k + 2, aura: true });
+                ctx.restore();
+                label(ctx, info, info.labels.upay, SC.y + 70);
+                [390, 690].forEach((x, i) => {
+                    const fl = 1 + 0.1 * Math.sin(k * 13 + i * 2);
+                    glow(ctx, x, base - 30, 70, '#fbbf24', 0.5);
+                    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(x, base - 6, 34, 12, 0, 0, Math.PI); ctx.fill();
+                    ctx.save(); ctx.translate(x, base - 10); ctx.scale(1, fl);
+                    ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(0, -38); ctx.quadraticCurveTo(14, -10, 0, 0); ctx.quadraticCurveTo(-14, -10, 0, -38); ctx.fill();
+                    ctx.restore();
+                });
+                ctx.save();
+                ctx.globalAlpha *= clamp((k - 0.4) / 0.4);
+                ctx.fillStyle = info.accent; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                K.fitOneLine(ctx, str(dv.line), (TXT_R - 540) * 2, 42, 26); ctx.fillText(str(dv.line), 540, base + 46);
+                ctx.restore();
+                const lead = tl && tl.upayLead ? str(tl.upayLead).length / Math.max(1, str(tl.upayLead).length + str(item.upay).length + 6) : 0;
+                const s0 = 0.3 + (d - 0.8) * lead;
+                karaoke(ctx, item.upay, 540, SC.y + 720, (TXT_R - 540) * 2, 300, 62, k, s0, d - 0.5, info.accent);
+                return;
+            }
             label(ctx, info, info.labels.upay, SC.y + 100);
             // Diya
             const fx = 540, fy = SC.y + 300, fl = 1 + 0.08 * Math.sin(k * 12);
@@ -373,16 +491,73 @@ window.RashifalVideo = (function () {
     };
 
     // =====================================================================
+    //  🐏 Mascot: cover par poora → header me gol avatar (bolta, palak, chehra = din)
+    // =====================================================================
+    const AV = { x: 180, y: 330, r: 112 };           // header ka avatar (purane medal ki jagah)
+    const COVER_FEET = 1085, COVER_H = 640;
+    /** Is pal mascot ka haal: mood (rating), bolna (awaaz ke waqt), taare wali aankhen, sir hilana, haath hilana. */
+    function mascotState(item, info, tl, t) {
+        const mood = clamp(parseInt(info.rating, 10) || 3, 1, 5);
+        const sc = (tl.scenes || []).find(x => t >= x.at && t < x.end), k = sc ? t - sc.at : 0;
+        let talk = null;
+        (tl.talk || []).some(([a, b]) => {
+            if (t < a || t > b) return false;
+            talk = Math.sin(t * 3.1 + info.idx) > -0.55 ? 0.25 + 0.75 * Math.abs(Math.sin(t * 10.5 + info.idx)) : 0.08;
+            return true;
+        });
+        return {
+            t, mood, talk,
+            star: !!sc && sc.name === 'stars' && mood >= 5 && k > 0.8 && k < 2.8,
+            shake: sc && sc.name === 'do' && str(item.dont) && k > 0.75 && k < 1.6 ? Math.sin((k - 0.75) * 18) * 0.14 * (1 - (k - 0.75) / 0.85) : 0,
+            wave: t < tl.coverEnd - 0.7 || (!!sc && sc.name === 'cta'),
+        };
+    }
+    function mascotLayer(ctx, item, info, tl, t, m) {
+        const R = window.RashiMascots, [hx, hy, hr] = R.HEAD[info.idx];
+        const s0 = COVER_H / 600, s1 = AV.r * 1.08 / hr;
+        const s = lerp(s0, s1, m);
+        const fx = lerp(540, AV.x - hx * s1, m), fy = lerp(COVER_FEET, AV.y + 6 - hy * s1, m);
+        const cx = lerp(540 + hx * s0, AV.x, m), cy = lerp(COVER_FEET + hy * s0, AV.y, m), cr = lerp(1100, AV.r, Math.sqrt(m));
+        if (m > 0.01) {
+            ctx.save();
+            ctx.globalAlpha *= m;
+            glow(ctx, cx, cy, cr * 1.5, info.accent, 0.3);
+            const g = ctx.createLinearGradient(0, cy - cr, 0, cy + cr);
+            g.addColorStop(0, rgba(info.sky[1], 0.95)); g.addColorStop(1, rgba(info.sky[2], 0.95));
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.fill();
+            ctx.restore();
+        }
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.clip();
+        R.draw(ctx, info.idx, fx, fy, 600 * s, mascotState(item, info, tl, t));
+        ctx.restore();
+        if (m > 0.01) {
+            ctx.save();
+            ctx.globalAlpha *= m;
+            ctx.strokeStyle = info.accent; ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.stroke();
+            // Rashi chinh ka chhota sikka (kone me)
+            const bx = cx + cr * 0.74, by = cy + cr * 0.74, br = 34;
+            ctx.fillStyle = info.accent; ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+            ctx.fillStyle = 'rgba(30,10,40,0.9)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = `bold ${br * 1.15}px "Segoe UI Symbol", sans-serif`; ctx.fillText(SYMBOLS[info.idx], bx, by + 2);
+            ctx.restore();
+        }
+    }
+
+    // =====================================================================
     //  Ek frame
     // =====================================================================
     function frame(ctx, item, info, tl, t) {
         const m = easeOut((t - (tl.coverEnd - 0.5)) / 0.6);       // 0 = cover, 1 = drishya wala layout
         background(ctx, info, t);
 
-        // Cover → upar ka header: medal chhota ho kar baayein upar
-        const mx = lerp(540, 180, m), my = lerp(705, 330, m), mr = lerp(210, 100, m);
+        // Cover → upar ka header: chakra chhota ho kar baayein upar; beech me mascot (na ho to purana medal)
+        const mx = lerp(540, 180, m), my = lerp(705, 330, m), mr = lerp(210, AV.r, m);
         wheel(ctx, info, mx, my, mr * lerp(1.9, 1.6, m), t, lerp(1, 0.75, m));   // cover par chakra tareekh (268) aur naam (1235) ke beech
-        medal(ctx, info, mx, my, mr, t);
+        if (window.RashiMascots) mascotLayer(ctx, item, info, tl, t, m);
+        else medal(ctx, info, mx, my, mr, t);
 
         // Naam + akshar + tareekh
         ctx.save();
@@ -413,7 +588,7 @@ window.RashifalVideo = (function () {
         if (m > 0.01) {
             ctx.save();
             ctx.globalAlpha = m;
-            card(ctx, info, SC.x, SC.y, SC.w, SC.h);
+            card(ctx, info, SC.x, SC.y, SC.w, SC.h, 0.5, window.RashiMascots ? { x0: AV.x - 40, x1: AV.x + 52, tx: AV.x + 8, ty: AV.y + AV.r + 8 } : null);
             ctx.restore();
             tl.scenes.forEach(s => {
                 if (t < s.at || t >= s.end + 0.001) return;
@@ -421,7 +596,7 @@ window.RashifalVideo = (function () {
                 ctx.save();
                 ctx.globalAlpha = Math.min(inA, outA) * m;
                 ctx.translate(0, (1 - easeOut(inA)) * 50 - easeIn(1 - outA) * 40);
-                SCENES[s.name](ctx, item, info, k, d);
+                SCENES[s.name](ctx, item, info, k, d, tl);
                 ctx.restore();
             });
             // Progress bindu
@@ -445,6 +620,6 @@ window.RashifalVideo = (function () {
         window.ReelFx?.at(ctx, t, [tl.coverEnd - 0.2, tl.meterAt, tl.ctaAt], window.ReelFx.pick(info.name + info.date), { color: info.accent });
     }
 
-    return { timeline, cues, frame };
+    return { timeline, cues, frame, voiceSegments };
 })();
 </script>

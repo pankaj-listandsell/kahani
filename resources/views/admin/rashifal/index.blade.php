@@ -55,15 +55,49 @@
             </div>
         </div>
         <label class="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-sm cursor-pointer select-none w-fit">
-            <input id="makeShorts" type="checkbox" checked class="rounded border-slate-300 accent-red-600 w-4 h-4">
-            <span class="font-semibold text-slate-700">📺 YouTube Shorts pan banavo</span>
-            <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(roj 1 theme Short + 12 ek-rashi Shorts — tick nahi hoy to sirf 12 cards, Instagram + Facebook mate)</span>
-        </label>
-        <label class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm cursor-pointer select-none w-fit">
             <input id="makeVideos" type="checkbox" checked class="rounded border-slate-300 accent-indigo-600 w-4 h-4">
-            <span class="font-semibold text-slate-700">🎬 12 animated video (MP4) pan banavo</span>
-            <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(Instagram + Facebook par card ni jagya animation vali reel jase • sound effect • browser ma bane chhe, ~25 sec / rashi — tab khulli rakho • "Agle 7 din" ma pan lagu)</span>
+            <span class="font-semibold text-slate-700">🎬 12 video (MP4) pan banavo</span>
+            <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(Instagram par 12 • Facebook + YouTube par e j video, din ni best 6 rashi • browser ma bane chhe — tab khulli rakho • "Agle 7 din" ma pan lagu)</span>
         </label>
+        <div id="videoModeBox" class="pl-6 space-y-1.5 text-sm">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span class="font-semibold text-slate-700">Kai video banavvi chhe?</span>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="radio" name="videoMode" value="card" class="accent-indigo-600 w-4 h-4">
+                    <span>🖼 Card ni video <span class="text-xs text-slate-500">(bina awaaz)</span></span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="radio" name="videoMode" value="anim" checked class="accent-indigo-600 w-4 h-4">
+                    <span>🎭 Animated video <span class="text-xs text-slate-500">(AI awaaz sathe)</span></span>
+                </label>
+            </div>
+            <label id="cardSecBox" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 select-none w-fit">
+                <span class="font-semibold text-slate-700">⏱ Video ketli lambi:</span>
+                <input id="cardSeconds" type="number" min="5" max="60" step="1" value="10"
+                       class="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <span>sec</span>
+                <span class="text-xs text-slate-500 basis-full sm:basis-auto">(5–60 sec • card dhime dhime zoom thay • ek "ding" sound)</span>
+            </label>
+            <label id="voiceBox" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 select-none w-fit">
+                <span class="font-semibold text-slate-700">🎙 Awaaz:</span>
+                <select id="videoVoice" class="rounded-lg border border-slate-300 px-2 py-1 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    @foreach (\App\Services\GeminiTtsService::PERSONAS as $pKey => $p)
+                        <option value="{{ $pKey }}" @selected($pKey === 'sakhi')>{{ $p[2] }}</option>
+                    @endforeach
+                </select>
+                <span class="text-xs text-slate-500 basis-full sm:basis-auto">(rashi no mascot bhavishya bole chhe • har rashi ni Gemini awaaz • video ~45 sec)</span>
+            </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm pt-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input id="advanceOn" type="checkbox" @checked($advanceFrom !== '') class="rounded border-slate-300 accent-indigo-600 w-4 h-4">
+                <span class="font-semibold text-slate-700">⏰ Kal nu rashifal aaj sanje post karo, aa samay thi:</span>
+            </label>
+            <input id="advanceFrom" type="time" value="{{ $advanceFrom !== '' ? $advanceFrom : '18:00' }}"
+                   class="rounded-lg border border-slate-300 px-2 py-1 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <span id="advanceMsg" class="text-xs text-emerald-700"></span>
+            <span class="text-xs text-slate-500 basis-full pl-6">(Tick = aa samay pachhi Instagram / Facebook / YouTube par <b>kal ni date</b> nu rashifal jase — aaj nu bachelu hoy to pehla te. Kal ni date nu rashifal pehla thi save hovu joie. Post tyare j thase jyare Auto-post nu time window aa samay ma chalu hoy, jem ke 18:00–20:00, interval 10 min.)</span>
+        </div>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
             <textarea id="ctaText" rows="3" maxlength="1600"
@@ -242,6 +276,8 @@
 @include('admin.partials._canvas_kit')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')
+@include('admin.partials._reel_deities')
+@include('admin.rashifal._mascots')
 @include('admin.rashifal._video_engine')
 <script>
 (function() {
@@ -249,6 +285,8 @@
     const GEN_URL = @json(route('admin.rashifal.generate'));
     const SAVE_URL = @json(route('admin.rashifal.save'));
     const VIDEO_URL = @json(route('admin.rashifal.card.video', ['card' => '__ID__']));
+    const VOICE_URL = @json(route('admin.rashifal.voice'));
+    const ADVANCE_URL = @json(route('admin.rashifal.advance'));
     const SHORT_URL = @json(route('admin.rashifal.short.save'));
     const FEST_URL = @json(route('admin.rashifal.festival'));
     const WEEK_GEN_URL = @json(route('admin.rashifal.week.generate'));
@@ -264,7 +302,8 @@
     const el = id => document.getElementById(id);
 
     // 📺 YouTube Shorts banane hain? — pasand browser me yaad (khaali / blocked storage par default: haan)
-    const wantShorts = () => !el('makeShorts') || el('makeShorts').checked;
+    // 📺 Alag YouTube Shorts ab nahi bante — FB + YouTube par Instagram wali hi rashi video (din ki best 6) jaati hai
+    const wantShorts = () => !!el('makeShorts') && el('makeShorts').checked;
     try {
         const saved = localStorage.getItem('rashifal.makeShorts');
         if (saved !== null && el('makeShorts')) el('makeShorts').checked = saved === '1';
@@ -2616,7 +2655,8 @@
     }
 
     // ---------- 🎬 Animated video (har rashi ki MP4) ----------
-    const wantVideos = () => !!el('makeVideos') && el('makeVideos').checked && !!window.RashifalVideo;
+    const wantVideos = () => !!el('makeVideos') && el('makeVideos').checked && !!window.ReelEncoder
+        && (videoMode() === 'card' || !!window.RashifalVideo);
     try {
         const v = localStorage.getItem('rashifal.makeVideos');
         if (v !== null && el('makeVideos')) el('makeVideos').checked = v === '1';
@@ -2637,6 +2677,97 @@
             scores: { love: scorePct(item, 'love_score'), career: scorePct(item, 'career_score'), health: scorePct(item, 'health_score') },
             num, colorHex: colorHex(item.lucky_color), moon: ms === 'in' ? C.moonIn : (ms === '8' ? C.moon8 : ''),
             cta: L.cta, follow: C.follow, note: C.note,
+            lang: itemsLang, devta: devtaInfo(),
+        };
+    }
+
+    // 🙏 Din ke devta (video ke upay me aashirvaad) — card ke vaar wale message jaise:
+    // Ravivar Surya · Somvar Mahadev · Mangalvar Hanuman · Budhvar Ganpati · Guruvar Vishnu · Shukravar Kuldevi (Maa) · Shanivar Shani
+    const DEVTA_KEYS = ['surya', 'shiv', 'hanuman', 'ganesh', 'vishnu', 'durga', 'shani'];
+    const DEVTA = {
+        gujarati: { names: ['સૂર્યદેવ', 'મહાદેવ', 'હનુમાનજી', 'ગણપતિ બાપ્પા', 'ભગવાન વિષ્ણુ', 'મા દુર્ગા', 'શનિદેવ'], line: (d, n) => `આજે ${d} — ${n}નો દિવસ` },
+        hindi:    { names: ['सूर्य देव', 'महादेव', 'हनुमान जी', 'गणेश जी', 'भगवान विष्णु', 'माँ दुर्गा', 'शनि देव'], line: (d, n) => `आज ${d} — ${n} का दिन` },
+        hinglish: { names: ['Surya Dev', 'Mahadev', 'Hanuman Ji', 'Ganesh Ji', 'Bhagwan Vishnu', 'Maa Durga', 'Shani Dev'],
+                    days: ['Ravivar', 'Somvar', 'Mangalvar', 'Budhvar', 'Guruvar', 'Shukravar', 'Shanivar'], line: (d, n) => `Aaj ${d} — ${n} ka din` },
+    };
+    function devtaInfo() {
+        const d = new Date(itemsDate + 'T00:00:00'), w = d.getDay(), T = DEVTA[itemsLang] || DEVTA.hindi;
+        const day = T.days ? T.days[w] : d.toLocaleDateString(tr().locale, { weekday: 'long' });
+        return { key: DEVTA_KEYS[w], line: T.line(day, T.names[w]) };
+    }
+
+    // 🎙 Video ki awaaz (kirdaar-aawaz) — chunaav yaad rahe
+    const VOICE_LEAD = 0.35;          // cover ke itne second baad awaaz shuru
+    try {
+        const v = localStorage.getItem('rashifal.videoVoice');
+        if (v !== null && el('videoVoice') && [...el('videoVoice').options].some(o => o.value === v)) el('videoVoice').value = v;
+    } catch (e) {}
+    el('videoVoice')?.addEventListener('change', () => {
+        try { localStorage.setItem('rashifal.videoVoice', el('videoVoice').value); } catch (e) {}
+    });
+    const voicePersona = () => (el('videoVoice') ? el('videoVoice').value : '') || 'sakhi';   // animated = hamesha awaaz
+
+    // 🖼 Card ni video (bina awaaz, X sec) ya 🎭 animated (AI awaaz) — chunaav yaad rahe
+    const CARD_SEC = { min: 5, max: 60, def: 10 };
+    const videoMode = () => (document.querySelector('input[name="videoMode"]:checked')?.value === 'card' ? 'card' : 'anim');
+    const cardSeconds = () => {
+        const n = Math.round(Number(el('cardSeconds')?.value));
+        return Number.isFinite(n) && n > 0 ? Math.min(CARD_SEC.max, Math.max(CARD_SEC.min, n)) : CARD_SEC.def;
+    };
+    function syncVideoMode() {
+        const card = videoMode() === 'card', on = !el('makeVideos') || el('makeVideos').checked;
+        el('cardSecBox')?.classList.toggle('hidden', !card);
+        el('voiceBox')?.classList.toggle('hidden', card);
+        el('videoModeBox')?.classList.toggle('opacity-50', !on);
+    }
+    try {
+        const m = localStorage.getItem('rashifal.videoMode');
+        const r = m && document.querySelector(`input[name="videoMode"][value="${m === 'card' ? 'card' : 'anim'}"]`);
+        if (r) r.checked = true;
+        const s = Number(localStorage.getItem('rashifal.cardSeconds'));
+        if (s && el('cardSeconds')) el('cardSeconds').value = Math.min(CARD_SEC.max, Math.max(CARD_SEC.min, Math.round(s)));
+    } catch (e) {}
+    document.querySelectorAll('input[name="videoMode"]').forEach(r => r.addEventListener('change', () => {
+        try { localStorage.setItem('rashifal.videoMode', videoMode()); } catch (e) {}
+        syncVideoMode();
+    }));
+    el('cardSeconds')?.addEventListener('change', () => {
+        el('cardSeconds').value = cardSeconds();
+        try { localStorage.setItem('rashifal.cardSeconds', String(cardSeconds())); } catch (e) {}
+    });
+    el('makeVideos')?.addEventListener('change', syncVideoMode);
+    syncVideoMode();
+
+    // ⏰ Kal ka rashifal aaj shaam — server setting (auto-post isi se kal ki date ka rashifal uthata hai)
+    async function saveAdvance() {
+        const on = el('advanceOn').checked, from = el('advanceFrom').value;
+        el('advanceFrom').disabled = !on;
+        el('advanceMsg').className = 'text-xs text-slate-500';
+        el('advanceMsg').textContent = 'Save…';
+        try {
+            await postJson(ADVANCE_URL, { from: on ? from : '' });
+            el('advanceMsg').className = 'text-xs text-emerald-700';
+            el('advanceMsg').textContent = on ? `✅ Save — roj ${from} pachhi kal nu rashifal jase` : '✅ Band — rashifal usi din j jase';
+        } catch (e) {
+            el('advanceMsg').className = 'text-xs text-red-600';
+            el('advanceMsg').textContent = '⚠ ' + e.message;
+        }
+    }
+    if (el('advanceOn')) {
+        el('advanceFrom').disabled = !el('advanceOn').checked;
+        el('advanceOn').addEventListener('change', saveAdvance);
+        el('advanceFrom').addEventListener('change', () => { if (el('advanceOn').checked) saveAdvance(); });
+    }
+
+    /** 🖼 Card ni video: wahi rashi card, dhime zoom ke saath (Ken Burns) — awaaz nahi, sirf shuru me ek ding. */
+    function cardClip(img, secs) {
+        return {
+            total: secs,
+            draw: (ctx, t) => {
+                const z = 1 + 0.05 * Math.min(1, t / secs), w = W * z, h = H * z;
+                ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+                ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+            },
         };
     }
 
@@ -2644,16 +2775,51 @@
     async function makeVideos(cardIds, onStep) {
         const V = window.RashifalVideo, R = window.ReelEncoder, off = document.createElement('canvas');
         off.width = W; off.height = H;
+        const mode = videoMode(), secs = cardSeconds();
+        if (mode === 'anim' && window.ReelDeities) await window.ReelDeities.load(DEVTA_KEYS);   // upay ke devta — encode se pehle taiyaar
         let ok = 0;
-        const failed = [];
-        for (const [n, item] of items.entries()) {
+        const failed = [], noVoice = [];
+        // 🎙 Awaaz (sirf animated me): jab tak ek rashi ki video ban rahi hai, agli rashi ki awaaz server par ban rahi hoti hai
+        const persona = mode === 'anim' ? voicePersona() : '', voices = new Map();
+        const voiceOf = item => {
+            if (!persona) return Promise.resolve(null);
+            if (!voices.has(item)) {
+                voices.set(item, postJson(VOICE_URL, {
+                    language: itemsLang, persona,
+                    segments: V.voiceSegments(item, videoInfo(item)).map(x => x.text),
+                }).then(d => ({ audio: d.audio, seconds: d.seconds, starts: d.starts, lead: VOICE_LEAD }), e => ({ error: e.message })));
+            }
+            return voices.get(item);
+        };
+        const todo = items.filter(item => cardIds[item._idx + 1]);
+        for (const [n, item] of todo.entries()) {
             const id = cardIds[item._idx + 1];
-            if (!id) continue;
             const name = tr().names[item._idx];
             try {
-                const info = videoInfo(item), tl = V.timeline(item, info), cues = V.cues(tl);
+                if (mode === 'card') {
+                    drawRashi(off, item);   // video + cover = wahi rashi card
+                    const blob = await R.encode(cardClip(off, secs),
+                        pct => onStep(`🖼 Card video ${n + 1}/${todo.length} — ${name}… ${pct}%`, (n + pct / 100) / todo.length));
+                    const fd = new FormData();
+                    fd.append('video', blob, 'rashi.' + (blob.type.includes('webm') ? 'webm' : 'mp4'));
+                    fd.append('cover', off.toDataURL('image/jpeg', 0.9));
+                    fd.append('duration', secs.toFixed(3));
+                    fd.append('ding', '0.300');
+                    onStep(`💾 Card video ${n + 1}/${todo.length} — ${name}: save…`, (n + 1) / todo.length);
+                    const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
+                    let d;
+                    try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
+                    if (!d.ok) throw new Error(K.saveError(d));
+                    ok++;
+                    continue;
+                }
+                if (persona) onStep(`🎙 Awaaz ${n + 1}/${todo.length} — ${name}…`, n / todo.length);
+                if (todo[n + 1]) voiceOf(todo[n + 1]);
+                let voice = await voiceOf(item);
+                if (voice && voice.error) { noVoice.push(name + ': ' + voice.error); voice = null; }   // bina awaaz — pehle jaisi video
+                const info = videoInfo(item), tl = V.timeline(item, info, voice), cues = V.cues(tl);
                 const blob = await R.encode({ total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t) },
-                    pct => onStep(`🎬 Video ${n + 1}/${items.length} — ${name}… ${pct}%`, (n + pct / 100) / items.length));
+                    pct => onStep(`🎬 Video ${n + 1}/${todo.length} — ${name}… ${pct}%`, (n + pct / 100) / todo.length));
                 drawRashi(off, item);   // cover = wahi rashi card
                 const fd = new FormData();
                 fd.append('video', blob, 'rashi.' + (blob.type.includes('webm') ? 'webm' : 'mp4'));
@@ -2662,7 +2828,8 @@
                 cues.pops.forEach(x => fd.append('pops[]', x.toFixed(3)));
                 cues.whooshes.forEach(x => fd.append('whooshes[]', x.toFixed(3)));
                 fd.append('ding', cues.ding.toFixed(3));
-                onStep(`💾 Video ${n + 1}/${items.length} — ${name}: sound jod kar save…`, (n + 1) / items.length);
+                if (voice) { fd.append('audio', voice.audio); fd.append('voice_at', voice.lead.toFixed(3)); }
+                onStep(`💾 Video ${n + 1}/${todo.length} — ${name}: ${voice ? 'awaaz + ' : ''}sound jod kar save…`, (n + 1) / todo.length);
                 const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
                 let d;
                 try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
@@ -2672,7 +2839,18 @@
                 failed.push(name + ': ' + e.message);   // ye rashi card (image) ki tarah hi post hogi
             }
         }
-        return { ok, failed };
+        return { ok, failed, noVoice };
+    }
+
+    /**
+     * 🍀 Din ki best 6 rashi (Facebook + YouTube par sirf yahi jaati hain; Instagram par 12):
+     * sitare (rating) → prem + karya + swasthya score → Mesh→Meen kram. Lautata hai card order (1-12).
+     */
+    function bestSix() {
+        const sum = it => score(it, 'love_score') + score(it, 'career_score') + score(it, 'health_score');
+        return [...items]
+            .sort((a, b) => ratingOf(b) - ratingOf(a) || sum(b) - sum(a) || a._idx - b._idx)
+            .slice(0, 6).map(it => it._idx + 1);
     }
 
     /** Abhi ke items (itemsDate / itemsLang) ke 12 cards bana ke save karo. */
@@ -2691,7 +2869,7 @@
                 image: off.toDataURL('image/webp', 0.92),
             };
         });
-        const saved = await postJson(SAVE_URL, { date: itemsDate, language: itemsLang, cards: cardsToSave });
+        const saved = await postJson(SAVE_URL, { date: itemsDate, language: itemsLang, cards: cardsToSave, best: bestSix() });
 
         // YouTube ke Shorts (1 theme + 12 ek-rashi) (checkbox tick ho to) — cards save ho chuke, Shorts fail ho to saaf batao
         if (!wantShorts()) return saved;
@@ -2720,7 +2898,10 @@
                     el('progressText').textContent = text;
                     el('progressBar').style.width = Math.round(10 + 88 * f) + '%';
                 });
-                if (res.failed.length) alert(`🎬 ${res.ok} video bani. Ye rashi card (image) ki tarah hi post hongi:\n${res.failed.join('\n')}`);
+                const msgs = [];
+                if (res.failed.length) msgs.push(`🎬 ${res.ok} video bani. Ye rashi card (image) ki tarah hi post hongi:\n${res.failed.join('\n')}`);
+                if (res.noVoice.length) msgs.push(`🎙 In rashi ki awaaz nahi bani — video bina awaaz (sirf sound effect) bani:\n${res.noVoice.join('\n')}`);
+                if (msgs.length) alert(msgs.join('\n\n'));
             }
             el('progressBar').style.width = '100%';
             setTimeout(() => window.location = d.redirect, 400);
@@ -2742,12 +2923,14 @@
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         });
         const vids = wantVideos();
-        if (!confirm(`${days[0]} se ${days[6]} tak 7 din ka rashifal banake save karein?` + (vids ? '\n\n🎬 Har din ki 12 animated video bhi banegi (~35-40 minute) — tab khula rakhein.' : ''))) return;
+        if (!confirm(`${days[0]} se ${days[6]} tak 7 din ka rashifal banake save karein?` + (vids ? (videoMode() === 'card'
+                ? `\n\n🖼 Har din ki 12 card video (${cardSeconds()} sec, bina awaaz) bhi banegi — tab khula rakhein.`
+                : '\n\n🎭 Har din ki 12 animated video AI awaaz ke saath bhi banegi (kaafi samay lagega) — tab khula rakhein.') : ''))) return;
 
         const btns = ['weekBtn', 'genBtn', 'saveBtn'].map(el);
         btns.forEach(b => b.disabled = true);
         el('progressBox').classList.remove('hidden');
-        const done = [], skipped = [], failed = [], videoFailed = [];
+        const done = [], skipped = [], failed = [], videoFailed = [], voiceFailed = [];
         let videoOk = 0;
 
         for (const [i, day] of days.entries()) {
@@ -2774,6 +2957,7 @@
                     });
                     videoOk += res.ok;
                     res.failed.forEach(x => videoFailed.push(day + ' · ' + x));
+                    res.noVoice.forEach(x => voiceFailed.push(day + ' · ' + x));
                 }
             } catch (e) {
                 failed.push(day + ': ' + e.message);
@@ -2783,7 +2967,8 @@
         el('progressBar').style.width = '100%';
         alert(
             `✅ Save hua: ${done.length} din` +
-            (vids ? `\n🎬 Video bani: ${videoOk}` + (videoFailed.length ? `\n⚠ Video nahi bani (card image ki tarah post hoga):\n${videoFailed.slice(0, 12).join('\n')}` : '') : '') +
+            (vids ? `\n🎬 Video bani: ${videoOk}` + (videoFailed.length ? `\n⚠ Video nahi bani (card image ki tarah post hoga):\n${videoFailed.slice(0, 12).join('\n')}` : '')
+                + (voiceFailed.length ? `\n🎙 Awaaz nahi bani (bina awaaz bani): ${voiceFailed.length}\n${voiceFailed.slice(0, 6).join('\n')}` : '') : '') +
             (skipped.length ? `\n⏭ Pehle se tha (skip): ${skipped.join(', ')}` : '') +
             (failed.length ? `\n⚠ Fail (dobara try karo):\n${failed.join('\n')}` : '')
         );

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CardController;
+use App\Http\Controllers\Admin\CustomReelController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FacebookController;
 use App\Http\Controllers\Admin\InstagramController;
@@ -209,6 +210,8 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashifal/generate', [RashifalController::class, 'generate'])->name('rashifal.generate');
     Route::post('rashifal/festival', [RashifalController::class, 'festival'])->name('rashifal.festival');
     Route::post('rashifal/save', [RashifalController::class, 'save'])->name('rashifal.save');
+    Route::post('rashifal/advance', [RashifalController::class, 'advance'])->name('rashifal.advance');                // ⏰ kal ka rashifal aaj shaam
+    Route::post('rashifal/voice',[RashifalController::class, 'voice'])->name('rashifal.voice');                     // 🎙 rashi video ki AI awaaz
     Route::post('rashifal/card/{card}/video', [RashifalController::class, 'cardVideo'])->name('rashifal.card.video'); // 🎬 animated rashi video
     Route::post('rashifal/short', [RashifalController::class, 'saveShort'])->name('rashifal.short.save');
     Route::post('rashifal/short/{part}/preview', [RashifalController::class, 'previewShort'])->name('rashifal.short.preview');
@@ -331,6 +334,14 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
 
         // Nayi files upload ke baad config/route/view cache saaf karo
         Route::post('cache/clear', [SettingsController::class, 'clearCache'])->name('cache.clear');
+
+        // 🎞️ Admin Video Vault — sirf admin ke liye private Reels download + caption/hashtag copy section
+        Route::get('custom-reels', [CustomReelController::class, 'index'])->name('custom_reels.index');
+        Route::post('custom-reels', [CustomReelController::class, 'store'])->name('custom_reels.store');
+        Route::put('custom-reels/{card}', [CustomReelController::class, 'update'])->whereNumber('card')->name('custom_reels.update');
+        Route::get('custom-reels/{card}/download', [CustomReelController::class, 'downloadVideo'])->whereNumber('card')->name('custom_reels.download_video');
+        Route::get('custom-reels/{card}/cover', [CustomReelController::class, 'downloadCover'])->whereNumber('card')->name('custom_reels.download_cover');
+        Route::delete('custom-reels/{card}', [CustomReelController::class, 'destroy'])->whereNumber('card')->name('custom_reels.destroy');
     });
 
     // Impersonation ke dauraan hi chalega — isliye role:admin ke bahar
