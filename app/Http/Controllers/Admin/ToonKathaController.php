@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\Concerns\PicksSceneImages;
 use App\Http\Controllers\Controller;
 use App\Models\Story;
 use App\Services\GeminiTtsService;
+use App\Services\ImageService;
 use App\Services\InstagramService;
 use App\Services\ViralStudioAiService;
 use App\Support\PrebuiltReel;
@@ -53,7 +54,7 @@ class ToonKathaController extends Controller
         return view('admin.toon.show', compact('story', 'cards'));
     }
 
-    /** Topic → script. Dono bhasha chuni hon to pehle Hindi, phir usi script ka Gujarati anuvaad. */
+    /** Topic → script. Dono bhasha chuni hon to pehle Hindi, phir usi script ka Gujarati anuvaad (source param ke saath 2-step bhi chalta hai). */
     public function generate(Request $request, ViralStudioAiService $ai)
     {
         $data = $request->validate([
@@ -61,28 +62,30 @@ class ToonKathaController extends Controller
             'count'       => ['nullable', 'integer', 'between:0,8'],   // 0 / khaali = AI topic ke hisaab se (3-8)
             'languages'   => ['required', 'array', 'min:1', 'max:2'],
             'languages.*' => ['in:hindi,gujarati'],
-            'mode'        => ['nullable', 'in:story,katha,kahani'],   // story = 📜 Katha (kahani roop) · katha = point-wise · kahani = 📖 Bhakti Kahani
+            'mode'        => ['nullable', 'in:ai_scene,story,katha,kahani'],
+            'source'      => ['nullable', 'array'],
         ]);
         @set_time_limit(420);
 
         try {
             $langs = array_values(array_intersect(['hindi', 'gujarati'], $data['languages']));
-            $mode = $data['mode'] ?? 'story';
+            $mode = $data['mode'] ?? 'ai_scene';
             $count = (int) ($data['count'] ?? 0);
             $topic = trim((string) ($data['topic'] ?? ''));
-            if ($topic === '' && $mode !== 'story') {
-                return response()->json(['ok' => false, 'error' => 'Is mode me topic likhna zaroori hai (bina topic sirf 📜 Katha me).'], 422);
+            if ($topic === '' && ! in_array($mode, ['story', 'ai_scene'], true) && empty($data['source'])) {
+                return response()->json(['ok' => false, 'error' => 'Is mode me topic likhna zaroori hai (bina topic AI Cinematic ya 📜 Katha me).'], 422);
             }
             $data['topic'] = $topic;
             // Bina topic: pichhli videos ke title AI ko — wahi katha dobara na bane
-            $recent = $topic === '' ? $this->recentTitles() : [];
+            $recent = $topic === '' && empty($data['source']) ? $this->recentTitles() : [];
             $items = [];
-            $first = null;
+            $first = $data['source'] ?? null;
             foreach ($langs as $lang) {
                 $script = match ($mode) {
-                    'kahani' => $ai->generateBhaktiKahani($data['topic'], $lang, $count, $first),
-                    'katha'  => $ai->generateToonKatha($data['topic'], $lang, $count, $first),
-                    default  => $ai->generateStoryKatha($data['topic'], $lang, $count, $first, $recent),
+                    'ai_scene' => $ai->generateAiSceneKatha($data['topic'], $lang, $count, $first, $recent),
+                    'kahani'   => $ai->generateBhaktiKahani($data['topic'], $lang, $count, $first),
+                    'katha'    => $ai->generateToonKatha($data['topic'], $lang, $count, $first),
+                    default    => $ai->generateStoryKatha($data['topic'], $lang, $count, $first, $recent),
                 };
                 $first ??= $script;
                 $items[] = ['lang' => $lang] + $script;
@@ -90,6 +93,35 @@ class ToonKathaController extends Controller
 
             return response()->json(['ok' => true, 'items' => $items]);
         } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /** ✨ Animated Katha scene artwork: Cloudflare Workers AI (Flux) → Pollinations fallback (sirf Animated Katha studio). */
+    public function imageAi(Request $request, ImageService $images)
+    {
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:200'],
+            'ratio'   => ['nullable', 'in:9:16,1:1'],
+        ]);
+        @set_time_limit(200);
+
+        [$w, $h] = ($data['ratio'] ?? '9:16') === '1:1' ? [768, 768] : [720, 1280];
+
+        try {
+            $res = $images->saveToonSceneImage($data['subject'], $this->sceneImageDir(), $w, $h, auth()->id());
+
+            return response()->json([
+                'ok'       => true,
+                'path'     => $res['path'],
+                'provider' => $res['provider'],
+                'url'      => asset('storage/' . $res['path']),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
         }
     }
@@ -123,6 +155,10 @@ class ToonKathaController extends Controller
             'text'     => ['required', 'string', 'max:8000'],
             'caption'  => ['nullable', 'string', 'max:2200'],
             'hashtags' => ['nullable', 'string', 'max:2000'],
+            'duration' => ['nullable', 'numeric', 'between:2,300'],
+            'bgm'      => ['nullable', 'in:none,inspiration,lofi,suspense'],
+            'sfx'      => ['nullable', 'boolean'],
+            'starts'   => ['nullable', 'string', 'max:1000'],
         ]);
         @set_time_limit(900);
 
@@ -141,7 +177,43 @@ class ToonKathaController extends Controller
         $jpg = $base . '.jpg';
 
         try {
-            $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), (float) ($data['lead'] ?? 0));
+            $lead = (float) ($data['lead'] ?? 0);
+            $bgmKey = (string) ($data['bgm'] ?? 'none');
+            $music = $bgmKey !== 'none' ? public_path("audio/bgm/{$bgmKey}.mp3") : null;
+            if ($music !== null && ! is_file($music)) {
+                $music = null;
+            }
+            $synth = [];
+            if (! empty($data['sfx']) && ! empty($data['starts'])) {
+                $decoded = json_decode((string) $data['starts'], true);
+                if (is_array($decoded)) {
+                    foreach (array_slice($decoded, 0, 14) as $at) {
+                        if (is_numeric($at) && (float) $at > 0.3) {
+                            $synth[] = ['kind' => 'whoosh', 'at' => $lead + (float) $at];
+                        }
+                    }
+                }
+            }
+
+            if ($music !== null || $synth !== []) {
+                $duration = (float) ($data['duration'] ?? 0);
+                if ($duration <= 0) {
+                    $startsArr = json_decode((string) ($data['starts'] ?? '[]'), true);
+                    $lastStart = is_array($startsArr) && $startsArr ? (float) end($startsArr) : 20.0;
+                    $duration  = max($lead + $lastStart + 5.0, 12.0);
+                }
+                $this->muxTimeline(
+                    $request->file('video')->getRealPath(),
+                    $disk->path($mp4),
+                    $duration,
+                    [['path' => $disk->path($data['audio']), 'at' => $lead, 'gain' => 1.0, 'voice' => true]],
+                    $synth,
+                    $music,
+                    0.22,
+                );
+            } else {
+                $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), $lead);
+            }
             $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
                 $jpg,
                 $data['title'],
@@ -181,6 +253,7 @@ class ToonKathaController extends Controller
                 'redirect'       => route('admin.toon.show', $story),
             ]);
         } catch (\Throwable $e) {
+            report($e);
             $disk->delete([$mp4, $jpg]);
 
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);

@@ -43,7 +43,8 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎭 Kis tarah ki video</label>
                 <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium">
-                    <option value="story" selected>📜 Katha (sawaal → kahani → upay)</option>
+                    <option value="ai_scene" selected>🎬 AI Cinematic Video (Har scene AI art)</option>
+                    <option value="story">📜 Katha (kirdaar + AI backdrop)</option>
                     <option value="katha">🔢 Point wise (gyaan / niyam)</option>
                     <option value="kahani">📖 Bhakti Kahani (cartoon baal bhakt)</option>
                 </select>
@@ -74,6 +75,21 @@
                     <span id="genText">Script banao</span>
                 </button>
             </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-xs">
+            <label class="flex items-center gap-2 font-semibold text-slate-700">
+                <span>🎵 Background Music:</span>
+                <select id="bgm" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                    <option value="inspiration" selected>✨ Soft Devotional (Inspiration)</option>
+                    <option value="lofi">🌙 Calm Lo-Fi</option>
+                    <option value="suspense">⚡ Dramatic Mystery</option>
+                    <option value="none">🔇 No Music (Sirf Awaaz)</option>
+                </select>
+            </label>
+            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="sfx" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                <span>✨ Scene Transition Whoosh SFX</span>
+            </label>
         </div>
         <p class="text-[11px] text-slate-500 leading-relaxed">
             1) <b>Script banao</b> → preview (▶ dabao, bina awaaz ke dekh lo; ✏️ se text badlo). 2) <b>🎬 Video banao</b> → AI awaaz + animation se final reel, apne aap save aur auto-post me shamil.
@@ -125,6 +141,7 @@
 @include('admin.partials._reel_deities')
 @include('admin.toon._kahani')
 @include('admin.toon._story')
+@include('admin.toon._ai_scene')
 @include('admin.toon._designer')
 @include('admin.toon._engine')
 <script>
@@ -144,9 +161,10 @@
     const STYLES = @json(\App\Services\ViralStudioAiService::TOON_STYLES);
     const EFFECTS = @json(\App\Services\ViralStudioAiService::TOON_EFFECTS);
     const ENTRIES = @json(\App\Services\ViralStudioAiService::TOON_ENTRIES);
-    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani', mandala: '✨ Divya Mandala', poster: '🟧 Bold Poster', story: '📜 Katha' };
+    const STYLE_LABEL = { mandir: '🛕 Mandir', granth: '📜 Granth', countdown: '🔢 Countdown', dos: '✅❌ Karein / Na karein', kahani: '📖 Bhakti Kahani', mandala: '✨ Divya Mandala', poster: '🟧 Bold Poster', story: '📜 Katha', ai_scene: '🎬 AI Cinematic' };
     const STORY_SCENES = @json(\App\Services\ViralStudioAiService::STORY_SCENES);
     const STORY_ACTIONS = @json(\App\Services\ViralStudioAiService::STORY_ACTIONS);
+    const AI_SCENE_CAMERAS = @json(\App\Services\ViralStudioAiService::AI_SCENE_CAMERAS);
     const PERSONAS = @json(collect(\App\Services\GeminiTtsService::PERSONAS)->map(fn ($p) => $p[2]), JSON_UNESCAPED_UNICODE);   // key → label
     const STORY_CAST = Object.keys(@json(\App\Services\ViralStudioAiService::storyCast(), JSON_UNESCAPED_UNICODE));
     const KAHANI_SCENES = @json(\App\Services\ViralStudioAiService::KAHANI_SCENES);
@@ -185,22 +203,33 @@
         if (busy) return;
         const topic = el('topic').value.trim();
         const mode = el('mode').value;
-        // 📜 Katha me topic optional (AI khud chunega); baaki modes me zaroori
-        if (mode !== 'story' && topic.length < 3) { alert('Is mode me topic likho (ya 📜 Katha chuno — usme bina topic bhi chalega).'); return; }
+        // 🎬 AI Cinematic aur 📜 Katha me topic optional (AI khud chunega); baaki modes me zaroori
+        if (!['story', 'ai_scene'].includes(mode) && topic.length < 3) { alert('Is mode me topic likho (ya 🎬 AI Cinematic / 📜 Katha chuno).'); return; }
         const languages = el('language').value.split(',');
         busy = true;
         el('genBtn').disabled = true;
         el('genText').textContent = 'Likh raha hai…';
-        progress(`AI script likh raha hai… (${languages.length > 1 ? 'Hindi, phir Gujarati' : languages[0]}, 30–90 sec)`, 30);
         try {
-            const d = await post(GEN_URL, { topic, count: 0, languages, mode });   // 0 = AI topic ke hisaab se ginti chune
+            let genItems = [];
+            if (languages.length > 1) {
+                progress(`1/2: AI ${languages[0]} script likh raha hai…`, 22);
+                const d1 = await post(GEN_URL, { topic, count: 0, languages: [languages[0]], mode });
+                genItems.push(...d1.items);
+                progress(`2/2: ${languages[1]} anuvaad taiyar kar raha hai…`, 60);
+                const d2 = await post(GEN_URL, { topic, count: 0, languages: [languages[1]], mode, source: d1.items[0] });
+                genItems.push(...d2.items);
+            } else {
+                progress(`AI script likh raha hai… (${languages[0]})`, 35);
+                const d = await post(GEN_URL, { topic, count: 0, languages, mode });
+                genItems = d.items;
+            }
             const group = 'g' + Date.now();
             const design = mode === 'katha' ? el('design').value : '';   // khaali = AI ka chuna style
-            const fresh = d.items.map(it => ({ ...it, ...(design ? { style: design } : {}), group, voice: null, videoUrl: null, status: '' }));
+            const fresh = genItems.map(it => ({ ...it, ...(design ? { style: design } : {}), group, voice: null, videoUrl: null, status: '' }));
             items = [...items, ...fresh];
             await Promise.all([K.ensureFonts(), window.ReelDeities ? window.ReelDeities.load() : null]);
             renderAll();
-            autoImages(fresh.filter(x => x.style !== 'kahani' && x.style !== 'story')); // kahani / katha me tasveer nahi (sab vector kirdaar) · peeche chalta hai
+            autoImages(fresh.filter(x => x.style !== 'kahani')); // AI scenes + Katha AI backdrops + Pixabay · peeche chalta hai
             el('makeAllBtn').disabled = !items.some(it => !it.videoUrl);
             progress(null);
         } catch (e) {
@@ -310,6 +339,7 @@
         row.className = 'grid grid-cols-2 gap-2';
         fields.appendChild(row);
         const into = fn => { const before = fields.lastChild; fn(); const added = fields.lastChild; if (added !== before) row.appendChild(added); };
+        if (it.style === 'ai_scene') { aiSceneFields(it, fields, into, addField, addSelect); return box; }
         if (it.style === 'story') { storyFields(it, fields, into, addField, addSelect); return box; }
         into(() => addSelect('🎬 Style', it.style === 'kahani' ? [...STYLES, 'kahani'] : STYLES, () => it.style || 'mandir', v => { it.style = v; }));
         if (it.style === 'kahani') into(() => addSelect('👦 Baal bhakt', ['boy', 'girl'], () => it.child || 'boy', v => { it.child = v; }));
@@ -357,6 +387,40 @@
         addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
         addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
         return box;
+    }
+
+    /** 🎬 AI Cinematic Video ke edit fields. */
+    function aiSceneFields(it, fields, into, addField, addSelect) {
+        into(() => addSelect('🎨 Rang mood', THEMES, () => it.theme, v => { it.theme = v; }));
+        into(() => addSelect('🎙 Aawaz', Object.keys(PERSONAS), () => it.persona || 'kathavachak', v => { it.persona = v; }));
+        addField('❓ Bada sawaal (shuru me)', () => it.question_hook, v => { it.question_hook = v; }, 1);
+        addField('🏷 Upar ka label', () => it.tag, v => { it.tag = v; }, 1);
+        addField('📜 Title', () => it.title, v => { it.title = v; }, 1);
+        addField('Subtitle', () => it.subtitle, v => { it.subtitle = v; }, 1);
+        addField('✨ Hook (cover)', () => it.hook, v => { it.hook = v; }, 1);
+        addField('🎙 Intro (awaaz)', () => it.intro, v => { it.intro = v; }, 3);
+        addField('🔍 Doosre drishya ka heading', () => it.source, v => { it.source = v; }, 1);
+        addField('🎙 Overview (awaaz)', () => it.overview, v => { it.overview = v; }, 3);
+        it.items.forEach((x, j) => {
+            const head = document.createElement('div');
+            head.className = 'pt-2 mt-2 border-t border-slate-100 font-bold text-purple-700';
+            head.textContent = `${x.type === 'upay' ? '✨ Upay' : '🎬 AI Scene ' + (j + 1)} · ${x.name}`;
+            fields.appendChild(head);
+            const r = document.createElement('div');
+            r.className = 'grid grid-cols-2 gap-2';
+            fields.appendChild(r);
+            addSelect('🎥 Camera motion', AI_SCENE_CAMERAS, () => x.camera || 'zoom_in', v => { x.camera = v; }); r.appendChild(fields.lastChild);
+            addSelect('✨ Effect', EFFECTS, () => x.effect || 'sparkles', v => { x.effect = v; }); r.appendChild(fields.lastChild);
+            addField('Screen caption', () => x.name, v => { x.name = v; }, 1);
+            addField('🎙 Awaaz', () => x.line, v => { x.line = v; }, 3);
+            if (x.type === 'upay') addField('✅ Upay ke kadam (har line ek)', () => (x.points || []).join('\n'), v => { x.points = v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3); }, 3);
+            addField('Sunehre shabd (comma se)', () => (x.highlight || []).join(', '), v => { x.highlight = v.split(',').map(s => s.trim()).filter(Boolean); }, 1);
+        });
+        addField('🙏 Seekh (screen)', () => it.moral, v => { it.moral = v; }, 1);
+        addField('🎙 Outro (awaaz)', () => it.outro, v => { it.outro = v; }, 3);
+        addField('Screen sawaal', () => it.question, v => { it.question = v; }, 1);
+        addField('Caption', () => it.caption, v => { it.caption = v; }, 2);
+        addField('Hashtags', () => it.hashtags, v => { it.hashtags = v; }, 2);
     }
 
     /** 📜 Katha ke edit fields — sawaal, bhagwan, drishya (jagah / kirdaar / bolne wala / bubble), upay, seekh. */
@@ -435,30 +499,43 @@
         return (await post(IMG_PICK_URL, { url: fullUrl })).url;
     }
 
-    /** Script bante hi: story + har point ki sabse milti Pixabay tasveer apne aap (Hindi/Gujarati dono me same).
-     *  Tags me search ka koi shabd na mile to tasveer NAHI lagti (galat tasveer se icon wala design behtar). */
+    /** Script bante hi: AI Cinematic / Katha me Cloudflare 9:16 AI paintings, baaki me Pixabay tasveerein (Hindi/Gujarati dono me same). */
     async function autoImages(fresh) {
         const it = fresh[0];
         if (!it) return;
+        const useAiScene = it.style === 'ai_scene' || it.style === 'story';
         const slots = [-1, ...it.items.map((_, j) => j)];
         let done = 0;
         for (const pos of slots) {
-            fresh.forEach(x => x._status && x._status(`🖼 Tasveerein aa rahi hain… ${done}/${slots.length}`));
+            fresh.forEach(x => x._status && x._status(
+                useAiScene
+                    ? `🎨 AI scene painting ban rahi hai… ${done}/${slots.length}`
+                    : `🖼 Tasveerein aa rahi hain… ${done}/${slots.length}`
+            ));
             try {
                 const q = queryOf(it, pos);
-                const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-                // Tag ka POORA shabd mile ("sweet" ≠ "cottoncandy sweets" ka tukda nahi, "paan" ≠ "japan")
-                const score = h => {
-                    const tagWords = new Set(h.tags.toLowerCase().split(/[\s,]+/).filter(Boolean));
-                    return words.filter(w => tagWords.has(w) || tagWords.has(w + "s") || tagWords.has(w.replace(/s$/, ""))).length;
-                };
-                const need = Math.max(1, words.length - 1); // 2+ shabd ho to zyada se zyada ek chhoote
-                const hits = (await searchImages(q)).map((h, i) => ({ ...h, m: score(h), s: score(h) * 100 - i })).sort((a, b) => b.s - a.s);
-                if (hits[0] && hits[0].m >= need) await setImage(it, pos, await pickImage(hits[0].full));
-            } catch (e) { /* is slot ki tasveer nahi mili — icon wala design chalega */ }
+                if (useAiScene) {
+                    const d = await post(IMG_AI_URL, { subject: q, ratio: '9:16' });
+                    await setImage(it, pos, d.url);
+                } else {
+                    const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+                    // Tag ka POORA shabd mile ("sweet" ≠ "cottoncandy sweets" ka tukda nahi, "paan" ≠ "japan")
+                    const score = h => {
+                        const tagWords = new Set(h.tags.toLowerCase().split(/[\s,]+/).filter(Boolean));
+                        return words.filter(w => tagWords.has(w) || tagWords.has(w + "s") || tagWords.has(w.replace(/s$/, ""))).length;
+                    };
+                    const need = Math.max(1, words.length - 1); // 2+ shabd ho to zyada se zyada ek chhoote
+                    const hits = (await searchImages(q)).map((h, i) => ({ ...h, m: score(h), s: score(h) * 100 - i })).sort((a, b) => b.s - a.s);
+                    if (hits[0] && hits[0].m >= need) await setImage(it, pos, await pickImage(hits[0].full));
+                }
+            } catch (e) { /* is slot ki tasveer nahi mili — gradient/icon design chalega */ }
             done++;
         }
-        fresh.forEach(x => x._status && x._status(`🖼 ${done} tasveerein lag gayi — pasand na aaye to ✏️ Edit me badlo`));
+        fresh.forEach(x => x._status && x._status(
+            useAiScene
+                ? `🎨 ${done} AI scene paintings taiyar — pasand na aaye to ✏️ Edit me ✨ dabao`
+                : `🖼 ${done} tasveerein lag gayi — pasand na aaye to ✏️ Edit me badlo`
+        ));
     }
 
     function imageSection(fields, it) {
@@ -512,11 +589,12 @@
                 const btn = ev.currentTarget;
                 if (btn.disabled) return;
                 btn.disabled = true;
-                msg.textContent = '✨ AI vector tasveer ban rahi hai… (10–40 sec)';
+                msg.textContent = '✨ AI artwork ban rahi hai…';
                 try {
-                    const d = await post(IMG_AI_URL, { subject: q.value.trim() || queryOf(it, pos) });
+                    const ratio = (it.style === 'ai_scene' || it.style === 'story') ? '9:16' : '1:1';
+                    const d = await post(IMG_AI_URL, { subject: q.value.trim() || queryOf(it, pos), ratio });
                     await setImage(it, pos, d.url);
-                    msg.textContent = '✅ AI tasveer lag gayi';
+                    msg.textContent = `✅ AI tasveer lag gayi (${d.provider || 'ai'})`;
                 } catch (e) { msg.textContent = '⚠️ ' + e.message; }
                 btn.disabled = false;
             });
@@ -559,6 +637,10 @@
             fd.append('cover', E.coverDataUrl(it));
             fd.append('audio', it.voice.audio);
             fd.append('lead', E.COVER_LEAD);
+            fd.append('duration', (E.COVER_LEAD + (it.voice.seconds || 0) + 0.9).toFixed(2));
+            fd.append('starts', JSON.stringify(it.voice.starts || []));
+            fd.append('bgm', el('bgm')?.value || 'none');
+            fd.append('sfx', el('sfx')?.checked ? '1' : '0');
             fd.append('language', it.lang);
             fd.append('title', K.str(it.title) || 'Animated Katha');
             fd.append('text', E.segments(it).join('\n\n'));

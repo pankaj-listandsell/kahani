@@ -113,6 +113,40 @@ class ImageService
     }
 
     /**
+     * Animated Katha scene ke liye AI painting (Cloudflare Flux.1 Schnell → Pollinations fallback).
+     * Vertical 9:16 (720×1280) ya square (768×768) JPEG me crop karke public disk par save karta hai.
+     *
+     * @return array{path:string, provider:string}
+     */
+    public function saveToonSceneImage(
+        string $subject,
+        string $folder = 'toon-img',
+        int $width = 720,
+        int $height = 1280,
+        ?int $userId = null,
+    ): array {
+        $uid   = $userId ?? Auth::id();
+        $clean = trim(preg_replace('/\s+/', ' ', $subject));
+        $framing = $height > $width ? 'vertical 9:16 portrait composition' : 'balanced square composition';
+
+        if ($clean !== '' && preg_match('/[^\x20-\x7E]/', $clean)) {
+            $prompt = $this->buildReelCoverPrompt($clean, '', 'toon_katha', $uid);
+            if ($height <= $width) {
+                $prompt = str_replace('vertical 9:16 portrait composition', $framing, $prompt);
+            }
+        } else {
+            $base   = $clean !== '' ? $clean : 'serene Indian Hindu temple courtyards with glowing oil lamps';
+            $prompt = "cinematic Indian devotional digital painting, {$base}, divine warm golden light, rich detailed artwork, {$framing}, no text, no letters, no words, no watermark";
+        }
+
+        ['bytes' => $bytes, 'provider' => $provider] = $this->generateCoverBytes($prompt, $uid);
+        $path = trim($folder, '/') . '/' . Str::uuid() . '.jpg';
+        Storage::disk('public')->put($path, $this->cropToJpeg($bytes, $width, $height));
+
+        return ['path' => $path, 'provider' => $provider];
+    }
+
+    /**
      * Shared AI image fetch: Cloudflare Workers AI (pehle) → Pollinations.ai fallback.
      *
      * @return array{bytes:string, provider:string}

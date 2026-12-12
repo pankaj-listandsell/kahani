@@ -157,7 +157,21 @@ window.ToonStoryFactory = function (h) {
         for (let i = -1; i < 9; i++) puffs(ctx, i * 140 + 70 + Math.sin(t * 0.5 + i) * 10, GY + 40, 0.7, rgba(cloud, 0.35));
     }
     const KAHANI_OF = { forest: 'walk', village: 'village', river: 'river', night: 'night', sunrise: 'sunrise' };
-    function sceneBg(ctx, it, scene, t, local = 0) {
+    const imgReady = img => !!(img && img.complete && img.naturalWidth > 0);
+    function sceneBg(ctx, it, scene, t, local = 0, imgEl = null) {
+        if (imgReady(imgEl)) {
+            const z = 1.03 + 0.06 * clamp(local / 8);
+            const s = Math.max(W / imgEl.naturalWidth, H / imgEl.naturalHeight) * z;
+            const dw = imgEl.naturalWidth * s, dh = imgEl.naturalHeight * s;
+            ctx.save();
+            ctx.drawImage(imgEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
+            const top = ctx.createLinearGradient(0, 0, 0, 520);
+            top.addColorStop(0, 'rgba(10,6,14,0.62)'); top.addColorStop(1, 'rgba(10,6,14,0)');
+            ctx.fillStyle = top; ctx.fillRect(0, 0, W, 520);
+            darkFloor(ctx, GY - 30, 'rgba(16,10,20,0.72)', 'rgba(6,4,10,0.92)');
+            ctx.restore();
+            return;
+        }
         if (scene === 'home') return homeBg(ctx, it, t);
         if (scene === 'kailash') return kailashBg(ctx, it, t);
         if (scene === 'devlok') return devlokBg(ctx, it, t);
@@ -313,7 +327,7 @@ window.ToonStoryFactory = function (h) {
         intro(ctx, it, { local, t }) {
             const scene = firstScene(it), who = mainHuman(it) || mainDeity(it);
             camera(ctx, local, 6, 540, () => {
-                sceneBg(ctx, it, scene, t, local);
+                sceneBg(ctx, it, scene, t, local, it._imgEl);
                 shade(ctx, 0.35);
                 if (who && D()) {
                     const hgt = isDeity(who) ? 560 : 470, x = 540, p = easeOut((local - 0.4) / 0.7);
@@ -329,7 +343,7 @@ window.ToonStoryFactory = function (h) {
         overview(ctx, it, { local, dur, t }) {
             const cast = castOf(it).slice(0, 3), scene = firstScene(it);
             camera(ctx, local, dur, 540, () => {
-                sceneBg(ctx, it, scene, t, local);
+                sceneBg(ctx, it, scene, t, local, it._imgEl);
                 drawCast(ctx, it, { cast, action: 'enter', speaker: null }, local, dur, t, { names: true });
             });
             const src = K.str(it.source).trim();
@@ -340,7 +354,7 @@ window.ToonStoryFactory = function (h) {
         item(ctx, it, { j, local, dur, t }) {
             const item = it.items[j], prev = j > 0 ? (it.items[j - 1].cast || []) : castOf(it).slice(0, 3);
             if (item.type === 'upay') {
-                camera(ctx, local, dur, 540, () => { sceneBg(ctx, it, item.scene, t, local); shade(ctx, 0.4); });
+                camera(ctx, local, dur, 540, () => { sceneBg(ctx, it, item.scene, t, local, item._imgEl || it._imgEl); shade(ctx, 0.4); });
                 const d = mainDeity(it);
                 if (d && D()) D().draw(ctx, d, 540, GY, 360, { t });
                 effect(ctx, item.effect || 'sparkles', 540, 700, local, t, theme(it).accent);
@@ -351,7 +365,7 @@ window.ToonStoryFactory = function (h) {
             let pos = {};
             const sx = (() => { const i = (item.cast || []).indexOf(item.speaker); return i >= 0 ? slots(item.cast.length)[i] : 540; })();
             camera(ctx, local, dur, sx, () => {
-                sceneBg(ctx, it, item.scene, t, local);
+                sceneBg(ctx, it, item.scene, t, local, item._imgEl || it._imgEl);
                 effect(ctx, item.effect, 540, 760, local, t, theme(it).accent);
                 pos = drawCast(ctx, it, item, local, dur, t, { prev });
                 const sp = pos[item.speaker];
@@ -364,7 +378,7 @@ window.ToonStoryFactory = function (h) {
         outro(ctx, it, { local, dur, t }) {
             const d = mainDeity(it), last = it.items[it.items.length - 1] || {};
             camera(ctx, local, dur, 540, () => {
-                sceneBg(ctx, it, d ? 'devlok' : (last.scene || 'temple'), t, local);
+                sceneBg(ctx, it, d ? 'devlok' : (last.scene || 'temple'), t, local, it._imgEl || last._imgEl);
                 if (d && D()) {
                     mandala(ctx, 540, GY - 300, 300, t, '#fff1c1', 0.35 * clamp(local / 0.8), 1);
                     D().draw(ctx, d, 540, GY, 500, { t });
@@ -392,7 +406,7 @@ window.ToonStoryFactory = function (h) {
         cover(ctx, it) {
             const th = theme(it), acc = th.accent, d = mainDeity(it), hm = mainHuman(it), look = lookOf(it);
             const scene = firstScene(it);
-            sceneBg(ctx, it, d && !(look === 2 && scene !== 'home') ? 'devlok' : scene, 0.7, 0);
+            sceneBg(ctx, it, d && !(look === 2 && scene !== 'home') ? 'devlok' : scene, 0.7, 0, it._imgEl);
             shade(ctx, look === 2 ? 0.3 : 0.18);
             const side = look === 1 ? -1 : 1;   // 1: bhagwan daayein, -1: baayein
             const dx = !hm ? 540 : look === 2 ? 600 : 540 + 110 * side;

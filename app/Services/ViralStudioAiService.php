@@ -974,6 +974,117 @@ PROMPT;
         return is_array($idx) && $idx ? $idx : [];
     }
 
+    public const AI_SCENE_CAMERAS = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right'];
+
+    /** Bina topic di gayi katha ke liye automatic devotional mystery topic prompt. */
+    protected function autoKathaTopic(array $recent = []): string
+    {
+        $gods = array_keys(array_filter(self::storyCast(), fn ($c) => ($c['type'] ?? '') === 'deity'));
+        $nudge = $gods ? $gods[array_rand($gods)] : 'shiv';
+        $today = now()->format('j F Y');
+        $avoid = $recent ? "\nAlready made (do NOT repeat these stories or their main secret):\n- " . implode("\n- ", array_slice($recent, 0, 40)) : '';
+
+        return <<<AUTO
+(No topic given — YOU choose.) Pick ONE fascinating, lesser-known but authentic katha or "secret / why" about a Hindu god or goddess that makes viewers curious and emotional,
+from the Puranas, Ramayana, Mahabharata or well-known temple tradition (e.g. why Hanuman ji is offered sindoor, why Ganesh ji has an elephant head, why Shiv ji drank poison, the story behind a festival ritual).
+Today is {$today}: if a festival or holy day is coming within the next 2 weeks, a katha linked to it is a great choice. Otherwise prefer a story about: {$nudge}.
+Pick a topic with a strong "why?" question that people search for.{$avoid}
+AUTO;
+    }
+
+    /**
+     * Topic → 🎬 AI Cinematic Video: har drishya ke liye AI image-generation scene prompt + camera motion + katha voiceover.
+     */
+    public function generateAiSceneKatha(string $topic, string $language = 'hindi', int $count = 0, ?array $source = null, array $recent = []): array
+    {
+        if (trim($topic) === '' && ! $source) {
+            $topic = $this->autoKathaTopic($recent);
+        }
+        [$count, $countRule] = $this->toonCount($count, $source, 'scenes');
+        $themes = implode('|', self::TOON_THEMES);
+        $effects = implode('|', self::TOON_EFFECTS);
+        $cameras = implode('|', self::AI_SCENE_CAMERAS);
+        $themeHint = self::TOON_THEME_HINT;
+        $personas = $this->personaHint();
+        $langPrompt = $this->langPrompt($language);
+        $scriptRule = $language === 'gujarati'
+            ? 'Gujarati script (ગુજરાતી લિપિ) ONLY — natural spoken Gujarati. No Hindi/Devanagari, no English words, no Roman letters.'
+            : 'Hindi in Devanagari script ONLY. No English words, no Roman letters.';
+
+        $schema = <<<SCHEMA
+Return ONLY one raw JSON object with keys:
+- `title`: 2-5 word title of the katha.
+- `subtitle`: 2-4 word subtitle.
+- `tag`: 1-3 word devotional badge shown on top (e.g. "दिव्य कथा", "पौराणिक रहस्य").
+- `theme`: one of {$themes} — colour mood ({$themeHint}).
+- `persona`: narrator voice fitting the mood, one of: {$personas}.
+- `image_query`: 16-28 vivid ENGLISH words describing the main cinematic devotional cover & opening painting (setting, lighting, divine atmosphere, colours — NO text/words/letters).
+- `question_hook`: curiosity question shown on screen at the start, 4-10 words, ends with "?".
+- `hook`: 4-9 words thumbnail mystery line (no emoji).
+- `intro`: voiceover 12-22 words — open with curiosity hook and mystery question.
+- `source`: 1-3 word sacred source or scene header (e.g. "प्राचीन कथा", "शिव पुराण"), or "".
+- `overview`: voiceover 12-22 words — promise the secret and draw viewers into the story.
+- `items`: {$countRule} cinematic story scenes in sequence (setup → turning point → secret reveal → divine blessing). If an upay/takeaway naturally fits at the end, the LAST scene may be `type` "upay". Each scene:
+    - `type`: "story" or "upay" (optional, only for last scene).
+    - `points`: only for type "upay": 1-3 short belief-based points (3-8 words each); [] otherwise.
+    - `name`: 2-4 words short title shown on the scene card.
+    - `line`: voiceover 16-28 words narrating this cinematic moment warmly.
+    - `highlight`: 1-2 important words copied verbatim from `line`.
+    - `image_query`: 16-28 vivid ENGLISH words for AI digital painting of THIS exact scene (subject, Indian temple/nature/mythological setting, dramatic lighting, camera angle, colours — NO text, letters, or numbers). Make every scene visually distinct!
+    - `camera`: one of {$cameras} (vary across consecutive scenes for smooth motion).
+    - `effect`: one of {$effects}.
+- `moral`: story lesson in 4-12 words shown on screen at the end.
+- `outro`: voiceover 14-26 words: the lesson + warm question asking viewers to comment.
+- `question`: same question in 5-10 words for screen.
+- `caption`: 1-2 short post lines (max 2 emojis; no "like/follow/share/comment YES").
+- `hashtags`: 5-8 relevant hashtags. No #viral/#trending/#fyp.
+SCHEMA;
+
+        if ($source) {
+            $json = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Translate this cinematic Indian katha script into {$langPrompt}. LANGUAGE RULE: every text value in title/subtitle/tag/question_hook/hook/intro/source/overview/name/line/highlight/points/moral/outro/question/caption must be in {$scriptRule}
+Keep the EXACT English values for `theme`, `persona`, `image_query` (both top-level and inside each item), `camera`, `effect`, and `type`.
+Keep the same number of scenes. `highlight` words must be copied exactly from the translated `line`. Hashtags may be in English.
+
+{$json}
+
+{$schema}
+PROMPT;
+        } else {
+            $prompt = <<<PROMPT
+You are a cinematic Indian spiritual storyteller creating AI-illustrated vertical katha reels (50-80 seconds) in {$langPrompt}.
+LANGUAGE RULE (most important): every narration/title/caption text value must be in {$scriptRule}. ONLY `image_query`, `theme`, `persona`, `camera`, `effect`, and `type` stay in English.
+Topic: {$topic}
+
+Story & Safety rules:
+- Open with a strong curiosity question; reveal the real story secret in the second half.
+- Respectful, warm storytelling; keep scriptures authentic without inventing fake verses.
+- Traditions are beliefs ("माना जाता है", "कथा के अनुसार"), never certain guarantees of money, marriage, job, or cures. No fear, curses, or paid remedies.
+- Voiceover lines (`intro`, `overview`, `line`, `outro`) are read by TTS: NO emoji, NO symbols, write numbers in words.
+
+{$schema}
+PROMPT;
+        }
+
+        $tries = 0;
+        $bad = null;
+        do {
+            $raw = $this->callGeminiJson($prompt . ($tries ? "\n\nYOUR PREVIOUS ANSWER WAS REJECTED ({$bad}). Rewrite it fully. Every non-English field must strictly follow: {$scriptRule}" : ''), 200);
+            $script = $this->aiSceneFromRaw($raw, $count, $source);
+            $bad = $this->toonScriptIssue($script, $language);
+        } while ($bad && ! str_starts_with($bad, 'galat akshar') && ++$tries < 3);
+
+        if ($bad) {
+            if (! str_starts_with($bad, 'galat akshar')) {
+                throw new \RuntimeException("AI ki katha adhuri ya galat bhasha me hai ({$bad}) — dobara \"Script banao\" dabao.");
+            }
+            $script['warning'] = $bad;
+        }
+
+        return $script;
+    }
+
     /**
      * Topic → 📜 Katha: poori video ek kahani ki tarah (point-wise list nahi) — drishya-dar-drishya,
      * bhagwan + log (vector kirdaar) stage par, bolne wale ke upar speech bubble, ant me seekh (moral).
@@ -982,18 +1093,7 @@ PROMPT;
     public function generateStoryKatha(string $topic, string $language = 'hindi', int $count = 0, ?array $source = null, array $recent = []): array
     {
         if (trim($topic) === '' && ! $source) {
-            // Bina topic: AI khud bhagwan ki ek rochak, sachchi (puranik) katha chune — har baar alag bhagwan (random sujhaav),
-            // aane wale tyohaar ka dhyan, aur pichhli videos dohrani nahi
-            $gods = array_keys(array_filter(self::storyCast(), fn ($c) => ($c['type'] ?? '') === 'deity'));
-            $nudge = $gods ? $gods[array_rand($gods)] : 'shiv';
-            $today = now()->format('j F Y');
-            $avoid = $recent ? "\nAlready made (do NOT repeat these stories or their main secret):\n- " . implode("\n- ", array_slice($recent, 0, 40)) : '';
-            $topic = <<<AUTO
-(No topic given — YOU choose.) Pick ONE fascinating, lesser-known but authentic katha or "secret / why" about a Hindu god or goddess that makes viewers curious and emotional,
-from the Puranas, Ramayana, Mahabharata or well-known temple tradition (e.g. why Hanuman ji is offered sindoor, why Ganesh ji has an elephant head, why Shiv ji drank poison, the story behind a festival ritual).
-Today is {$today}: if a festival or holy day is coming within the next 2 weeks, a katha linked to it is a great choice. Otherwise prefer a story about: {$nudge}.
-Pick a topic with a strong "why?" question that people search for.{$avoid}
-AUTO;
+            $topic = $this->autoKathaTopic($recent);
         }
         [$count, $countRule] = $this->toonCount($count, $source, 'scenes');
         $cast = self::storyCast();
@@ -1018,6 +1118,7 @@ Return ONLY one raw JSON object with keys:
 - `theme`: one of {$themes} — colour mood ({$themeHint}).
 - `deity`: the main god/goddess of this katha, one of {$deities}, or "none".
 - `persona`: the narrator voice that best fits this katha's mood (heroic, motherly, sweet, calm…), one of: {$personas}.
+- `image_query`: 12-20 vivid ENGLISH words describing the scenic temple/sacred setting for the opening & cover backdrop (no characters, no text/letters).
 - `characters`: object — for EVERY character key you use in any scene, its on-screen name in the output language (2-3 words), e.g. {"shiv": "महादेव", "boy": "छोटा मोहन", "dadi": "दादी माँ"}.
 - `question_hook`: the BIG curiosity question shown huge on screen in the first seconds, 4-10 words, ends with "?" (e.g. "मंदिर में घंटी क्यों बजाते हैं?", "हनुमान जी को सिंदूर क्यों चढ़ता है?").
 - `hook`: 4-9 words for the thumbnail — a mystery/question that makes people stop scrolling ("इसके पीछे छुपा है बड़ा राज़"), no emoji.
@@ -1039,6 +1140,7 @@ Return ONLY one raw JSON object with keys:
     - `name`: 2-4 words — a short caption of the moment (e.g. "मंदिर की घंटी").
     - `line`: voiceover 16-30 words narrating this scene like a storyteller; may include a short dialogue in quotes.
     - `highlight`: 1-2 important words copied exactly from `line`.
+    - `image_query`: 12-20 vivid ENGLISH words describing ONLY the scenic background environment of this scene (lighting, temple/river/forest/sky backdrop — NO characters, NO text).
     - `effect`: one of {$effects} — background mood of the scene.
 - `moral`: the lesson of the katha in 4-12 words, shown at the end.
 - `outro`: voiceover 14-26 words: the moral in one line + a genuine question to viewers for the comments.
@@ -1094,6 +1196,54 @@ PROMPT;
         return $script;
     }
 
+    /** AI ka JSON → 🎬 AI Cinematic Video script: har drishya ke liye AI painting prompt, camera motion aur seekh. */
+    protected function aiSceneFromRaw(array $raw, int $count, ?array $source): array
+    {
+        if (array_is_list($raw) && isset($raw[0]) && is_array($raw[0])) {
+            $raw = $raw[0];
+        }
+        $script = $this->normalizeToonKatha($raw, $count);
+        $s = fn ($v) => trim(preg_replace('/\s+/u', ' ', (string) (is_array($v) ? implode(' ', $v) : $v)));
+        $rawItems = is_array($raw['items'] ?? null) ? array_values($raw['items']) : [];
+
+        $script['style'] = 'ai_scene';
+        $script['setting'] = 'temple';
+        $script['action'] = 'none';
+        $script['image_query'] = mb_substr($s($raw['image_query'] ?? '') ?: ($script['image_query'] ?: $script['title']), 0, 180);
+        $script['moral'] = mb_substr($s($raw['moral'] ?? ''), 0, 120);
+        $script['question_hook'] = mb_substr($s($raw['question_hook'] ?? ''), 0, 90);
+
+        $last = count($script['items']) - 1;
+        foreach ($script['items'] as $i => &$it) {
+            $r = $rawItems[$i] ?? [];
+            $pts = array_values(array_filter(array_map(fn ($p) => mb_substr($s($p), 0, 60), is_array($r['points'] ?? null) ? $r['points'] : [])));
+            $it['type'] = $i === $last && $s($r['type'] ?? '') === 'upay' && $pts ? 'upay' : 'story';
+            $it['points'] = $it['type'] === 'upay' ? array_slice($pts, 0, 3) : [];
+            $it['image_query'] = mb_substr($s($r['image_query'] ?? '') ?: ($it['image_query'] ?: $script['image_query']), 0, 180);
+            $cam = $s($r['camera'] ?? '');
+            $it['camera'] = in_array($cam, self::AI_SCENE_CAMERAS, true)
+                ? $cam
+                : self::AI_SCENE_CAMERAS[$i % count(self::AI_SCENE_CAMERAS)];
+        }
+        unset($it);
+
+        if ($source) {
+            foreach (['theme', 'image_query'] as $k) {
+                $script[$k] = $source[$k] ?? $script[$k];
+            }
+            foreach ($script['items'] as $i => &$it) {
+                foreach (['image_query', 'camera', 'effect', 'type'] as $k) {
+                    if (isset($source['items'][$i][$k])) {
+                        $it[$k] = $source['items'][$i][$k];
+                    }
+                }
+            }
+            unset($it);
+        }
+
+        return $this->withPersona($script, $raw, $source);
+    }
+
     /** AI ka JSON → Katha script: drishya, kirdaar (sirf jinke chitra hain), bolne wala, seekh. */
     protected function storyFromRaw(array $raw, int $count, ?array $source, array $cast): array
     {
@@ -1108,6 +1258,7 @@ PROMPT;
         $script['style'] = 'story';
         $script['setting'] = 'temple';
         $script['action'] = 'none';
+        $script['image_query'] = mb_substr($s($raw['image_query'] ?? '') ?: $script['image_query'], 0, 180);
         $deity = $s($raw['deity'] ?? '');
         $script['deity'] = in_array($deity, $keys, true) && ($cast[$deity]['type'] ?? '') === 'deity' ? $deity : 'none';
         $script['moral'] = mb_substr($s($raw['moral'] ?? ''), 0, 120);
@@ -1124,6 +1275,7 @@ PROMPT;
             $it['points'] = $it['type'] === 'upay' ? array_slice($pts, 0, 3) : [];
             $scene = $s($r['scene'] ?? '');
             $it['scene'] = in_array($scene, self::STORY_SCENES, true) ? $scene : self::STORY_SCENES[$i % count(self::STORY_SCENES)];
+            $it['image_query'] = mb_substr($s($r['image_query'] ?? '') ?: $it['image_query'], 0, 180);
             $c = array_values(array_unique(array_filter(array_map($s, is_array($r['cast'] ?? null) ? $r['cast'] : preg_split('/[\s,|]+/', (string) ($r['cast'] ?? ''))),
                 fn ($k) => in_array($k, $keys, true))));
             $c = array_slice($c ?: ($prev ?: [$script['deity'] !== 'none' ? $script['deity'] : 'boy']), 0, 3);
@@ -1144,11 +1296,11 @@ PROMPT;
         }
 
         if ($source) {   // anuvaad: dikhne wali cheezein pehli bhasha jaisi
-            foreach (['theme', 'deity'] as $k) {
+            foreach (['theme', 'deity', 'image_query'] as $k) {
                 $script[$k] = $source[$k] ?? $script[$k];
             }
             foreach ($script['items'] as $i => &$it) {
-                foreach (['scene', 'cast', 'speaker', 'action', 'effect', 'type'] as $k) {
+                foreach (['scene', 'cast', 'speaker', 'action', 'effect', 'type', 'image_query'] as $k) {
                     if (isset($source['items'][$i][$k])) {
                         $it[$k] = $source['items'][$i][$k];
                     }

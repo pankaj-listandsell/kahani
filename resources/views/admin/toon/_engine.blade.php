@@ -736,20 +736,44 @@ window.ToonEngine = (function () {
         }
         const lh = size * SUB.lh, top = Y.sub - ((lines.length - 1) * lh) / 2;
         ctx.save();
-        ctx.globalAlpha *= fade;
         ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
         ctx.font = K.font(size);
-        ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3;
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = 'rgba(0,0,0,0.88)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3;
         const space = ctx.measureText(' ').width;
+        const yOff = (1 - fade) * 10;
+
+        // Subtle translucent backdrop pill behind subtitle block
+        const maxLineW = Math.max(...lines.map(ln => ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0)), 120);
+        ctx.save();
+        ctx.globalAlpha = fade * 0.48;
+        ctx.fillStyle = '#08050d';
+        ctx.beginPath();
+        ctx.roundRect((W - maxLineW) / 2 - 26, top - lh / 2 - 8 + yOff, maxLineW + 52, lines.length * lh + 16, 22);
+        ctx.fill();
+        ctx.restore();
+
         lines.forEach((ln, li) => {
             const lw = ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0);
             let x = (W - lw) / 2;
+            const cy = top + li * lh + yOff;
             ln.forEach(i => {
-                const gold = hl.has(bare(words[i]));
-                ctx.globalAlpha = fade * (i <= cur ? 1 : 0.5);
-                ctx.fillStyle = gold ? '#ffc94a' : '#ffffff';
-                ctx.fillText(words[i], x, top + li * lh + (1 - fade) * 10);
-                x += ctx.measureText(words[i]).width + space;
+                const w = words[i];
+                const ww = ctx.measureText(w).width;
+                const active = i === cur;
+                const gold = active || hl.has(bare(w));
+                const scale = active ? 1.09 : 1;
+                ctx.save();
+                ctx.globalAlpha = fade * (i <= cur ? 1 : 0.62);
+                ctx.translate(x + ww / 2, cy);
+                if (scale !== 1) ctx.scale(scale, scale);
+                ctx.strokeStyle = 'rgba(12,6,4,0.92)';
+                ctx.lineWidth = Math.max(5, Math.round(size / 9));
+                ctx.strokeText(w, -ww / 2, 0);
+                ctx.fillStyle = gold ? '#ffd24c' : '#ffffff';
+                ctx.fillText(w, -ww / 2, 0);
+                ctx.restore();
+                x += ww + space;
             });
         });
         ctx.restore();
@@ -1396,6 +1420,11 @@ window.ToonEngine = (function () {
     if (window.ToonStoryFactory) {
         STYLES.story = window.ToonStoryFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,
             effect, mandala, GOLD, background, kahaniBg: STYLES.kahani ? STYLES.kahani.bg : null });
+    }
+    // 🎬 AI Cinematic Video (har drishya AI painting + Ken Burns motion + crossfade) — alag file (_ai_scene)
+    if (window.ToonAiSceneFactory) {
+        STYLES.ai_scene = window.ToonAiSceneFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,
+            effect, mandala, GOLD, imgReady, background });
     }
     // 🎨 Designer styles (✨ Divya Mandala, 🟧 Bold Poster) — alag file (_designer)
     if (window.ToonDesignFactory) {

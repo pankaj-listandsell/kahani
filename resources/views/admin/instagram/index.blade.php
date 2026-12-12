@@ -488,7 +488,7 @@
                                                             </span>
                                                         @endif
                                                     @else
-                                                        <img src="{{ asset('storage/' . $card->image_path) }}" class="h-28 w-28 object-cover rounded-lg border border-slate-200" alt="">
+                                                        @include('admin.partials._card_thumb', ['card' => $card])
                                                         <div class="flex gap-1 mt-1 justify-center">
                                                             <form method="POST" action="{{ route('admin.instagram.card.post', $card) }}" class="ig-form">
                                                                 @csrf

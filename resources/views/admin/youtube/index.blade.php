@@ -381,7 +381,7 @@
                                                             <span class="block text-[10px] text-slate-400 leading-tight">🕒 {{ $card->yt_posted_at->format('d M, h:i A') }}</span>
                                                         @endif
                                                     @else
-                                                        <img src="{{ asset('storage/' . $card->image_path) }}" class="h-28 w-28 object-cover rounded-lg border border-slate-200" alt="">
+                                                        @include('admin.partials._card_thumb', ['card' => $card])
                                                         @unless ($isRashiShort) {{-- Rashifal Short me ek card = video ka ek frame; upload upar wale button se --}}
                                                             <form method="POST" action="{{ route('admin.youtube.card.short', $card) }}" class="yt-form mt-1">
                                                                 @csrf

@@ -251,7 +251,7 @@
                                                             <span class="block text-[10px] text-slate-400 leading-tight">🕒 {{ $card->fb_posted_at->format('d M, h:i A') }}</span>
                                                         @endif
                                                     @else
-                                                        <img src="{{ asset('storage/' . $card->image_path) }}" class="h-28 w-28 object-cover rounded-lg border border-slate-200" alt="">
+                                                        @include('admin.partials._card_thumb', ['card' => $card])
                                                         <div class="flex gap-1 mt-1 justify-center">
                                                             <form method="POST" action="{{ route('admin.facebook.card.photo', $card) }}" class="fb-form">
                                                                 @csrf

@@ -119,7 +119,11 @@ trait BuildsVoiceReels
     protected function silences(string $wavAbs): array
     {
         $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
-        $res = Process::timeout(120)->run([$ffmpeg, '-hide_banner', '-i', $wavAbs, '-af', 'silencedetect=noise=-35dB:d=0.12', '-f', 'null', '-']);
+        try {
+            $res = Process::timeout(120)->run([$ffmpeg, '-hide_banner', '-i', $wavAbs, '-af', 'silencedetect=noise=-35dB:d=0.12', '-f', 'null', '-']);
+        } catch (\Throwable) {
+            return []; // pause na mile to bhi chalega — segmentStarts akshar-gintee ka andaaza le lega
+        }
         $log = $res->errorOutput() . $res->output();
 
         preg_match_all('/silence_start: ([\d.]+)/', $log, $s);
@@ -168,10 +172,38 @@ trait BuildsVoiceReels
         ]);
 
         Storage::disk('public')->makeDirectory('cards');
-        $res = Process::timeout(900)->run($cmd);
+        $res = $this->runFfmpeg($cmd);
         if (! $res->successful() || ! is_file($outAbs) || filesize($outAbs) < 10000) {
             // ffmpeg ki asli wajah aakhri lines me hoti hai (shuru me sirf version/config)
             throw new \RuntimeException('Video jodne me dikkat (ffmpeg): ' . mb_substr(trim($res->errorOutput()), -400));
+        }
+    }
+
+    /**
+     * Bhaari ffmpeg encode — ek waqt me sirf ek (saare studios milakar). Kai rashi/video ek saath
+     * banane par kai ffmpeg chalte the, memory khatam hoti thi aur OS unhe maar deta tha
+     * ("The process has been signaled with signal 9"). Ab baaki line me intezaar karte hain,
+     * aur agar phir bhi koi maara jaaye to thodi der baad ek baar dobara.
+     */
+    protected function runFfmpeg(array $cmd, int $timeout = 900): \Illuminate\Contracts\Process\ProcessResult
+    {
+        $run = function () use ($cmd, $timeout) {
+            for ($try = 1; ; $try++) {
+                try {
+                    return Process::timeout($timeout)->run($cmd);
+                } catch (\Symfony\Component\Process\Exception\ProcessSignaledException $e) {
+                    if ($try >= 2) {
+                        throw new \RuntimeException('Server ki memory kam pad gayi — video encode beech me ruk gaya (signal ' . $e->getSignal() . '). Thodi der baad "Video banao" dobara dabao.', 0, $e);
+                    }
+                    sleep(5);
+                }
+            }
+        };
+
+        try {
+            return \Illuminate\Support\Facades\Cache::lock('ffmpeg-reel-encode', $timeout + 60)->block(600, $run);
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            throw new \RuntimeException('Doosri video abhi encode ho rahi hai — 1-2 minute baad dobara try karo.');
         }
     }
 
@@ -267,7 +299,7 @@ trait BuildsVoiceReels
         ]);
 
         Storage::disk('public')->makeDirectory('cards');
-        $res = Process::timeout(900)->run($cmd);
+        $res = $this->runFfmpeg($cmd);
         if (! $res->successful() || ! is_file($outAbs) || filesize($outAbs) < 10000) {
             throw new \RuntimeException('Video jodne me dikkat (ffmpeg): ' . mb_substr(trim($res->errorOutput()), -400));
         }

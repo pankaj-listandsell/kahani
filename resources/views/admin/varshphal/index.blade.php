@@ -371,9 +371,18 @@
     }
 
     // ---------- Voice → video → save ----------
-    async function makeVideo(it) {
-        if (it._making) return;
-        it._making = true;
+    // Ek waqt me ek hi video: kai ek saath banne se server ka ffmpeg memory khatam karke maara jaata tha (signal 9)
+    let videoQueue = Promise.resolve();
+    function makeVideo(it) {
+        if (it._making) return it._making;
+        it._status('⏳ Line me hai — pichhli video poori hote hi shuru hogi…');
+        const job = videoQueue.then(() => makeVideoNow(it));
+        videoQueue = job.catch(() => {});
+        it._making = job.finally(() => { it._making = null; });
+        return it._making;
+    }
+
+    async function makeVideoNow(it) {
         it._player?.stop();
         try {
             if (!it.voice) {
@@ -404,8 +413,6 @@
         } catch (e) {
             it._status('⚠️ ' + e.message);
             throw e;
-        } finally {
-            it._making = false;
         }
     }
 
