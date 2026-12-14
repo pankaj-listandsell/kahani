@@ -73,8 +73,8 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎬 Kya banana hai</label>
                 <select id="outputMode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium">
-                    <option value="card" selected>🖼 Sirf Card</option>
-                    <option value="video">🎬 Animated Video</option>
+                    <option value="video" selected>🎬 Animated Video (Recommended)</option>
+                    <option value="card">🖼 Sirf Card</option>
                     <option value="both">🖼 + 🎬 Dono (alag-alag)</option>
                 </select>
             </div>
@@ -189,9 +189,9 @@
     const cat = window.MultiCategory(el('category'));
 
     const I18N = {
-        gujarati: { q: 'પ્રશ્ન:', a: 'જવાબ:', s: 'સમાધાન:', brand: 'દિલની વાત', digits: '૦૧૨૩૪૫૬૭૮૯' },
-        hindi:    { q: 'प्रश्न:', a: 'जवाब:', s: 'समाधान:', brand: 'दिल की बात', digits: '०१२३४५६७८९' },
-        hinglish: { q: 'Sawaal:', a: 'Jawab:', s: 'Samadhan:', brand: 'Dil Ki Baat', digits: '0123456789' },
+        gujarati: { q: 'પ્રશ્ન:', a: 'જવાબ:', s: 'સમાધાન:', brand: 'દિલની વાત', followNote: '💬 તમારો જવાબ કોમેન્ટ કરો · રોજ નવી સલાહ માટે ફોલો કરો ❤️', digits: '૦૧૨૩૪૫૬૭૮૯' },
+        hindi:    { q: 'प्रश्न:', a: 'जवाब:', s: 'समाधान:', brand: 'दिल की बात', followNote: '💬 अपनी राय कमेंट में लिखें · रोज़ नई सलाह के लिए फॉलो करें ❤️', digits: '०१२३४५६७८९' },
+        hinglish: { q: 'Sawaal:', a: 'Jawab:', s: 'Samadhan:', brand: 'Dil Ki Baat', followNote: '💬 Apni ray comment karein · Roz nayi salah ke liye Follow karein ❤️', digits: '0123456789' },
     };
     const tr = () => I18N[itemsLang] || I18N.gujarati;
     const num = n => String(n).replace(/\d/g, d => tr().digits[d]);
@@ -470,6 +470,7 @@
             sol.length ? solSegs : null,
             item.takeaway ? [{ t: brandName() + ': ' + K.str(item.takeaway), b: true }] : null,
             item.cta_question ? [{ t: '(' + K.str(item.cta_question) + ')', b: true }] : null,
+            [{ t: L.followNote, b: true }],
         ].filter(Boolean);
 
         // Body box me fit hone tak font chhota karo

@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Concerns\BuildsVoiceReels;
 use App\Http\Controllers\Controller;
 use App\Models\PartCard;
 use App\Models\Story;
+use App\Services\ExplainerReelAiService;
+use App\Services\GeminiTtsService;
+use App\Services\ImageService;
+use App\Services\ReelMusic;
 use App\Support\PrebuiltReel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Process;
@@ -12,12 +17,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * 🎞️ Admin Video Vault — sirf Admin ke liye private reel gallery.
+ * 🎞️ Admin Video Vault — sirf Admin ke liye private reel gallery + AI Viral Explainer Builder.
  * Koi bhi custom/AI video yahan store hoti hai: 1-click MP4/Cover download,
- * Caption aur Hashtags copy, ya nayi custom reel upload. Regular users ko nahi dikhta.
+ * Caption aur Hashtags copy, ya nayi custom reel upload/generate. Regular users ko nahi dikhta.
  */
 class CustomReelController extends Controller
 {
+    use BuildsVoiceReels;
+
     public const TYPE = 'custom_reel';
 
     public function index()
@@ -92,6 +99,115 @@ class CustomReelController extends Controller
         );
 
         return redirect()->route('admin.custom_reels.index')->with('success', "Video \"{$data['title']}\" Vault me save ho gayi (#{$card->id}).");
+    }
+
+    /** ✨ Viral Explainer Script + Beat Visuals AI se generate karo (in-app builder). */
+    public function generate(Request $request, ExplainerReelAiService $ai)
+    {
+        $data = $request->validate([
+            'topic'    => ['required', 'string', 'max:250'],
+            'language' => ['nullable', 'in:hindi,gujarati'],
+            'palette'  => ['nullable', 'in:' . implode(',', ExplainerReelAiService::PALETTES)],
+            'beats'    => ['nullable', 'integer', 'between:5,10'],
+        ]);
+        @set_time_limit(240);
+
+        try {
+            $script = $ai->generate(
+                $data['topic'],
+                $data['language'] ?? 'hindi',
+                $data['palette'] ?? 'royal',
+                (int) ($data['beats'] ?? 7),
+            );
+
+            return response()->json(['ok' => true, 'script' => $script]);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /** 🎙 Narration WAV + beat pause alignment (BuildsVoiceReels trait). */
+    public function voice(Request $request, GeminiTtsService $tts)
+    {
+        return $this->narrate($request, $tts, 'katha');
+    }
+
+    /** 🎬 Browser Canvas Video + TTS + BGM + Whoosh SFX → Reels MP4 + Cover JPG → Vault save. */
+    public function build(Request $request, ImageService $images)
+    {
+        $data = $request->validate([
+            'video'    => ['required', 'file', 'max:204800'],
+            'cover'    => ['required', 'string', 'max:8000000'],
+            'duration' => ['required', 'numeric', 'between:4,180'],
+            'audio'    => ['nullable', 'string', 'regex:#^tts/[a-f0-9]{40}\.wav$#'],
+            'audio_at' => ['nullable', 'numeric', 'between:0,10'],
+            'whooshes' => ['nullable', 'array', 'max:20'],
+            'whooshes.*' => ['numeric', 'between:0,180'],
+            'title'    => ['required', 'string', 'max:180'],
+            'caption'  => ['nullable', 'string', 'max:2000'],
+            'hashtags' => ['nullable', 'string', 'max:1000'],
+        ]);
+        @set_time_limit(900);
+
+        $disk = Storage::disk('public');
+        if (! empty($data['audio']) && ! $disk->exists($data['audio'])) {
+            return response()->json(['ok' => false, 'error' => 'Awaaz ki file nahi mili — dobara build karein.'], 422);
+        }
+        $cover = $this->decodeDataUrl($data['cover']);
+        if (! $cover) {
+            return response()->json(['ok' => false, 'error' => 'Cover image sahi nahi.'], 422);
+        }
+
+        $disk->makeDirectory('cards');
+        $base = PrebuiltReel::PREFIX . 'custom-' . Str::uuid();
+        $mp4 = $base . '.mp4';
+        $jpg = $base . '.jpg';
+        $userId = auth()->id();
+
+        try {
+            $tracks = empty($data['audio']) ? [] : [[
+                'path' => $disk->path($data['audio']),
+                'at'   => (float) ($data['audio_at'] ?? 0.9),
+                'gain' => 1.0,
+                'voice'=> true,
+            ]];
+            $synth = [];
+            foreach (array_slice((array) ($data['whooshes'] ?? []), 0, 8) as $at) {
+                $synth[] = ['kind' => 'whoosh', 'at' => (float) $at];
+            }
+
+            $this->muxTimeline(
+                $request->file('video')->getRealPath(),
+                $disk->path($mp4),
+                (float) $data['duration'],
+                $tracks,
+                $synth,
+                ReelMusic::path($userId, 'ig_reel_music'),
+                0.24
+            );
+
+            $images->saveVideoFrameCover($jpg, $mp4, $cover['binary'], 1.0);
+
+            $card = $this->createVaultCard(
+                userId: $userId,
+                title: $data['title'],
+                coverPath: $jpg,
+                caption: $data['caption'] ?? '',
+                hashtags: $data['hashtags'] ?? '',
+                notes: 'In-App Viral Explainer Studio',
+            );
+
+            return response()->json([
+                'ok'        => true,
+                'card'      => $card->id,
+                'video_url' => asset('storage/' . $mp4) . '?v=' . time(),
+                'cover_url' => asset('storage/' . $jpg) . '?v=' . time(),
+            ]);
+        } catch (\Throwable $e) {
+            $disk->delete([$mp4, $jpg]);
+
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
+        }
     }
 
     public function update(Request $request, PartCard $card)

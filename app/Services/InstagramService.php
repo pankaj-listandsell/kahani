@@ -286,6 +286,81 @@ class InstagramService
         }
     }
 
+    /**
+     * Multi-slide Saveable Dharma Carousel (2-10 JPEG slides) ko Instagram CAROUSEL post ke roop me publish karo.
+     *
+     * @param  list<string>  $slidePaths  Storage::disk('public') relative paths
+     */
+    public function postCarousel(PartCard $card, array $slidePaths, ?string $caption = null): string
+    {
+        $this->forUser($card->part?->story?->user_id);
+
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Instagram is not configured. Fill the settings first.');
+        }
+        if (count($slidePaths) < 2 || count($slidePaths) > 10) {
+            throw new \InvalidArgumentException('Instagram Carousel ke liye 2 se 10 slides zaroori hain.');
+        }
+
+        $card->claimFor('ig');
+
+        try {
+            $caption ??= $this->buildCaption($card);
+            $disk = Storage::disk('public');
+            $childIds = [];
+
+            foreach ($slidePaths as $relPath) {
+                if (! $disk->exists($relPath)) {
+                    throw new \RuntimeException("Carousel slide file nahi mili: {$relPath}");
+                }
+                $jpeg = $this->ensureCoverJpeg($relPath);
+                $url = $this->publicMediaUrl($jpeg) ?? $this->uploadToTempHost($disk->path($jpeg));
+                if (! $url) {
+                    throw new \RuntimeException('Could not upload carousel slide to public host.');
+                }
+
+                $child = Http::asForm()->post($this->apiBase() . '/' . $this->nodeId() . '/media', [
+                    'image_url'        => $url,
+                    'is_carousel_item' => 'true',
+                    'access_token'     => $this->token(),
+                ]);
+                if (! $child->successful() || ! $child->json('id')) {
+                    throw new \RuntimeException($child->json('error.message') ?? 'Carousel slide container create failed.');
+                }
+                $childIds[] = $child->json('id');
+            }
+
+            $params = [
+                'media_type'   => 'CAROUSEL',
+                'children'     => implode(',', $childIds),
+                'caption'      => $caption,
+                'access_token' => $this->token(),
+            ];
+            if ($collab = $this->setting('ig_collaborators')) {
+                $usernames = array_values(array_filter(array_map('trim', explode(',', $collab))));
+                if (! empty($usernames)) {
+                    $params['collaborators'] = json_encode($usernames);
+                }
+            }
+
+            $parent = Http::asForm()->post($this->apiBase() . '/' . $this->nodeId() . '/media', $params);
+            if (! $parent->successful() || ! $parent->json('id')) {
+                throw new \RuntimeException($parent->json('error.message') ?? 'Carousel parent container create failed.');
+            }
+
+            $parentId = (string) $parent->json('id');
+            $this->waitUntilFinished($parentId);
+            $mediaId = $this->publishContainer($parentId);
+            $this->markPosted($card, $mediaId);
+
+            return $mediaId;
+        } catch (\Throwable $e) {
+            Log::error('IG carousel post failed', ['card' => $card->id, 'error' => $e->getMessage()]);
+            $this->markFailed($card, $e->getMessage());
+            throw $e;
+        }
+    }
+
     /* ===================================================================
      |  REEL (VIDEO) POST
      * =================================================================== */
@@ -941,8 +1016,16 @@ class InstagramService
      */
     protected function voiceFor(PartCard $card): ?array
     {
-        if ($this->ttsMode() === 'music' || blank($card->text)) {
+        if (blank($card->text)) {
             return null;
+        }
+
+        // ReelMusic OFF hone par 'music' mode me silent reel na jaaye — Salah cards ko AI voice do
+        if ($this->ttsMode() === 'music') {
+            $hasMusic = ReelMusic::path($this->settingsUserId, 'ig_reel_music') !== null;
+            if ($hasMusic || $card->part?->story?->type !== 'salah') {
+                return null;
+            }
         }
 
         $uid = $this->settingsUserId ?? $card->part?->story?->user_id;

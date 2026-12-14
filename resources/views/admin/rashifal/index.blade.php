@@ -2676,7 +2676,8 @@
             rating: ratingOf(item),
             scores: { love: scorePct(item, 'love_score'), career: scorePct(item, 'career_score'), health: scorePct(item, 'health_score') },
             num, colorHex: colorHex(item.lucky_color), moon: ms === 'in' ? C.moonIn : (ms === '8' ? C.moon8 : ''),
-            cta: L.cta, follow: C.follow, note: C.note,
+            // Aakhri screen: box me apna message ho to wahi, warna kuldevi wala ("kuldevi nu naam comment karo")
+            cta: (el('ctaText')?.value || '').trim() ? ctaMessage() : ((C.ctaDays || [])[5] || L.cta), follow: C.follow, note: C.note,
             lang: itemsLang, devta: devtaInfo(),
         };
     }

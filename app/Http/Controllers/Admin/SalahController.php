@@ -148,8 +148,8 @@ class SalahController extends Controller
                 'category' => $data['category'] ?? null,
                 'language' => $data['language'] ?? 'gujarati',
                 'status'   => 'published',
-                // card: Reel Audio pehle se "Music only" (page par badal sakte ho); video me awaaz pehle se judi hai
-                'tts_mode' => $isVideo ? 'voice' : 'music',
+                // Salah hamesha AI voice ke saath (taaki bina music kabhi chup reel na jaaye)
+                'tts_mode' => ($isVideo || $this->type === 'salah') ? 'voice' : 'music',
                 'platforms' => $this->defaultPlatforms,
             ]);
             // Group ho to har kahani = alag part (body "series:N") — auto-post uske bhaag kram me bhejta hai.
@@ -178,8 +178,17 @@ class SalahController extends Controller
                 $path = 'cards/' . Str::uuid() . '.' . $decoded['ext'];
                 Storage::disk('public')->put($path, $decoded['binary']);
 
+                $rawCap = trim((string) ($cardItem['caption'] ?? ''));
+                if ($this->type === 'salah' && $rawCap !== '' && ! preg_match('/follow|ફોલો|फ़ॉलो/ui', $rawCap)) {
+                    $followLine = match ($data['language'] ?? 'gujarati') {
+                        'hindi'    => '💬 अपनी राय कमेंट में लिखें 👇 • रोज़ ऐसी सलाह के लिए फॉलो करें ❤️',
+                        'hinglish' => '💬 Apni salah comment me likhein 👇 • Roz nayi salah ke liye Follow karein ❤️',
+                        default    => '💬 તમારો અભિપ્રાય કોમેન્ટમાં લખો 👇 • રોજ આવી સલાહ માટે ફોલો કરો ❤️',
+                    };
+                    $rawCap .= "\n\n" . $followLine;
+                }
                 $tags = trim((string) ($cardItem['hashtags'] ?? ''));
-                $caption = trim(($cardItem['caption'] ?? '') . ($tags !== '' ? "\n\n" . $tags : ''));
+                $caption = trim($rawCap . ($tags !== '' ? "\n\n" . $tags : ''));
 
                 $card = $partFor($cardItem)->cards()->create([
                     'sort_order' => $cardItem['order'],
@@ -246,13 +255,11 @@ class SalahController extends Controller
             } else {
                 $this->muxTimeline($video, $disk->path($mp4), (float) $data['duration'], []); // awaaz nahi bani — chup video
             }
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                (string) ($story->title ?: $this->type),
-                (string) $card->text,
-                $story->user_id,
+                $mp4,
                 $cover['binary'],
-                $this->type,
+                1.0,
             );
 
             $old = $card->image_path;

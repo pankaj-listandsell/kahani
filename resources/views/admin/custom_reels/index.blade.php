@@ -11,10 +11,114 @@
                 <h1 class="text-2xl font-bold">Admin Video Vault ({{ $reels->count() }})</h1>
                 <p class="text-indigo-200 text-sm mt-1">Yahan sirf Admin ko dikhne wali ready Reels save hoti hain — 1-click me MP4 video aur Cover download karein, aur Caption + Hashtags copy karke Instagram par post karein.</p>
             </div>
-            <button type="button" onclick="document.getElementById('uploadBox').classList.toggle('hidden')"
-                    class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-5 py-2.5 rounded-xl shadow transition shrink-0">
-                ➕ Nayi Video Upload Karein
-            </button>
+            <div class="flex flex-wrap gap-2 shrink-0">
+                <button type="button" onclick="document.getElementById('builderBox').classList.toggle('hidden')"
+                        class="bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
+                    ✨ Viral Explainer Studio
+                </button>
+                <button type="button" onclick="document.getElementById('uploadBox').classList.toggle('hidden')"
+                        class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
+                    ➕ Video Upload
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ✨ In-App Viral Explainer Reel Builder --}}
+    <div id="builderBox" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+                <h2 class="font-bold text-slate-800 text-base">✨ AI Viral Explainer Reel Builder</h2>
+                <p class="text-xs text-slate-500">Koi bhi Sanatan / Jyotish vishay likhein → AI beat-by-beat script, 2D animated canvas + Hindi awaaz + Cover JPG seedha Vault me banegi.</p>
+            </div>
+            <span id="exStatus" class="hidden text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
+        </div>
+
+        <div class="flex flex-wrap gap-2 text-xs">
+            @foreach ([
+                'शिवलिंग पर भूलकर भी न चढ़ाएं ये 5 चीज़ें + सही विकल्प',
+                'विनायक चतुर्थी पर चाँद क्यों नहीं देखना चाहिए और 3 शुभ उपाय',
+                '12 राशियाँ, उनके स्वामी ग्रह, शुभ दिन और आराध्य भगवान',
+                'एकादशी व्रत के 5 अचूक नियम और पारण विधि',
+                '12 ज्योतिर्लिंगों के पावन नाम, स्थान और महिमा',
+            ] as $preset)
+                <button type="button" class="ex-preset px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
+                        data-topic="{{ $preset }}">{{ Str::limit($preset, 46) }}</button>
+            @endforeach
+        </div>
+
+        <div class="grid sm:grid-cols-12 gap-3 text-xs items-end">
+            <div class="sm:col-span-5">
+                <label class="block font-bold text-slate-700 mb-1">📌 Topic / Vishay *</label>
+                <input id="exTopic" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="jaise: Pradosh Vrat me Shiv ji ko kya arpit karein...">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">🌐 Bhasha</label>
+                <select id="exLang" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
+                    <option value="hindi">हिंदी (Hindi)</option>
+                    <option value="gujarati">ગુજરાતી (Gujarati)</option>
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">🎨 Theme</label>
+                <select id="exPalette" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
+                    <option value="royal">Royal Indigo</option>
+                    <option value="crimson">Temple Crimson</option>
+                    <option value="emerald">Emerald Vrat</option>
+                    <option value="kailash">Midnight Kailash</option>
+                    <option value="amber">Vedic Amber</option>
+                </select>
+            </div>
+            <div class="sm:col-span-1">
+                <label class="block font-bold text-slate-700 mb-1">🎞 Beats</label>
+                <select id="exBeats" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
+                    <option value="5">5</option>
+                    <option value="7" selected>7</option>
+                    <option value="9">9</option>
+                    <option value="10">10</option>
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <button id="exGenBtn" type="button" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-4 py-2 rounded-lg text-sm shadow">
+                    ✨ Script Banao
+                </button>
+            </div>
+        </div>
+
+        <div id="exWorkspace" class="hidden grid lg:grid-cols-12 gap-5 pt-3 border-t border-slate-100">
+            <div class="lg:col-span-4 space-y-3">
+                <canvas id="exCanvas" width="540" height="960" class="w-full aspect-[9/16] rounded-xl bg-slate-950 border border-slate-300 shadow"></canvas>
+                <div class="flex gap-2">
+                    <button id="exPreviewBtn" type="button" class="flex-1 text-xs font-bold border border-indigo-300 text-indigo-800 hover:bg-indigo-50 py-2.5 rounded-lg">▶ Preview</button>
+                    <button id="exBuildBtn" type="button" class="flex-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg shadow">🎬 Build & Save to Vault</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <label class="block font-semibold text-slate-600">🎙 Persona
+                        <select id="exPersona" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs">
+                            @foreach (\App\Services\GeminiTtsService::PERSONAS as $pk => $pInfo)
+                                <option value="{{ $pk }}" {{ $pk === 'kathavachak' ? 'selected' : '' }}>{{ $pInfo[2] }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="block font-semibold text-slate-600">🔊 Audio
+                        <select id="exVoiceOn" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs">
+                            <option value="1" selected>AI Awaaz + BGM</option>
+                            <option value="0">Music Only</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <div class="lg:col-span-8 space-y-3 text-xs">
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <label class="block font-bold text-slate-700">📌 Title <input id="exTitle" type="text" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-normal"></label>
+                    <label class="block font-bold text-slate-700">🖼 Cover Title <input id="exCoverTitle" type="text" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-normal"></label>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <label class="block font-bold text-slate-700">✍️ Instagram Caption <textarea id="exCaption" rows="3" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-normal"></textarea></label>
+                    <label class="block font-bold text-slate-700">#️⃣ Hashtags <textarea id="exHashtags" rows="3" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-normal"></textarea></label>
+                </div>
+                <div id="exBeatsList" class="max-h-96 overflow-y-auto space-y-2 pr-1"></div>
+            </div>
         </div>
     </div>
 
@@ -178,6 +282,10 @@
 </div>
 
 @push('scripts')
+@include('admin.partials._reel_deities')
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.partials._reel_encoder')
+@include('admin.custom_reels._explainer_engine')
 <script>
 document.querySelectorAll('.copy-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -197,6 +305,188 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
         setTimeout(() => { btn.textContent = orig; }, 1600);
     });
 });
+
+(function () {
+    const CSRF = document.querySelector('meta[name=csrf-token]').content;
+    const GEN_URL = @json(route('admin.custom_reels.generate'));
+    const VOICE_URL = @json(route('admin.custom_reels.voice'));
+    const BUILD_URL = @json(route('admin.custom_reels.build'));
+    const DEITIES = @json(\App\Services\ExplainerReelAiService::DEITIES);
+    const PROPS = @json(\App\Services\ExplainerReelAiService::PROPS);
+    const el = id => document.getElementById(id);
+    const E = window.ExplainerEngine, R = window.ReelEncoder;
+    let cur = null, voiceCache = null, player = null;
+
+    const status = (msg, err = false) => {
+        const box = el('exStatus');
+        box.classList.toggle('hidden', !msg);
+        box.textContent = msg || '';
+        box.className = err
+            ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-200'
+            : 'text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200';
+    };
+
+    const redrawCover = async () => {
+        if (!cur) return;
+        await E.preloadDeities(cur);
+        const cv = el('exCanvas'), c = cv.getContext('2d');
+        const img = new Image();
+        img.onload = () => { c.clearRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height); };
+        img.src = E.coverDataUrl(cur);
+    };
+
+    const renderBeatsEditor = () => {
+        const wrap = el('exBeatsList');
+        wrap.innerHTML = '';
+        (cur.beats || []).forEach((b, idx) => {
+            const d = document.createElement('div');
+            d.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5';
+            d.innerHTML = `<div class="flex items-center justify-between gap-2 font-bold text-slate-700"><span>Beat ${idx + 1}</span>
+                <div class="flex gap-1.5">
+                    <select class="b-deity rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white"></select>
+                    <select class="b-prop rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white"></select>
+                    <select class="b-alert rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
+                        <option value="none">Normal</option><option value="forbidden">❌ Cross</option><option value="check">✓ Check</option>
+                    </select>
+                </div></div>
+                <div class="grid sm:grid-cols-3 gap-1.5">
+                    <input class="b-badge rounded border border-slate-300 px-2 py-1 text-[11px]" placeholder="Badge">
+                    <input class="b-line1 rounded border border-slate-300 px-2 py-1 text-[11px]" placeholder="Headline 1">
+                    <input class="b-line2 rounded border border-slate-300 px-2 py-1 text-[11px]" placeholder="Headline 2">
+                </div>
+                <textarea rows="2" class="b-say w-full rounded border border-slate-300 px-2 py-1 text-[11px]" placeholder="Voiceover narration"></textarea>`;
+            DEITIES.forEach(k => d.querySelector('.b-deity').add(new Option('Deity: ' + k, k)));
+            PROPS.forEach(k => d.querySelector('.b-prop').add(new Option('Prop: ' + k, k)));
+            d.querySelector('.b-deity').value = b.deity || 'none';
+            d.querySelector('.b-prop').value = b.prop || 'lotus';
+            d.querySelector('.b-alert').value = b.alert || 'none';
+            d.querySelector('.b-badge').value = b.badge || '';
+            d.querySelector('.b-line1').value = b.line1 || '';
+            d.querySelector('.b-line2').value = b.line2 || '';
+            d.querySelector('.b-say').value = b.say || '';
+
+            const sync = () => {
+                b.deity = d.querySelector('.b-deity').value;
+                b.prop = d.querySelector('.b-prop').value;
+                b.alert = d.querySelector('.b-alert').value;
+                b.badge = d.querySelector('.b-badge').value;
+                b.line1 = d.querySelector('.b-line1').value;
+                b.line2 = d.querySelector('.b-line2').value;
+                b.say = d.querySelector('.b-say').value;
+                voiceCache = null;
+                redrawCover();
+            };
+            d.querySelectorAll('input,textarea,select').forEach(inp => inp.addEventListener('input', sync));
+            wrap.appendChild(d);
+        });
+    };
+
+    document.querySelectorAll('.ex-preset').forEach(btn => {
+        btn.addEventListener('click', () => { el('exTopic').value = btn.dataset.topic; });
+    });
+
+    el('exPalette').addEventListener('change', () => { if (cur) { cur.palette = el('exPalette').value; redrawCover(); } });
+    el('exTitle').addEventListener('input', () => { if (cur) cur.title = el('exTitle').value; });
+    el('exCoverTitle').addEventListener('input', () => { if (cur) { cur.cover_title = el('exCoverTitle').value; redrawCover(); } });
+    el('exCaption').addEventListener('input', () => { if (cur) cur.caption = el('exCaption').value; });
+    el('exHashtags').addEventListener('input', () => { if (cur) cur.hashtags = el('exHashtags').value; });
+
+    el('exGenBtn').addEventListener('click', async () => {
+        const topic = el('exTopic').value.trim();
+        if (!topic) return alert('Pehle topic likhein!');
+        el('exGenBtn').disabled = true;
+        status('✨ AI Explainer script ban rahi hai...');
+        try {
+            const res = await fetch(GEN_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                body: JSON.stringify({
+                    topic, language: el('exLang').value, palette: el('exPalette').value, beats: parseInt(el('exBeats').value, 10),
+                }),
+            });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || 'Failed');
+            cur = data.script; voiceCache = null;
+            el('exTitle').value = cur.title;
+            el('exCoverTitle').value = cur.cover_title;
+            el('exCaption').value = cur.caption;
+            el('exHashtags').value = cur.hashtags;
+            el('exWorkspace').classList.remove('hidden');
+            renderBeatsEditor();
+            await redrawCover();
+            status('✅ Script ready! Preview ya Build karein.');
+        } catch (e) {
+            status('❌ ' + e.message, true);
+        } finally {
+            el('exGenBtn').disabled = false;
+        }
+    });
+
+    el('exPreviewBtn').addEventListener('click', async () => {
+        if (!cur) return;
+        if (player) { player.stop(); return; }
+        await E.preloadDeities(cur);
+        const tl = E.timeline(cur, voiceCache);
+        el('exPreviewBtn').textContent = '■ Stop';
+        player = R.play({
+            canvas: el('exCanvas'),
+            total: tl.total,
+            sounds: voiceCache ? [{ url: voiceCache.url, at: tl.voiceAt }] : [],
+            draw: (ctx, t) => E.frame(ctx, cur, tl, t),
+            onEnd: () => { player = null; el('exPreviewBtn').textContent = '▶ Preview'; redrawCover(); },
+        });
+    });
+
+    el('exBuildBtn').addEventListener('click', async () => {
+        if (!cur) return;
+        if (player) player.stop();
+        el('exBuildBtn').disabled = true;
+        try {
+            await E.preloadDeities(cur);
+            if (el('exVoiceOn').value === '1' && !voiceCache) {
+                status('🎙 Hindi voiceover generate ho raha hai...');
+                const vr = await fetch(VOICE_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                    body: JSON.stringify({ language: cur.language || 'hindi', persona: el('exPersona').value, segments: E.speech(cur) }),
+                });
+                const vd = await vr.json();
+                if (!vd.ok) throw new Error(vd.error || 'Voice error');
+                voiceCache = vd;
+            }
+            const voice = el('exVoiceOn').value === '1' ? voiceCache : null;
+            const tl = E.timeline(cur, voice);
+            const blob = await R.encode({
+                total: tl.total,
+                draw: (ctx, t) => E.frame(ctx, cur, tl, t),
+            }, pct => status(`🎬 Rendering MP4 frames: ${pct}%`));
+
+            status('☁️ Server par BGM + Whoosh mux ho raha hai...');
+            const fd = new FormData();
+            fd.append('video', blob, 'explainer.mp4');
+            fd.append('cover', E.coverDataUrl(cur));
+            fd.append('duration', String(tl.total));
+            fd.append('title', el('exTitle').value || cur.title);
+            fd.append('caption', el('exCaption').value || '');
+            fd.append('hashtags', el('exHashtags').value || '');
+            if (voice) {
+                fd.append('audio', voice.audio);
+                fd.append('audio_at', String(tl.voiceAt));
+            }
+            tl.cuts.slice(1, 7).forEach(at => fd.append('whooshes[]', String(at)));
+
+            const br = await fetch(BUILD_URL, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
+            const bd = await br.json();
+            if (!bd.ok) throw new Error(bd.error || 'Build error');
+            status('✅ Vault me save ho gayi! Reloading...');
+            setTimeout(() => location.reload(), 800);
+        } catch (e) {
+            status('❌ ' + e.message, true);
+        } finally {
+            el('exBuildBtn').disabled = false;
+        }
+    });
+})();
 </script>
 @endpush
 @endsection

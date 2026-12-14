@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CardController;
+use App\Http\Controllers\Admin\CarouselController;
 use App\Http\Controllers\Admin\CustomReelController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FacebookController;
@@ -260,6 +261,14 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::get('toon/{story}', [ToonKathaController::class, 'show'])->name('toon.show');
     Route::delete('toon/{story}', [ToonKathaController::class, 'destroy'])->name('toon.destroy');
 
+    // 🎠 Saveable Dharma Carousels — 4-8 swipeable slides (1080×1350 JPG) + direct IG Carousel publish
+    Route::get('carousels', [CarouselController::class, 'index'])->name('carousels.index');
+    Route::post('carousels/generate', [CarouselController::class, 'generate'])->name('carousels.generate');
+    Route::post('carousels', [CarouselController::class, 'store'])->name('carousels.store');
+    Route::post('carousels/{card}/publish', [CarouselController::class, 'publish'])->whereNumber('card')->name('carousels.publish');
+    Route::get('carousels/{card}/slide/{index}', [CarouselController::class, 'downloadSlide'])->whereNumber(['card', 'index'])->name('carousels.download_slide');
+    Route::delete('carousels/{card}', [CarouselController::class, 'destroy'])->whereNumber('card')->name('carousels.destroy');
+
     // 💌 Prem Patra (love letters — har card alag love theme)
     Route::get('patra', [PremPatraController::class, 'index'])->name('patra.index');
     Route::post('patra/generate', [PremPatraController::class, 'generate'])->name('patra.generate');
@@ -335,9 +344,12 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
         // Nayi files upload ke baad config/route/view cache saaf karo
         Route::post('cache/clear', [SettingsController::class, 'clearCache'])->name('cache.clear');
 
-        // 🎞️ Admin Video Vault — sirf admin ke liye private Reels download + caption/hashtag copy section
+        // 🎞️ Admin Video Vault — sirf admin ke liye private Reels download + caption/hashtag copy + AI Explainer Builder
         Route::get('custom-reels', [CustomReelController::class, 'index'])->name('custom_reels.index');
         Route::post('custom-reels', [CustomReelController::class, 'store'])->name('custom_reels.store');
+        Route::post('custom-reels/generate', [CustomReelController::class, 'generate'])->name('custom_reels.generate');
+        Route::post('custom-reels/voice', [CustomReelController::class, 'voice'])->name('custom_reels.voice');
+        Route::post('custom-reels/build', [CustomReelController::class, 'build'])->name('custom_reels.build');
         Route::put('custom-reels/{card}', [CustomReelController::class, 'update'])->whereNumber('card')->name('custom_reels.update');
         Route::get('custom-reels/{card}/download', [CustomReelController::class, 'downloadVideo'])->whereNumber('card')->name('custom_reels.download_video');
         Route::get('custom-reels/{card}/cover', [CustomReelController::class, 'downloadCover'])->whereNumber('card')->name('custom_reels.download_cover');

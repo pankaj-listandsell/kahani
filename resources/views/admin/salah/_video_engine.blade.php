@@ -169,7 +169,8 @@ window.SalahVideo = (function () {
         if (answer) scenes.push({ kind: 'chat', msg: qChunks.length, say: answer });
         sols.forEach((s, i) => scenes.push({ kind: 'sol', idx: i, say: [s.heading, s.text].filter(Boolean).join('। ') }));
         if (takeaway) scenes.push({ kind: 'take', say: takeaway });
-        scenes.push({ kind: 'cta', say: cta || noEmoji(L.follow) });
+        const ctaSpoken = [cta, noEmoji(L.follow)].filter(Boolean).join('. ');
+        scenes.push({ kind: 'cta', say: ctaSpoken });
         const segments = scenes.map(s => noEmoji(s.say) || '…');
 
         const msgs = qChunks.map(c => ({ side: 'in', text: c }));
@@ -390,10 +391,10 @@ window.SalahVideo = (function () {
                 ctx.fillText('💬', W / 2, 520 + Math.sin(t * 3) * 14);
                 const Lc = fitLayout(ctx, cta || L.follow, 840, 360, 60, 40, 700, SERIF, 1.4);
                 drawWords(ctx, Lc, 0, 660, (t - st - 0.2) / Math.max(0.8, (T.end(si) - st) * 0.7) * Lc.words.length, P.ink);
-                const bp = back(prog(t, st + 0.9, 0.5)), s = 1 + Math.sin(t * 5) * 0.04;
+                const bp = back(prog(t, st + 0.9, 0.5)), followed = t > st + 2.0, s = followed ? 1 : (1 + Math.sin(t * 5) * 0.04);
                 ctx.save(); ctx.translate(W / 2, 1200); ctx.scale(s * bp, s * bp);
-                ctx.shadowColor = P.acc; ctx.shadowBlur = 30;
-                pill(ctx, L.follow, 0, 0, 44, P.acc, '#fff', 42, 100);
+                ctx.shadowColor = followed ? '#16a34a' : P.acc; ctx.shadowBlur = 30;
+                pill(ctx, followed ? '✓ Following · ' + o.brand : L.follow, 0, 0, 42, followed ? '#16a34a' : P.acc, '#fff', 42, 100);
                 ctx.restore();
                 ctx.globalAlpha = a * 0.75; ctx.fillStyle = P.ink; ctx.font = F(34, 700); ctx.textAlign = 'center';
                 ctx.fillText(o.brand, W / 2, 1330);

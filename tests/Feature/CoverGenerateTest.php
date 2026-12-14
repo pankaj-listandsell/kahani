@@ -389,4 +389,39 @@ class CoverGenerateTest extends TestCase
         };
         $this->assertNull($ig->exposedCoverUrl($card->fresh()));
     }
+
+    public function test_save_video_frame_cover_extracts_1s_frame_without_calling_ai(): void
+    {
+        Storage::fake('public');
+        Http::preventStrayRequests();
+
+        $mp4Rel = 'cards/vp-demo-reel.mp4';
+        $jpgRel = 'cards/vp-demo-reel.jpg';
+        Storage::disk('public')->put($mp4Rel, str_repeat('MP4', 500));
+
+        $frameJpg = $this->sampleJpegBytes(720, 1280);
+        \Illuminate\Support\Facades\Process::fake(function ($process) use ($frameJpg) {
+            $cmd = is_array($process->command) ? $process->command : explode(' ', (string) $process->command);
+            $outPath = end($cmd);
+            if ($outPath && str_ends_with($outPath, '.jpg')) {
+                file_put_contents($outPath, $frameJpg);
+            }
+
+            return \Illuminate\Support\Facades\Process::result(exitCode: 0, output: 'ok');
+        });
+
+        $provider = app(\App\Services\ImageService::class)->saveVideoFrameCover($jpgRel, $mp4Rel, null, 1.0, 720, 1280);
+
+        $this->assertSame('video_frame', $provider);
+        Storage::disk('public')->assertExists($jpgRel);
+        $info = getimagesizefromstring(Storage::disk('public')->get($jpgRel));
+        $this->assertSame(720, $info[0]);
+        $this->assertSame(1280, $info[1]);
+
+        \Illuminate\Support\Facades\Process::assertRan(function ($process) {
+            $cmd = implode(' ', is_array($process->command) ? $process->command : [$process->command]);
+
+            return str_contains($cmd, '-ss 1.00') && str_contains($cmd, '-vframes 1');
+        });
+    }
 }

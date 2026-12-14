@@ -1,7 +1,7 @@
 {{--
     🎬 Rashifal video engine — ek rashi = ek animated MP4 (~20-26 sec, sirf music + sound effect):
-        cover (bada rashi chinh + naam + tareekh) → aaj ka din ★ (+ chandra) → bhavishya (shabd-dar-shabd)
-        → prem / kaamkaaj / swasthya ke meter → shubh ank + shubh rang → karo / na karo → upay → "rashi comment karo"
+        cover (bada rashi chinh + naam + tareekh) → bhavishya (shabd-dar-shabd)
+        → prem / kaamkaaj / swasthya ki ek-ek line → shubh ank + shubh rang → karo / na karo → upay → "rashi comment karo"
     Har rashi ka tattva ke hisaab se alag background (🔥 agni: chingariyan · 🌿 prithvi: udte patte · 🌬 vayu: hawa ki lakeerein
     · 💧 jal: bulbule + lehrein) aur page ke design (bhasha) ka rang — 12 video ek jaisi na lagen.
 
@@ -64,22 +64,19 @@ window.RashifalVideo = (function () {
     const SAY = {
         hindi: {
             cover: (name, head) => `${name} राशि, ${head}।`,
-            stars: n => `आज का दिन पाँच में से ${n} सितारों वाला है।`,
-            meter: (l, c, h) => `प्रेम में ${l}, कामकाज में ${c} और स्वास्थ्य में ${h} अंक।`,
+            loveL: 'प्रेम', careerL: 'कामकाज', healthL: 'स्वास्थ्य',
             lucky: (n, col) => `आज का शुभ अंक ${n} और शुभ रंग ${col}।`,
             doL: 'यह करें', dontL: 'यह न करें', upayL: 'उपाय', end: '।',
         },
         gujarati: {
             cover: (name, head) => `${name} રાશિ, ${head}.`,
-            stars: n => `આજનો દિવસ પાંચમાંથી ${n} તારાનો છે.`,
-            meter: (l, c, h) => `પ્રેમમાં ${l}, કામકાજમાં ${c} અને સ્વાસ્થ્યમાં ${h} ગુણ.`,
+            loveL: 'પ્રેમ', careerL: 'કામકાજ', healthL: 'સ્વાસ્થ્ય',
             lucky: (n, col) => `આજનો શુભ અંક ${n} અને શુભ રંગ ${col}.`,
             doL: 'આ કરો', dontL: 'આ ન કરો', upayL: 'ઉપાય', end: '.',
         },
         hinglish: {
             cover: (name, head) => `${name} rashi, ${head}.`,
-            stars: n => `Aaj ka din paanch mein se ${n} sitaron wala hai.`,
-            meter: (l, c, h) => `Prem mein ${l}, kaamkaaj mein ${c} aur swasthya mein ${h} ank.`,
+            loveL: 'Prem', careerL: 'Kaamkaaj', healthL: 'Swasthya',
             lucky: (n, col) => `Aaj ka shubh ank ${n} aur shubh rang ${col}.`,
             doL: 'Ye karein', dontL: 'Ye na karein', upayL: 'Upay', end: '.',
         },
@@ -88,7 +85,7 @@ window.RashifalVideo = (function () {
     const speakable = v => str(v).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}👇]/gu, '').replace(/[:：]\s*$/, '').replace(/\s+/g, ' ').trim();
     const endWith = (s, e) => (s === '' || /[.।!?]$/.test(s) ? s : s + e);
     /**
-     * Awaaz ke tukde — timeline ke drishyon ke kram me: cover, stars, pred, meter, lucky, (do), (upay), cta.
+     * Awaaz ke tukde — timeline ke drishyon ke kram me: cover, pred, meter, lucky, (do), (upay), cta.
      * Server inhi ko jod kar ek WAV banata hai aur har tukde ka shuru (starts) lautata hai.
      */
     function voiceSegments(item, info) {
@@ -96,11 +93,9 @@ window.RashifalVideo = (function () {
         const word = n => { const k = parseInt(n, 10); return String(k) === str(n) && k >= 0 && k <= 10 ? W[k] : str(n); };
         const out = [];
         out.push({ scene: 'cover', text: S.cover(info.name, speakable(info.head)) });
-        const n = clamp(parseInt(info.rating, 10) || 3, 1, 5);
-        out.push({ scene: 'stars', text: [S.stars(word(n)), endWith(speakable(info.moon), S.end)].filter(Boolean).join(' ') });
         out.push({ scene: 'pred', text: endWith(speakable(item.prediction), S.end) });
-        const sc = info.scores || {};
-        out.push({ scene: 'meter', text: S.meter(word(Math.round((sc.love || 0) / 10)), word(Math.round((sc.career || 0) / 10)), word(Math.round((sc.health || 0) / 10))) });
+        out.push({ scene: 'meter', text: [['loveL', 'love'], ['careerL', 'career'], ['healthL', 'health']]
+            .map(([l, f]) => (str(item[f]) ? `${S[l]} — ${endWith(speakable(item[f]), S.end)}` : '')).filter(Boolean).join(' ') || S.loveL });
         out.push({ scene: 'lucky', text: S.lucky(word(item.lucky_number), speakable(item.lucky_color) || '—') });
         if (str(item.do) || str(item.dont)) {
             out.push({ scene: 'do', text: [str(item.do) ? `${S.doL} — ${endWith(speakable(item.do), S.end)}` : '', str(item.dont) ? `${S.dontL} — ${endWith(speakable(item.dont), S.end)}` : ''].filter(Boolean).join(' ') });
@@ -117,9 +112,8 @@ window.RashifalVideo = (function () {
         const tl = { coverEnd: 2.4 };
         let t = tl.coverEnd;
         const add = (key, d) => { tl[key] = t; t += d; };
-        add('starsAt', info.moon ? 2.4 : 1.8);
         add('predAt', readTime(item.prediction, 3.4, 9.5));
-        add('meterAt', 3.4);
+        add('meterAt', readTime([item.love, item.career, item.health].map(str).join(' '), 4.0, 9.5));
         add('luckyAt', 2.6);
         tl.hasDo = !!(str(item.do) || str(item.dont));
         if (tl.hasDo) add('doAt', readTime(str(item.do) + ' ' + str(item.dont), 3.0, 6.5));
@@ -128,7 +122,7 @@ window.RashifalVideo = (function () {
         add('ctaAt', 2.6);
         tl.total = t + 0.2;
         // Drishya ki soochi [shuru, ant, naam] — progress ke bindu aur badlaav isi se
-        const keys = [['starsAt', 'stars'], ['predAt', 'pred'], ['meterAt', 'meter'], ['luckyAt', 'lucky']]
+        const keys = [['predAt', 'pred'], ['meterAt', 'meter'], ['luckyAt', 'lucky']]
             .concat(tl.hasDo ? [['doAt', 'do']] : []).concat(tl.hasUpay ? [['upayAt', 'upay']] : []).concat([['ctaAt', 'cta']]);
 
         // 🎙 Awaaz ho to har drishya usi ke tukde ke saath (thoda pehle aata hai), aakhir me 0.9 s thehrav
@@ -150,10 +144,10 @@ window.RashifalVideo = (function () {
     /** Sound ke samay — server isi se pop / whoosh / ding jodta hai. */
     function cues(tl) {
         const pops = [], whooshes = [Math.max(0, tl.coverEnd - 0.35)];
-        tl.scenes.forEach(s => { if (s.name !== 'stars') whooshes.push(s.at); });
+        tl.scenes.forEach((s, i) => { if (i) whooshes.push(s.at); });
         [0, 1, 2].forEach(i => pops.push(tl.meterAt + 0.5 + i * 0.45));
         pops.push(tl.luckyAt + 1.0);
-        return { duration: tl.total, pops: pops.slice(0, 8), whooshes: whooshes.slice(0, 6), ding: tl.starsAt + 0.9 };
+        return { duration: tl.total, pops: pops.slice(0, 8), whooshes: whooshes.slice(0, 6), ding: tl.coverEnd + 0.3 };
     }
 
     // =====================================================================
@@ -335,48 +329,24 @@ window.RashifalVideo = (function () {
     const SC = { x: 60, y: 480, w: 960, h: 920 };
     const TXT_R = 940;
     const SCENES = {
-        stars(ctx, item, info, k) {
-            label(ctx, info, info.labels.day, SC.y + 150);
-            const n = clamp(parseInt(info.rating, 10) || 3, 1, 5);
-            for (let i = 0; i < 5; i++) {
-                const p = easeBack((k - 0.3 - i * 0.16) / 0.4), on = i < n, x = 540 + (i - 2) * 160, y = SC.y + 400;
-                if (on && p > 0.5) glow(ctx, x, y, 110, info.accent, 0.35 * p);
-                ctx.save(); ctx.translate(x, y); ctx.scale(Math.max(0.01, p), Math.max(0.01, p));
-                star5(ctx, 0, 0, 70, on ? info.accent : 'rgba(255,255,255,0.18)');
-                ctx.restore();
-            }
-            ctx.save();
-            ctx.globalAlpha = clamp((k - 1.2) / 0.4);
-            ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.font = K.font(72); ctx.fillText(info.num(n) + ' / ' + info.num(5), 540, SC.y + 600);
-            if (info.moon) {
-                ctx.fillStyle = info.accent;
-                K.fitDraw(ctx, info.moon, 540, SC.y + 790, { maxW: (TXT_R - 540) * 2, maxH: 130, size: 46, minSize: 28, lineHeight: 1.25 });
-            }
-            ctx.restore();
-        },
         pred(ctx, item, info, k, d) {
             label(ctx, info, info.head, SC.y + 90);
             karaoke(ctx, item.prediction, 540, SC.y + SC.h / 2 + 50, (TXT_R - 540) * 2, SC.h - 260, 76, k, 0.2, d - 0.6, info.accent);
         },
         meter(ctx, item, info, k) {
-            const rows = [['❤️', info.labels.love, info.scores.love, '#f472b6'], ['💼', info.labels.career, info.scores.career, '#60a5fa'], ['🩺', info.labels.health, info.scores.health, '#4ade80']];
-            rows.forEach(([icon, name, pct, col], i) => {
-                const y = SC.y + 160 + i * 280, p = easeOut((k - 0.4 - i * 0.45) / 0.9), a = clamp((k - 0.2 - i * 0.45) / 0.3);
+            // ❤️ 💼 🩺 — har kshetra ki ek line (ank / progress bar nahi)
+            const rows = [['❤️', info.labels.love, item.love, '#f472b6'], ['💼', info.labels.career, item.career, '#60a5fa'], ['🩺', info.labels.health, item.health, '#4ade80']]
+                .filter(r => str(r[2]));
+            const gap = 280, y0 = SC.y + SC.h / 2 - ((rows.length - 1) * gap) / 2 - 55;
+            rows.forEach(([icon, name, text, col], i) => {
+                const y = y0 + i * gap, a = easeOut((k - 0.2 - i * 0.45) / 0.4);
                 ctx.save();
-                ctx.globalAlpha = a;
+                ctx.globalAlpha *= a; ctx.translate((1 - a) * -80, 0);
                 ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-                ctx.font = '72px "Segoe UI Emoji", sans-serif'; ctx.fillText(icon, 120, y);
-                ctx.fillStyle = '#ffffff'; ctx.font = K.font(52); ctx.fillText(String(name).replace(/:$/, ''), 220, y);
-                ctx.textAlign = 'right'; ctx.fillStyle = col; ctx.font = K.font(56);
-                ctx.fillText(info.num(Math.round((pct / 10) * p)) + '/' + info.num(10), TXT_R - 10, y);
-                const bw = TXT_R - 10 - 120;
-                rr(ctx, 120, y + 70, bw, 48, 24); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
-                if (p > 0) {
-                    const g = ctx.createLinearGradient(120, 0, 120 + bw, 0);
-                    g.addColorStop(0, rgba(col, 0.6)); g.addColorStop(1, col);
-                    rr(ctx, 120, y + 70, Math.max(48, bw * pct / 100 * p), 48, 24); ctx.fillStyle = g; ctx.fill();
-                }
+                ctx.font = '60px "Segoe UI Emoji", sans-serif'; ctx.fillText(icon, 120, y);
+                ctx.fillStyle = col; ctx.font = K.font(52); ctx.fillText(String(name).replace(/[:：]\s*$/, ''), 210, y);
+                ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+                K.fitDraw(ctx, str(text), 540, y + 110, { maxW: (TXT_R - 540) * 2, maxH: 140, size: 46, minSize: 28, lineHeight: 1.25 });
                 ctx.restore();
             });
         },
@@ -507,7 +477,7 @@ window.RashifalVideo = (function () {
         });
         return {
             t, mood, talk,
-            star: !!sc && sc.name === 'stars' && mood >= 5 && k > 0.8 && k < 2.8,
+            star: !!sc && sc.name === 'pred' && mood >= 5 && k > 0.3 && k < 2.0,
             shake: sc && sc.name === 'do' && str(item.dont) && k > 0.75 && k < 1.6 ? Math.sin((k - 0.75) * 18) * 0.14 * (1 - (k - 0.75) / 0.85) : 0,
             wave: t < tl.coverEnd - 0.7 || (!!sc && sc.name === 'cta'),
         };

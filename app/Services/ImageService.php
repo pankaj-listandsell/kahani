@@ -8,6 +8,7 @@ use App\Support\GeminiClient;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -73,6 +74,60 @@ class ImageService
         Storage::disk('public')->put($filename, $jpeg);
 
         return ['path' => $filename, 'provider' => $provider];
+    }
+
+    /**
+     * Video MP4 ke ~1 sec par aane wali screen (frame) se seedha cover JPEG banao.
+     * AI image generation bilkul nahi — 1s frame extract (ya <1s clip par 0.1s),
+     * aur agar test/temp video par ffmpeg frame na de sake to $fallbackBinary save hota hai.
+     *
+     * @return string 'video_frame' | 'canvas'
+     */
+    public function saveVideoFrameCover(
+        string $destJpg,
+        ?string $mp4Path = null,
+        ?string $fallbackBinary = null,
+        float $atSeconds = 1.0,
+        int $width = 720,
+        int $height = 1280,
+    ): string {
+        $disk = Storage::disk('public');
+        $mp4Rel = $mp4Path ?: (string) preg_replace('/\.jpe?g$/i', '.mp4', $destJpg);
+        $mp4Abs = $mp4Rel !== '' && $disk->exists($mp4Rel) ? $disk->path($mp4Rel) : null;
+
+        if ($mp4Abs && is_file($mp4Abs)) {
+            $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
+            $tmp = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'vframe_' . Str::uuid() . '.jpg';
+
+            foreach (array_unique([max(0.0, $atSeconds), 0.1]) as $seek) {
+                try {
+                    $res = Process::timeout(30)->run([
+                        $ffmpeg, '-y', '-ss', number_format((float) $seek, 2, '.', ''),
+                        '-i', $mp4Abs, '-vframes', '1', '-q:v', '2', $tmp,
+                    ]);
+                    if ($res->successful() && is_file($tmp) && filesize($tmp) > 500) {
+                        $bytes = file_get_contents($tmp);
+                        @unlink($tmp);
+                        if (is_string($bytes) && $bytes !== '') {
+                            $disk->put($destJpg, $this->cropToJpeg($bytes, $width, $height));
+
+                            return 'video_frame';
+                        }
+                    }
+                } catch (\Throwable) {
+                    // Fallback below if ffmpeg unavailable
+                }
+                @unlink($tmp);
+            }
+        }
+
+        if ($fallbackBinary !== null && $fallbackBinary !== '') {
+            $disk->put($destJpg, $fallbackBinary);
+
+            return 'canvas';
+        }
+
+        throw new \RuntimeException('Video ke 1 sec frame se cover image extract nahi ho saki.');
     }
 
     /**

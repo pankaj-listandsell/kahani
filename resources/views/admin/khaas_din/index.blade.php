@@ -17,11 +17,21 @@
         </div>
     </div>
 
-    {{-- Din ki list --}}
+    {{-- Din ki list + 30-Day Pre-Generator --}}
     <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-bold">🗓 Aane wale khaas din <span class="text-xs font-normal text-slate-500">(ek saath 6 tak chuno)</span></h2>
-            <span id="pickCount" class="text-xs font-semibold text-indigo-700">0 chune</span>
+            <div>
+                <h2 class="font-bold">🗓 Festival & Ekadashi 30-Day Pre-Generator <span class="text-xs font-normal text-slate-500">(ek saath 15 tak chuno · Full 2D Deity + Animation)</span></h2>
+                <p class="text-xs text-emerald-700 font-semibold mt-0.5">📊 Next 30 Days Ready: {{ $window30['done'] }} / {{ $window30['total'] }} festivals & ekadashi pre-generated</p>
+            </div>
+            <div class="flex items-center gap-2">
+                @if (! empty($window30['pendingIds']))
+                    <button id="pick30Btn" type="button" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition">
+                        ⚡ Select All Pending (Next 30 Days)
+                    </button>
+                @endif
+                <span id="pickCount" class="text-xs font-semibold text-indigo-700">0 chune</span>
+            </div>
         </div>
         <div class="max-h-96 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
             @forelse ($rows as $r)
@@ -94,12 +104,14 @@
 @push('scripts')
 @include('admin.partials._canvas_kit')
 @include('admin.partials._cover_kit')
+@include('admin.partials._reel_deities')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')
 @include('admin.khaas_din._engine')
 <script>
 (function () {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
+    const PENDING_30 = @json($window30['pendingIds']);
     const K = window.CanvasKit, R = window.ReelEncoder, E = window.KhaasDinEngine, el = id => document.getElementById(id);
     // 🖼 Cover: sirf icon + text, har video ka design alag (CoverKit)
     const coverSpec = it => ({ title: it.event_label, sub: it.date_label, tag: '', icon: ({ shani: '🪐', guru: '🌟', surya: '☀️', chandra: '🌙', mangal: '🔴', shukra: '💖', budh: '🟢', rahu: '🐍', ketu: '☄️', grahan: '🌑', diya: '🪔', kite: '🪁', shivling: '🔱', kalash: '🏺', holi: '🎨', dhanush: '🏹', gada: '🚩', rakhi: '🧵', matki: '🍯', ganesh: '🐘', pitru: '🙏', crow: '🐦', lakshmi: '🪷', parvat: '🏔️', karva: '🌕', tulsi: '🌿', vat: '🌳', pustak: '📖', naag: '🐍' })[it.icon] || '✨', seed: (it.event_label || '') + it.language });
@@ -111,12 +123,18 @@
     const ROLE = { hook: '🏷 Hook', kya: '❓ Kya ho raha hai', asar: '🎯 Asar', upay: '🪔 Upay', cta: '👉 Save' };
     const LANG = { hindi: 'हिंदी', gujarati: 'ગુજરાતી' };
 
-    // ----- din chunna (max 6) -----
+    // ----- din chunna (max 15) -----
     const picks = () => [...document.querySelectorAll('.pick:checked')].map(x => x.value);
+    const syncPickCount = () => { el('pickCount').textContent = picks().length + ' chune'; };
     document.querySelectorAll('.pick').forEach(cb => cb.addEventListener('change', () => {
-        if (picks().length > 6) { cb.checked = false; alert('Ek saath 6 din tak.'); }
-        el('pickCount').textContent = picks().length + ' chune';
+        if (picks().length > 15) { cb.checked = false; alert('Ek saath 15 din tak.'); }
+        syncPickCount();
     }));
+    el('pick30Btn')?.addEventListener('click', () => {
+        const set = new Set(PENDING_30.slice(0, 15));
+        document.querySelectorAll('.pick').forEach(cb => { cb.checked = set.has(cb.value); });
+        syncPickCount();
+    });
 
     function say(t, ms = 0) {
         clearTimeout(sayTimer);
@@ -241,14 +259,16 @@
                 it.voiceSig = voiceSig(it);
             }
             await K.ensureFonts();
+            await E.preloadDeities(it);
             const tl = E.timeline(it, it.voice);
             const blob = await R.encode({ total: tl.total, draw: (ctx, t) => E.frame(ctx, it, tl, t) }, p => it._status(`🎬 Video ban rahi hai… ${p}%`));
-            it._status('💾 Awaaz jod kar save ho raha hai…');
+            it._status('💾 Awaaz + SFX jod kar save ho raha hai…');
             const fd = new FormData();
             fd.append('video', blob, `din.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
             fd.append('cover', CoverKit.dataUrl(coverSpec(it)));
             fd.append('duration', tl.total.toFixed(3));
             if (it.voice) { fd.append('audio', it.voice.audio); fd.append('audio_at', tl.voiceAt.toFixed(3)); }
+            tl.cuts.slice(1, 7).forEach(at => fd.append('whooshes[]', at.toFixed(3)));
             fd.append('language', it.language);
             fd.append('event', it.event_id);
             fd.append('title', s(it.title) || s(it.event_label));
@@ -287,6 +307,7 @@
         try {
             const d = await post(GEN_URL, { ids: picks(), language: el('language').value });
             await K.ensureFonts();
+            await Promise.all(d.scripts.map(x => E.preloadDeities(x)));
             d.scripts.forEach(x => items.push({ ...x, voice: null, voiceSig: '', videoUrl: null, status: '', confirmed: !s(x.warning) }));
             renderAll();
             say(`✓ ${d.scripts.length} script tayaar — ▶ Preview dekho, phir 🎬 Video banao`, 9000);

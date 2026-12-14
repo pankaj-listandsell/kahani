@@ -103,14 +103,11 @@ class RenderVectorVideoJob implements ShouldQueue
             // ---------- 4. Save ----------
             VectorVideo::setStatus($id, ['stage' => 'save', 'progress' => 94, 'message' => '💾 Video save ho rahi hai…']);
             $duration = $this->normalize($rendered, $public->path($mp4));
-            $this->cover($public->path($mp4), $public->path($jpg), max(1.0, $duration - 2.5));
-            app(\App\Services\ImageService::class)->saveAiReelCover(
+            app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                (string) $script['title'],
-                implode(' ', (array) ($script['lines'] ?? [])),
-                $userId,
-                $public->exists($jpg) ? $public->get($jpg) : null,
-                'vector_video',
+                $mp4,
+                null,
+                1.0,
                 1080,
                 1920,
             );

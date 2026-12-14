@@ -140,15 +140,11 @@ class RashiYogController extends Controller
             ]];
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, [],
                 ReelMusic::path($userId, 'ig_reel_music'));
-            $rashiEn = RashiYog::RASHIS[$data['rashi']][0] ?? $data['rashi'];
-            $topicEn = RashiYog::TOPICS[$data['topic']][0] ?? $data['topic'];
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                "{$rashiEn} Rashi {$topicEn} 2027",
-                $data['title'] . ' ' . $data['text'],
-                $userId,
+                $mp4,
                 $cover['binary'],
-                'rashi_yog',
+                1.0,
             );
 
             $story = Story::firstOrCreate(

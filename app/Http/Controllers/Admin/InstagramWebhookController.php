@@ -105,7 +105,7 @@ class InstagramWebhookController extends Controller
             . '✨ Shukriya! Parivaar ke saath share kijiye, sabka kalyan ho 🙏'],
         // Vector Video (bhakti reel — Hanuman / Ganesh / Shiv / Krishna / Mata Rani / Sai) — log jaikara likhte hain.
         // Kirdaar alag-alag, isliye jawab kisi ek bhagwan ka naam nahi leta.
-        'vector_video' => ['🎨 Vector Video (bhakti)', ['vector_video'],
+        'vector_video' => ['🎨 Vector Video (bhakti)', ['vector_video', 'custom_reel', 'dharma_carousel'],
             "🙏 Dhanyavaad! Prabhu aapki har manokamna poori karein ✨\n"
             . "🌸 Jai ho! Video parivaar ke saath share kijiye 🙏\n"
             . '✨ Dhanyavaad! Aisi aur bhakti videos ke liye follow kijiye 🙏'],

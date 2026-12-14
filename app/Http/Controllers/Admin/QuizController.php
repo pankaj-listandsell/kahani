@@ -217,13 +217,11 @@ class QuizController extends Controller
                 $synth,
                 ReelMusic::path($userId, 'ig_reel_music'), // awaaz ke neeche apne aap dabta hai
             );
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                $data['question'],
-                $subject['label'] ?? '',
-                $userId,
+                $mp4,
                 $cover['binary'],
-                'quiz',
+                1.0,
             );
 
             $story = Story::firstOrCreate(
@@ -470,13 +468,11 @@ class QuizController extends Controller
                 $synth,
                 ReelMusic::path($userId, 'ig_reel_music'), // awaaz ke neeche apne aap dabta hai
             );
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                $key,
-                $text,
-                $userId,
+                $mp4,
                 $cover['binary'],
-                'quiz',
+                1.0,
             );
 
             $story = Story::firstOrCreate(

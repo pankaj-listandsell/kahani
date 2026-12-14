@@ -477,15 +477,87 @@ window.KhaasDinEngine = (function () {
     }
     const draw = (key, cx, cy, p, t, it) => (ICON[key] || ICON.diya)(cx, cy, p, t, it);
 
+    // ---------------- FULL 2D ANIMATION HELPERS (Deity + Mandala + Live Subtitles) ----------------
+    function drawMandalaHalo(cx, cy, r, t) {
+        ctx.save();
+        ctx.translate(cx, cy); ctx.rotate(t * 0.2);
+        ctx.strokeStyle = `rgba(${GOLD_RGB},0.34)`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let k = 0; k < 2; k++) {
+            ctx.save(); ctx.rotate(k * Math.PI / 4);
+            const s = r * 0.68; ctx.strokeRect(-s, -s, s * 2, s * 2); ctx.restore();
+        }
+        ctx.restore();
+    }
+    function drawDeityStage(key, cx, bottomY, height, lt, t) {
+        if (!key || !window.ReelDeities || !window.ReelDeities.info(key)) return false;
+        drawMandalaHalo(cx, bottomY - height * 0.56, height * 0.44, t);
+        return window.ReelDeities.draw(ctx, key, cx, bottomY, height, {
+            t, aura: true, float: true, alpha: out(seg(lt, 0.15, 0.7)),
+        });
+    }
+    function drawLiveSpeech(text, lt, dur) {
+        const words = str(text).split(/\s+/).filter(Boolean);
+        if (!words.length) return;
+        const a0 = 0.08, a1 = Math.max(a0 + 0.5, dur - 0.16);
+        const wts = words.map(w => w.length + 1), tot = wts.reduce((a, b) => a + b, 0);
+        const st = []; let acc = 0;
+        wts.forEach(w => { st.push(a0 + (a1 - a0) * acc / tot); acc += w; });
+        let cur = -1; st.forEach((s, i) => { if (lt >= s) cur = i; });
+        ctx.font = `800 44px ${FONT}`;
+        const space = ctx.measureText(' ').width + 6;
+        const chunks = []; let c = [];
+        words.forEach((w, i) => {
+            const test = [...c, i];
+            const tw = test.reduce((a, k, p) => a + ctx.measureText(words[k]).width + (p ? space : 0), 0);
+            if (c.length && tw > 880) { chunks.push(c); c = [i]; } else c = test;
+            if (/[,।.!?—]$/.test(w) && c.map(j => words[j]).join(' ').length > 18) { chunks.push(c); c = []; }
+        });
+        if (c.length) chunks.push(c);
+        const ch = chunks[Math.max(0, chunks.findIndex(x => x.includes(Math.max(0, cur))))] || chunks[0];
+        const lines = [[]]; let lw = 0;
+        ch.forEach(i => {
+            const ww = ctx.measureText(words[i]).width;
+            if (lines[lines.length - 1].length && lw + space + ww > 840) { lines.push([i]); lw = ww; }
+            else { lw += (lines[lines.length - 1].length ? space : 0) + ww; lines[lines.length - 1].push(i); }
+        });
+        const yTop = 1585 - ((lines.length - 1) * 58) / 2;
+        ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        lines.forEach((ln, li) => {
+            const lineW = ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0);
+            let x = (W - lineW) / 2; const cy = yTop + li * 58;
+            ln.forEach(i => {
+                const ww = ctx.measureText(words[i]).width, active = i === cur;
+                ctx.save(); ctx.globalAlpha = i <= cur ? 1 : 0.65; ctx.translate(x + ww / 2, cy);
+                if (active) ctx.scale(1.08, 1.08);
+                ctx.strokeStyle = 'rgba(8,4,12,0.95)'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
+                ctx.strokeText(words[i], -ww / 2, 0);
+                ctx.fillStyle = active ? '#ffd452' : '#ffffff';
+                ctx.fillText(words[i], -ww / 2, 0);
+                ctx.restore();
+                x += ww + space;
+            });
+        });
+        ctx.restore();
+    }
+
     // ---------------- scenes ----------------
     function drawHook(it, sc, lt, t) {
         const hasTl = timelineTop(it, lt);
         const dy = hasTl ? 0 : -60, dp = out(seg(lt, .4, 1.2));
-        const ds = fit(str(it.date_label), 128 * (.85 + .15 * dp), 900);
-        glowText(str(it.date_label), W / 2, 450 + dy, ds, '#fff1d0', AC[1], dp);
-        glowText(str(it.event_label), W / 2, 570 + dy, fit(str(it.event_label), 64, 900, 800), GOLD, AC[1], out(seg(lt, .8, 1.6)));
-        stage(lt, () => { ctx.save(); ctx.translate(W / 2, 1000); ctx.scale(.62, .62); ctx.translate(-W / 2, -1000); draw(it.icon, W / 2, 1000, seg(lt, .5, 3), t, it); ctx.restore(); });
-        subBox(sc.lines, lt, 1.4);
+        const ds = fit(str(it.date_label), 124 * (.85 + .15 * dp), 900);
+        glowText(str(it.date_label), W / 2, 430 + dy, ds, '#fff1d0', AC[1], dp);
+        glowText(str(it.event_label), W / 2, 545 + dy, fit(str(it.event_label), 62, 900, 800), GOLD, AC[1], out(seg(lt, .8, 1.6)));
+        stage(lt, () => {
+            if (it.deity && drawDeityStage(it.deity, 360, 1230, 520, lt, t)) {
+                ctx.save(); ctx.translate(740, 990); ctx.scale(.5, .5); ctx.translate(-740, -990); draw(it.icon, 740, 990, seg(lt, .4, 2.6), t, it); ctx.restore();
+            } else {
+                ctx.save(); ctx.translate(W / 2, 1000); ctx.scale(.64, .64); ctx.translate(-W / 2, -1000); draw(it.icon, W / 2, 1000, seg(lt, .5, 3), t, it); ctx.restore();
+            }
+        });
+        subBox(sc.lines, lt, 1.2);
     }
     function drawKya(it, sc, lt, t) {
         chip(dateChip(it), 230, out(seg(lt, 0, .5)), AC[0]);
@@ -494,9 +566,12 @@ window.KhaasDinEngine = (function () {
             if ((it.kind === 'gochar' || it.kind === 'sankranti') && it.from_index != null) wheel(W / 2, 800, 330, p, t, it);
             else if (it.kind === 'vakri' || it.kind === 'margi') { ctx.save(); ctx.translate(W / 2, 820); ctx.scale(.9, .9); ctx.translate(-W / 2, -820); chaal(W / 2, 820, p, t, it); ctx.restore(); }
             else if (it.kind === 'grahan') draw('grahan', W / 2, 860, p, t, it.grah === 'chandra' ? 'chandra' : 'surya');
-            else draw('calendar', W / 2, 820, p, t, it);
+            else {
+                draw('calendar', 330, 820, p, t, it);
+                if (it.deity) drawDeityStage(it.deity, 745, 1140, 480, lt, t);
+            }
         });
-        subBox(sc.lines, lt, .5);
+        subBox(sc.lines, lt, .45);
     }
     function drawAsar(it, sc, lt, t) {
         chip(`${WD.asar[(sc.n || 1) - 1] || ''} · ${str(it.event_label)}`, 230, out(seg(lt, 0, .5)), AC[0]);
@@ -508,16 +583,27 @@ window.KhaasDinEngine = (function () {
     }
     function drawUpay(it, sc, lt, t) {
         chip(`${WD.upay}${(sc.of || 1) > 1 ? ' ' + (sc.n || 1) + '/' + sc.of : ''} · ${str(it.date_label)}`, 230, out(seg(lt, 0, .5)), '#9dffc4');
-        stage(lt, () => { ctx.save(); ctx.translate(W / 2, 900); ctx.scale(.92, .92); ctx.translate(-W / 2, -900); draw(sc.icon, W / 2, 900, seg(lt, .2, 2.4), t, it); ctx.restore(); });
+        stage(lt, () => {
+            if (it.deity && drawDeityStage(it.deity, 325, 1180, 470, lt, t)) {
+                ctx.save(); ctx.translate(725, 920); ctx.scale(.72, .72); ctx.translate(-725, -920); draw(sc.icon, 725, 920, seg(lt, .2, 2.4), t, it); ctx.restore();
+            } else {
+                ctx.save(); ctx.translate(W / 2, 900); ctx.scale(.92, .92); ctx.translate(-W / 2, -900); draw(sc.icon, W / 2, 900, seg(lt, .2, 2.4), t, it); ctx.restore();
+            }
+        });
         subBox(sc.lines, lt, .35);
         manyata(lt);
     }
     function drawCta(it, sc, lt, t) {
-        glowText(str(it.date_label), W / 2, 330, fit(str(it.date_label), 92, 900), '#fff1d0', AC[1], out(seg(lt, 0, .6)));
-        glowText(str(it.event_label), W / 2, 430, fit(str(it.event_label), 52, 900, 800), GOLD, AC[1], out(seg(lt, .2, .8)));
-        stage(lt, () => { ctx.save(); ctx.translate(W / 2, 780); ctx.scale(.75, .75); ctx.translate(-W / 2, -780); draw('save', W / 2, 780, seg(lt, .3, 1.4), t, it); ctx.restore(); });
+        glowText(str(it.date_label), W / 2, 310, fit(str(it.date_label), 88, 900), '#fff1d0', AC[1], out(seg(lt, 0, .6)));
+        glowText(str(it.event_label), W / 2, 410, fit(str(it.event_label), 50, 900, 800), GOLD, AC[1], out(seg(lt, .2, .8)));
+        stage(lt, () => {
+            if (it.deity) drawDeityStage(it.deity, 370, 1020, 440, lt, t);
+            ctx.save(); ctx.translate(it.deity ? 730 : W / 2, 790); ctx.scale(.65, .65); ctx.translate(-(it.deity ? 730 : W / 2), -790); draw('save', it.deity ? 730 : W / 2, 790, seg(lt, .3, 1.4), t, it); ctx.restore();
+            flame(230, 1030, .85, t, out(seg(lt, .3, .9)));
+            flame(850, 1030, .85, t + 1.2, out(seg(lt, .3, .9)));
+        });
         const followed = lt > 2.2, pulse = followed ? 1 : 1 + .05 * Math.sin(lt * 8), e = back(seg(lt, .9, 1.4));
-        if (e > 0) { ctx.save(); ctx.translate(W / 2, 1100); ctx.scale(e * pulse, e * pulse);
+        if (e > 0) { ctx.save(); ctx.translate(W / 2, 1130); ctx.scale(e * pulse, e * pulse);
             ctx.fillStyle = followed ? '#3a3a4a' : '#3d8bfd'; ctx.beginPath(); ctx.roundRect(-250, -62, 500, 124, 30); ctx.fill();
             ctx.font = `800 52px ${UI}`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(followed ? 'Following ✓' : 'Follow', 0, 4); ctx.restore(); }
         subBox(sc.lines, lt, .5);
@@ -546,11 +632,15 @@ window.KhaasDinEngine = (function () {
         const cuts = tl.cuts;
         let i = 0; while (i + 1 < cuts.length && t >= cuts[i + 1]) i++;
         const sc = it.scenes[i] || it.scenes[0], lt = t - cuts[i];
+        const segDur = (cuts[i + 1] ?? tl.total) - cuts[i];
         bg(t);
         ({ hook: drawHook, kya: drawKya, asar: drawAsar, upay: drawUpay, cta: drawCta }[sc.role] || drawAsar)(it, sc, lt, t);
+        if (sc.say) drawLiveSpeech(sc.say, lt, segDur);
         if (window.ReelFx) window.ReelFx.at(ctx, t, cuts.slice(1), window.ReelFx.KINDS[seed % window.ReelFx.KINDS.length], { color: AC[0] });
         if (t > tl.total - .5) { ctx.fillStyle = `rgba(0,0,0,${seg(t, tl.total - .5, tl.total)})`; ctx.fillRect(0, 0, W, H); }
     }
+
+    const preloadDeities = it => (it?.deity && window.ReelDeities) ? window.ReelDeities.load([it.deity]) : Promise.resolve();
 
     // Cover = hook ka wo pal jab taarikh + ghatna + chitra + box sab dikh rahe hon
     const COVER_T = 3.4;
@@ -565,6 +655,6 @@ window.KhaasDinEngine = (function () {
         return cv.toDataURL('image/jpeg', 0.9);
     }
 
-    return { LEAD, speech, timeline, frame, drawCoverAt, coverDataUrl, ICONS: Object.keys(ICON) };
+    return { LEAD, speech, timeline, frame, drawCoverAt, coverDataUrl, preloadDeities, ICONS: Object.keys(ICON) };
 })();
 </script>

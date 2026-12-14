@@ -133,8 +133,8 @@ Fields (all text in {$langPrompt}):
 - `answer`: Empathetic expert reply, {$answerRule}
 - `solutions`: {$solutionsRule}
 - `takeaway`: One closing line of wisdom, 15-25 words.
-- `cta_question`: One question asking viewers to share their opinion in comments, 12-25 words.
-- `caption`: Instagram/Facebook caption, 2-4 short lines, max 3 emojis. LINE 1 = the topic said plainly with a hook (the situation in 6-12 words) so Facebook understands what the post is about. Middle: 1 line of empathy. LAST line = a genuine question for the comments (like `cta_question`). Never ask people to like, share, tag, follow or "comment YES" (Meta treats that as engagement bait and cuts reach).
+- `cta_question`: One strong opinion/debate question asking viewers what they would do in comments, 10-20 words (e.g. "Aap is sthiti me kya karte?" or "Kaun sahi hai — pati ya patni?").
+- `caption`: Instagram/Facebook caption, 2-4 short lines, max 3 emojis. LINE 1 = the situation hook (6-12 words). Middle: 1 short empathy line. LAST line = warm question inviting viewers to share their advice in comments + mention following the page for daily advice (avoid robotic spam like "comment YES").
 - `hashtags`: 3-5 specific, relevant hashtags in one string (the topic + the language, e.g. #relationshipadvice #gujaratistory) — no generic tags like #viral #trending #fyp.
 
 Keep total text per card under ~{$limit} words so it fits on one 9:16 card.

@@ -148,13 +148,11 @@ class GrowthController extends Controller
             ]];
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, [],
                 ReelMusic::path($userId, 'ig_reel_music')); // music awaaz ke neeche apne aap dabta hai
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                $data['title'],
-                $data['text'],
-                $userId,
+                $mp4,
                 $cover['binary'],
-                'growth',
+                1.0,
             );
 
             $story = Story::firstOrCreate(

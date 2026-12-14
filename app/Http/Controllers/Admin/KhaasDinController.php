@@ -56,14 +56,37 @@ class KhaasDinController extends Controller
             ];
         }
 
-        return view('admin.khaas_din.index', ['collections' => $collections, 'rows' => $rows, 'lead' => KhaasDin::LEAD_DAYS]);
+        $upcoming30 = KhaasDin::upcomingWindow(30);
+        $pending30 = [];
+        $done30 = 0;
+        foreach ($upcoming30 as $e30) {
+            $hasHi = in_array(KhaasDin::doneKey($e30['id'], 'hindi'), $made, true);
+            $hasGu = in_array(KhaasDin::doneKey($e30['id'], 'gujarati'), $made, true);
+            if ($hasHi && $hasGu) {
+                $done30++;
+            } else {
+                $pending30[] = $e30['id'];
+            }
+        }
+        $window30 = [
+            'total'      => count($upcoming30),
+            'done'       => $done30,
+            'pendingIds' => $pending30,
+        ];
+
+        return view('admin.khaas_din.index', [
+            'collections' => $collections,
+            'rows'        => $rows,
+            'lead'        => KhaasDin::LEAD_DAYS,
+            'window30'    => $window30,
+        ]);
     }
 
     /** Script(s): har chune din × har bhasha ke liye ek. */
     public function generate(Request $request, KhaasDinAiService $ai)
     {
         $data = $request->validate([
-            'ids'      => ['required', 'array', 'min:1', 'max:6'],
+            'ids'      => ['required', 'array', 'min:1', 'max:15'],
             'ids.*'    => ['string', 'max:80'],
             'language' => ['required', Rule::in(['hindi', 'gujarati', 'both'])],
         ]);
@@ -106,6 +129,8 @@ class KhaasDinController extends Controller
             'duration' => ['required', 'numeric', 'between:4,180'],
             'audio'    => ['nullable', 'string', 'regex:#^tts/[a-f0-9]{40}\.wav$#'],
             'audio_at' => ['nullable', 'numeric', 'between:0,10'],
+            'whooshes' => ['nullable', 'array', 'max:12'],
+            'whooshes.*' => ['numeric', 'between:0,180'],
             'language' => ['required', Rule::in(array_keys(KhaasDin::LANGUAGES))],
             'event'    => ['required', 'string', 'max:80'],
             'title'    => ['required', 'string', 'max:160'],
@@ -139,15 +164,17 @@ class KhaasDinController extends Controller
             $tracks = empty($data['audio']) ? [] : [[
                 'path' => $disk->path($data['audio']), 'at' => (float) ($data['audio_at'] ?? 0), 'gain' => 1.0, 'voice' => true,
             ]];
-            $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, [],
+            $synth = [];
+            foreach (array_slice((array) ($data['whooshes'] ?? []), 0, 8) as $at) {
+                $synth[] = ['kind' => 'whoosh', 'at' => (float) $at];
+            }
+            $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'], $tracks, $synth,
                 ReelMusic::path($userId, 'ig_reel_music'));
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                $data['title'],
-                KhaasDin::name($e, 'hindi') . ' ' . $data['text'],
-                $userId,
+                $mp4,
                 $cover['binary'],
-                'khaas_din',
+                1.0,
             );
 
             $story = Story::firstOrCreate(

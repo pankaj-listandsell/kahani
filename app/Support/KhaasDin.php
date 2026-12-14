@@ -77,8 +77,34 @@ class KhaasDin
         ['dev uthani|prabodhini', 'tulsi', 'tulsi'],
         ['kartik purnima|dev deepawali', 'purnima', 'diya'],
         ['kharmas', 'surya', 'surya'],
+        ['pradosh', 'shiv', 'shivling'],
+        ['chaturthi|sakat', 'ganesh', 'ganesh'],
+        ['amavasya', 'pitru', 'pitru'],
         ['purnima', 'purnima', 'kheer'],
         ['ekadashi', 'tulsi', 'tulsi'],
+    ];
+
+    /** Theme -> ReelDeities vector character key (full 2D animated character stage). */
+    public const DEITY_BY_THEME = [
+        'shiv'      => 'shiv',
+        'chandra'   => 'shiv',
+        'ganesh'    => 'ganesh',
+        'krishna'   => 'krishna',
+        'tulsi'     => 'vishnu',
+        'guru'      => 'vishnu',
+        'purnima'   => 'vishnu',
+        'ram'       => 'ram',
+        'hanuman'   => 'hanuman',
+        'mangal'    => 'hanuman',
+        'devi'      => 'durga',
+        'lakshmi'   => 'lakshmi',
+        'diwali'    => 'lakshmi',
+        'surya'     => 'surya',
+        'sankranti' => 'surya',
+        'shani'     => 'shani',
+        'naag'      => 'shiv',
+        'karva'     => 'parvati',
+        'tyohar'    => 'ganesh',
     ];
 
     /** Asar (jeevan ke kshetra) ke chitra — AI inme se chunta hai. */
@@ -132,6 +158,16 @@ class KhaasDin
         $d = ($today ?? now())->toDateString();
 
         return array_values(array_filter(self::events(), fn ($e) => $e['date'] >= $d));
+    }
+
+    /** Agle N din (default 30) me aane wale festivals, Ekadashi aur khaas din. */
+    public static function upcomingWindow(int $days = 30, ?Carbon $today = null): array
+    {
+        $start = ($today ?? now())->copy()->startOfDay();
+        $end = $start->copy()->addDays(max(1, $days))->toDateString();
+        $d0 = $start->toDateString();
+
+        return array_values(array_filter(self::events(), fn ($e) => $e['date'] >= $d0 && $e['date'] <= $end));
     }
 
     public static function title(string $language): string
@@ -218,6 +254,7 @@ class KhaasDin
             'kind'          => $e['kind'],
             'grah'          => $e['grah'],
             'theme'         => $theme,
+            'deity'         => self::DEITY_BY_THEME[$theme] ?? null,
             'icon'          => $icon,
             'date'          => $e['date'],
             'date_label'    => self::dateLabel($e['date'], $language),

@@ -217,13 +217,11 @@ class ToonKathaController extends Controller
             } else {
                 $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), $lead);
             }
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                $data['title'],
-                $data['text'],
-                auth()->id(),
+                $mp4,
                 $cover['binary'],
-                'toon_katha',
+                1.0,
             );
 
             $story = Story::firstOrCreate(

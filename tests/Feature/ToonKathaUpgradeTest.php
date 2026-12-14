@@ -668,10 +668,13 @@ class ToonKathaUpgradeTest extends TestCase
 
         $capturedCmd = null;
         Process::fake(function ($process) use (&$capturedCmd) {
-            $capturedCmd = $process->command;
-            $outAbs = end($capturedCmd);
+            $c = $process->command;
+            $outAbs = end($c);
             @mkdir(dirname($outAbs), 0777, true);
             file_put_contents($outAbs, str_repeat('M', 15000));
+            if (str_contains(implode(' ', array_map('strval', $c)), 'amix=')) {
+                $capturedCmd = $c;
+            }
 
             return Process::result('ok');
         });

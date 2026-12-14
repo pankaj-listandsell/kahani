@@ -300,15 +300,12 @@ class VarshphalController extends Controller
 
         try {
             $this->muxReel($request->file('video')->getRealPath(), $disk->path($data['audio']), $disk->path($mp4), (float) ($data['lead'] ?? 0));
-            $rashiName = VarshphalService::NAMES['english'][$data['rashi']] ?? '';
             $year = VarshphalService::YEAR;
-            $coverProvider = app(\App\Services\ImageService::class)->saveAiReelCover(
+            $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
-                "{$rashiName} Rashi Varshphal {$year}",
-                $data['text'],
-                auth()->id(),
+                $mp4,
                 $cover['binary'],
-                'varshphal',
+                1.0,
             );
 
             $lang = $data['language'];

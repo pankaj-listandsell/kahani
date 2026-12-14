@@ -110,10 +110,13 @@ class RashifalVideoVoiceTest extends TestCase
         Http::fake(['*' => Http::response('', 500)]);   // AI cover nahi — canvas wala cover
         $cmd = null;
         Process::fake(function ($process) use (&$cmd) {
-            $cmd = $process->command;
-            $out = end($cmd);
+            $c = $process->command;
+            $out = end($c);
             @mkdir(dirname($out), 0777, true);
             file_put_contents($out, str_repeat('M', 15000));
+            if (str_contains(implode(' ', array_map('strval', $c)), 'amix=')) {
+                $cmd = $c;
+            }
 
             return Process::result('ok');
         });
