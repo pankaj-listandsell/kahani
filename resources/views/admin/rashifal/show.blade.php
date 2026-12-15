@@ -180,6 +180,11 @@
                                 class="gen-reel mt-2 w-full text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded px-2 py-1.5"
                                 data-url="{{ route('admin.cards.reel', $card) }}">▶ Generate Reel</button>
                         @endif
+                        @if (in_array($card->id, $remakeIds, true))
+                            {{-- Sirf isi rashi ki mascot + awaaz wali video (Rashifal page par banti hai, phir yahin wapas) --}}
+                            <a href="{{ route('admin.rashifal.index', ['remake' => $card->id]) }}"
+                               class="block mt-1 text-center text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded px-2 py-1.5">{{ $mp4 ? '🔄 Video dobara banao' : '🎬 Animated video banao' }}</a>
+                        @endif
                         <a href="{{ asset('storage/' . $card->image_path) }}" download
                            class="block text-center text-[11px] text-indigo-600 hover:underline mt-1 font-medium">⬇ Image</a>
                         <button type="button" onclick="if(confirm('Ye card delete karein?')) document.getElementById('card-del-{{ $card->id }}').submit();"

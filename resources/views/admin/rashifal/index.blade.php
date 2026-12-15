@@ -2941,10 +2941,10 @@
     }
 
     /** Save ho chuke 12 cards ki animated video: browser me encode → server music jod kar card ko MP4 bana deta hai. */
-    async function makeVideos(cardIds, onStep) {
+    async function makeVideos(cardIds, onStep, mode = videoMode()) {
         const V = window.RashifalVideo, R = window.ReelEncoder, off = document.createElement('canvas');
         off.width = W; off.height = H;
-        const mode = videoMode(), secs = cardSeconds();
+        const secs = cardSeconds();
         if (mode === 'anim' && window.ReelDeities) await window.ReelDeities.load(DEVTA_KEYS);   // upay ke devta — encode se pehle taiyaar
         let ok = 0;
         const failed = [], noVoice = [];
@@ -3011,6 +3011,35 @@
         return { ok, failed, noVoice };
     }
 
+    /** 🔄 Collection page ke "Animated video banao" se aaye: sirf us ek card ki video, phir wapas wahin. */
+    async function remakeOne(job) {
+        history.replaceState(null, '', location.pathname);   // refresh par dobara shuru na ho
+        if (job.error) { alert('⚠ ' + job.error); window.location = job.back; return; }
+        const btns = ['weekBtn', 'genBtn', 'saveBtn'].map(el).filter(Boolean), was = btns.map(b => b.disabled);
+        btns.forEach(b => { b.disabled = true; });
+        el('progressBox').classList.remove('hidden');
+        el('progressBox').scrollIntoView({ block: 'center' });
+        el('progressText').textContent = '🎬 Video shuru ho rahi hai… (tab khula rakhein)';
+        try {
+            if (!window.ReelEncoder || !window.RashifalVideo) throw new Error('Video engine load nahi hua — page refresh karke dekho.');
+            items = [job.item];
+            itemsLang = job.language; itemsDate = job.date; itemsFestival = job.festival || ''; itemsPanchang = job.panchang || null;
+            await K.ensureFonts();
+            const res = await makeVideos({ [job.order]: job.card }, (text, f) => {
+                el('progressText').textContent = text + ' (tab khula rakhein)';
+                el('progressBar').style.width = Math.round(5 + 93 * f) + '%';
+            }, 'anim');
+            if (!res.ok) throw new Error(res.failed.join('\n') || 'Video nahi bani');
+            if (res.noVoice.length) alert('🎙 Awaaz nahi bani — video bina awaaz (sirf sound effect) bani:\n' + res.noVoice.join('\n'));
+            window.location = job.back;
+        } catch (e) {
+            items = [];
+            el('progressText').textContent = '⚠ Video nahi bani: ' + e.message;
+            el('progressBar').style.width = '0%';
+            btns.forEach((b, i) => { b.disabled = was[i]; });
+        }
+    }
+
     /**
      * 🍀 Din ki best 6 rashi (Facebook + YouTube par sirf yahi jaati hain; Instagram par 12):
      * sitare (rating) → prem + karya + swasthya score → Mesh→Meen kram. Lautata hai card order (1-12).
@@ -3036,9 +3065,12 @@
                     + '\n\n' + ct().dmTop + ' ' + ct().dmBottom,
                 hashtags: K.str(item.hashtags),
                 image: off.toDataURL('image/webp', 0.92),
+                item,   // poora data — video fail ho to baad me sirf isi rashi ki dobara ban sake
             };
         });
-        const saved = await postJson(SAVE_URL, { date: itemsDate, language: itemsLang, cards: cardsToSave, best: bestSix() });
+        const saved = await postJson(SAVE_URL, {
+            date: itemsDate, language: itemsLang, cards: cardsToSave, best: bestSix(), festival: itemsFestival || '', panchang: itemsPanchang,
+        });
 
         // YouTube ke Shorts (1 theme + 12 ek-rashi) (checkbox tick ho to) — cards save ho chuke, Shorts fail ho to saaf batao
         if (!wantShorts()) return saved;
@@ -3143,6 +3175,9 @@
         );
         window.location.reload();
     });
+
+    const REMAKE = @json($remake);
+    if (REMAKE) remakeOne(REMAKE);
 
     // ---------- Bulk Delete ----------
     const selectAll = el('selectAll');

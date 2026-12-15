@@ -28,7 +28,54 @@ class RashifalController extends Controller
 {
     use BuildsVoiceReels; // muxTimeline / decodeDataUrl (animated rashi video)
 
-    public function index()
+    /** AI ka poora data (score, ank, rang, upay…) — ek rashi ki video baad me dobara banane ke liye. */
+    private static function itemsFile(Story $story): string
+    {
+        return "rashifal/{$story->id}.json";
+    }
+
+    private static function readItems(Story $story): array
+    {
+        $disk = Storage::disk('local');
+        $file = self::itemsFile($story);
+
+        return $disk->exists($file) ? (json_decode((string) $disk->get($file), true) ?: []) : [];
+    }
+
+    private static function isPostedAnywhere(PartCard $card): bool
+    {
+        return $card->isPosted() || $card->isFbPosted() || $card->isYtPosted();
+    }
+
+    /** ?remake={card} → is ek card ki animated video ka data (page khulte hi banana shuru karta hai). */
+    private function remakePayload(int $cardId): ?array
+    {
+        $card = PartCard::with('part.story')->find($cardId);
+        $story = $card?->part?->story;
+        if (! $story || $story->type !== 'rashifal') {
+            return null;
+        }
+        $this->authorize('update', $story);
+        $saved = self::readItems($story);
+        $item = $saved['items'][$card->sort_order] ?? null;
+        $back = route('admin.rashifal.show', $story);
+        if (! $item || self::isPostedAnywhere($card)) {
+            return ['error' => $item ? 'Ye card post ho chuka hai — video nahi badal sakte.' : 'Is purane card ka data save nahi hai — video dobara nahi ban sakti.', 'back' => $back];
+        }
+
+        return [
+            'card'     => $card->id,
+            'order'    => $card->sort_order,
+            'item'     => $item,
+            'date'     => $story->category,
+            'language' => $story->language,
+            'festival' => $saved['festival'] ?? '',
+            'panchang' => $saved['panchang'] ?? null,
+            'back'     => $back,
+        ];
+    }
+
+    public function index(Request $request)
     {
         $query = Story::withCount('parts')->whereIn('type', ['rashifal', 'rashifal_short', 'rashifal_week'])->orderByDesc('category')->latest();
 
@@ -46,6 +93,7 @@ class RashifalController extends Controller
         return view('admin.rashifal.index', [
             'collections'  => $query->get(),
             'weeks'        => $weeks,
+            'remake'       => $request->filled('remake') ? $this->remakePayload((int) $request->query('remake')) : null,
             'advanceFrom'  => (string) Setting::getFor(auth()->id(), Story::RASHI_ADVANCE_KEY, ''),
         ]);
     }
@@ -67,7 +115,11 @@ class RashifalController extends Controller
         $story->load(['parts.cards']);
         $cards = $story->parts->flatMap->cards->values();
 
-        return view('admin.rashifal.show', compact('story', 'cards'));
+        // Jin cards ki video (dobara) ban sakti hai: data save hai aur abhi kahin post nahi hue
+        $items = $story->type === 'rashifal' ? (self::readItems($story)['items'] ?? []) : [];
+        $remakeIds = $cards->filter(fn ($c) => isset($items[$c->sort_order]) && ! self::isPostedAnywhere($c))->pluck('id')->all();
+
+        return view('admin.rashifal.show', compact('story', 'cards', 'remakeIds'));
     }
 
     public function destroy(Story $story, InstagramService $instagram)
@@ -86,6 +138,7 @@ class RashifalController extends Controller
             Storage::disk('public')->delete(['yt/part-' . $part->id . '.mp4', 'yt/week-' . $part->id . '.mp4', 'yt/week-' . $part->id . '.json']);
         }
 
+        Storage::disk('local')->delete(self::itemsFile($story));
         $story->delete();
 
         return redirect()->route('admin.rashifal.index')->with('success', 'Rashifal delete ho gaya.');
@@ -177,6 +230,9 @@ class RashifalController extends Controller
             'cards.*.caption' => ['nullable', 'string', 'max:2200'], // Instagram caption limit
             'cards.*.hashtags'=> ['nullable', 'string', 'max:2000'],
             'cards.*.image'   => ['required', 'string'],
+            'cards.*.item'    => ['nullable', 'array'],            // AI ka poora data — video dobara banane ke liye
+            'festival'        => ['nullable', 'string', 'max:60'],
+            'panchang'        => ['nullable', 'array'],
             'best'            => ['nullable', 'array', 'max:12'],   // 🍀 din ki best 6 (card order) — FB + YouTube ke liye
             'best.*'          => ['integer', 'between:1,13'],
         ]);
@@ -217,6 +273,15 @@ class RashifalController extends Controller
                 ] + ($best && ! in_array((int) $cardItem['order'], $best, true)
                     ? ['fb_status' => PartCard::SKIPPED, 'yt_status' => PartCard::SKIPPED]
                     : []))->id;
+            }
+
+            $saveItems = collect($cardsInput)->filter(fn ($c) => ! empty($c['item']))->mapWithKeys(fn ($c) => [(int) $c['order'] => $c['item']])->all();
+            if ($saveItems) {
+                Storage::disk('local')->put(self::itemsFile($story), json_encode([
+                    'festival' => $data['festival'] ?? '',
+                    'panchang' => $data['panchang'] ?? null,
+                    'items'    => $saveItems,
+                ], JSON_UNESCAPED_UNICODE));
             }
 
             return response()->json([
@@ -554,7 +619,7 @@ class RashifalController extends Controller
         ]);
         @set_time_limit(600);
 
-        if ($card->isPosted() || $card->isFbPosted() || $card->isYtPosted()) {
+        if (self::isPostedAnywhere($card)) {
             return response()->json(['ok' => false, 'error' => 'Ye card post ho chuka hai — video nahi badli.'], 422);
         }
         $cover = $this->decodeDataUrl($data['cover']);

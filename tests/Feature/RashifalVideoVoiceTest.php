@@ -383,4 +383,48 @@ class RashifalVideoVoiceTest extends TestCase
         $streamLoopCmds = array_filter($cmds, fn ($c) => is_array($c) && in_array('-stream_loop', $c, true) && in_array('-t', $c, true));
         $this->assertGreaterThanOrEqual(3, count($streamLoopCmds));
     }
+
+    /** 🔄 Ek rashi ki video fail ho to baad me sirf usi ki dobara banti hai. */
+    public function test_single_card_video_can_be_remade_from_saved_item_data(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $user = User::create(['name' => 'A', 'email' => 'remake@example.com', 'password' => bcrypt('x'), 'role' => 'admin']);
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $item = ['_idx' => 0, '_style' => 2, 'rashi' => 'mesh', 'prediction' => 'આજનો દિવસ સારો છે.', 'love' => 'પ્રેમ વધશે', 'love_score' => 7,
+            'career' => 'કામ થશે', 'career_score' => 8, 'health' => 'સારું', 'health_score' => 6, 'rating' => 4,
+            'lucky_number' => 9, 'lucky_color' => 'લાલ', 'do' => 'દાન', 'dont' => 'ગુસ્સો', 'upay' => 'દીવો કરો'];
+
+        $res = $this->actingAs($user)->postJson(route('admin.rashifal.save'), [
+            'date' => '2026-12-16', 'language' => 'gujarati', 'festival' => '', 'panchang' => ['tithi' => 'x'],
+            'cards' => [
+                ['order' => 1, 'text' => 'Mesh', 'image' => $png, 'item' => $item],
+                ['order' => 2, 'text' => 'Vrishabh', 'image' => $png], // data ke bina (purana card)
+            ],
+        ])->assertOk();
+        $story = Story::findOrFail($res->json('collection'));
+        $mesh = PartCard::findOrFail($res->json('cards.1'));
+        $old = PartCard::findOrFail($res->json('cards.2'));
+        $link = fn ($c) => route('admin.rashifal.index', ['remake' => $c->id]);
+
+        $this->get(route('admin.rashifal.show', $story))->assertOk()->assertSee($link($mesh), false)->assertDontSee($link($old), false);
+
+        $page = $this->get($link($mesh))->assertOk();
+        $job = $page->viewData('remake');
+        $this->assertSame([$mesh->id, 1, '2026-12-16', 'gujarati'], [$job['card'], $job['order'], $job['date'], $job['language']]);
+        $this->assertEquals($item, $job['item']);
+        $this->assertArrayHasKey('error', $this->get($link($old))->viewData('remake'));
+
+        // Post ho chuka card — na button, na data
+        $mesh->forceFill(['fb_status' => 'posted'])->save();
+        $this->get(route('admin.rashifal.show', $story))->assertDontSee($link($mesh), false);
+        $this->assertArrayHasKey('error', $this->get($link($mesh))->viewData('remake'));
+
+        // Doosre user ka card nahi khulta
+        $other = User::create(['name' => 'B', 'email' => 'other@example.com', 'password' => bcrypt('x'), 'role' => 'user', 'menus' => ['rashifal']]);
+        $this->actingAs($other)->get($link($mesh))->assertForbidden();
+
+        $this->actingAs($user)->delete(route('admin.rashifal.destroy', $story));
+        Storage::disk('local')->assertMissing("rashifal/{$story->id}.json");
+    }
 }
