@@ -32,6 +32,60 @@ class VarshphalService
 
     public const LANGS = ['hindi', 'english', 'gujarati'];
 
+    public const SERIES = ['kundli', 'months', 'warning', 'lucky'];
+
+    private const KIT_BY_LORD = [
+        'mangal' => [
+            'mukhi' => 3, 'color_hex' => '#ef4444', 'devta' => 'hanuman',
+            'mantra' => ['hindi' => 'ॐ क्रां क्रीं क्रौं सः भौमाय नमः', 'gujarati' => 'ૐ ક્રાં ક્રીં ક્રૌં સઃ ભૌમાય નમઃ', 'english' => 'Om Kraam Kreem Kraum Sah Bhaumaya Namah'],
+            'color'  => ['hindi' => 'लाल व केसरिया', 'gujarati' => 'લાલ અને કેસરી', 'english' => 'Red & Saffron'],
+            'day'    => ['hindi' => 'मंगलवार', 'gujarati' => 'મંગળવાર', 'english' => 'Tuesday'],
+            'num'    => 9,
+        ],
+        'shukra' => [
+            'mukhi' => 6, 'color_hex' => '#f8fafc', 'devta' => 'lakshmi',
+            'mantra' => ['hindi' => 'ॐ शुं शुक्राय नमः', 'gujarati' => 'ૐ શું શુક્રાય નમઃ', 'english' => 'Om Shum Shukraya Namah'],
+            'color'  => ['hindi' => 'सफ़ेद व क्रीम', 'gujarati' => 'સફેદ અને ક્રીમ', 'english' => 'White & Cream'],
+            'day'    => ['hindi' => 'शुक्रवार', 'gujarati' => 'શુક્રવાર', 'english' => 'Friday'],
+            'num'    => 6,
+        ],
+        'budh' => [
+            'mukhi' => 4, 'color_hex' => '#22c55e', 'devta' => 'ganesh',
+            'mantra' => ['hindi' => 'ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः', 'gujarati' => 'ૐ બ્રાં બ્રીં બ્રૌં સઃ બુધાય નમઃ', 'english' => 'Om Braam Breem Braum Sah Budhaya Namah'],
+            'color'  => ['hindi' => 'हरा', 'gujarati' => 'લીલો', 'english' => 'Emerald Green'],
+            'day'    => ['hindi' => 'बुधवार', 'gujarati' => 'બુધવાર', 'english' => 'Wednesday'],
+            'num'    => 5,
+        ],
+        'chandra' => [
+            'mukhi' => 2, 'color_hex' => '#93c5fd', 'devta' => 'shiv',
+            'mantra' => ['hindi' => 'ॐ नमः शिवाय', 'gujarati' => 'ૐ નમઃ શિવાય', 'english' => 'Om Namah Shivaya'],
+            'color'  => ['hindi' => 'सफ़ेद व मोतिया', 'gujarati' => 'સફેદ અને મોતી', 'english' => 'Pearl White'],
+            'day'    => ['hindi' => 'सोमवार', 'gujarati' => 'સોમવાર', 'english' => 'Monday'],
+            'num'    => 2,
+        ],
+        'surya' => [
+            'mukhi' => 1, 'color_hex' => '#f59e0b', 'devta' => 'surya',
+            'mantra' => ['hindi' => 'ॐ घृणि सूर्याय नमः', 'gujarati' => 'ૐ ઘૃણિ સૂર્યાય નમઃ', 'english' => 'Om Ghrini Suryaya Namah'],
+            'color'  => ['hindi' => 'सुनहरा व नारंगी', 'gujarati' => 'સોનેરી અને નારંગી', 'english' => 'Gold & Orange'],
+            'day'    => ['hindi' => 'रविवार', 'gujarati' => 'રવિવાર', 'english' => 'Sunday'],
+            'num'    => 1,
+        ],
+        'guru' => [
+            'mukhi' => 5, 'color_hex' => '#facc15', 'devta' => 'vishnu',
+            'mantra' => ['hindi' => 'ॐ नमो भगवते वासुदेवाय', 'gujarati' => 'ૐ નમો ભગવતે વાસુદેવાય', 'english' => 'Om Namo Bhagavate Vasudevaya'],
+            'color'  => ['hindi' => 'पीला', 'gujarati' => 'પીળો', 'english' => 'Bright Yellow'],
+            'day'    => ['hindi' => 'गुरुवार', 'gujarati' => 'ગુરુવાર', 'english' => 'Thursday'],
+            'num'    => 3,
+        ],
+        'shani' => [
+            'mukhi' => 7, 'color_hex' => '#6366f1', 'devta' => 'shani',
+            'mantra' => ['hindi' => 'ॐ शं शनैश्चराय नमः', 'gujarati' => 'ૐ શં શનૈશ્ચરાય નમઃ', 'english' => 'Om Sham Shanaischaraya Namah'],
+            'color'  => ['hindi' => 'नीला व बैंगनी', 'gujarati' => 'વાદળી અને જાંબલી', 'english' => 'Indigo & Royal Blue'],
+            'day'    => ['hindi' => 'शनिवार', 'gujarati' => 'શનિવાર', 'english' => 'Saturday'],
+            'num'    => 8,
+        ],
+    ];
+
     public static function lang(string $lang): string
     {
         return in_array($lang, self::LANGS, true) ? $lang : 'hindi';
@@ -483,12 +537,63 @@ class VarshphalService
         };
     }
 
-    /**
-     * 🎬 Ek rashi ke kundli video ka poora ganit wala data (AI prompt, animation, caption teeno isi se).
-     */
-    public static function videoPlan(int $rashi, string $lang, array $ranking): array
+    /** 12 mahino ka score (35..96) + top 3 shubh + top 2 savdhan mahine (ganit se). */
+    public static function monthBreakdown(int $rashi, string $lang): array
     {
         $lang = self::lang($lang);
+        $raw = [];
+        foreach (range(1, 12) as $m) {
+            $day = sprintf('%d-%02d-15', self::YEAR, $m);
+            $score = 0.0;
+            foreach (self::PERIODS as $planet => $periods) {
+                foreach ($periods as [$sign, $from, $to]) {
+                    if ($day >= $from && $day <= $to) {
+                        $score += self::POINTS[$planet][self::house($rashi, $sign)] * self::WEIGHT[$planet];
+                    }
+                }
+            }
+            $raw[$m] = $score;
+        }
+        $sorted = array_keys($raw);
+        usort($sorted, fn ($a, $b) => [$raw[$b], $a] <=> [$raw[$a], $b]);
+        $best = array_slice($sorted, 0, 3);
+        sort($best);
+        $alert = array_slice(array_reverse($sorted), 0, 2);
+        sort($alert);
+
+        $short = self::MONTHS[$lang];
+        $full = self::MONTH_FULL[$lang];
+        $minS = min($raw);
+        $span = max(0.5, max($raw) - $minS);
+        $cells = [];
+        foreach (range(1, 12) as $m) {
+            $cells[] = [
+                'm'     => $m,
+                'short' => $short[$m - 1],
+                'name'  => $full[$m - 1],
+                'pct'   => (int) round(42 + (($raw[$m] - $minS) / $span) * 54),
+                'kind'  => in_array($m, $best, true) ? 'best' : (in_array($m, $alert, true) ? 'alert' : 'mid'),
+            ];
+        }
+
+        return [
+            'cells'       => $cells,
+            'best_nums'   => $best,
+            'alert_nums'  => $alert,
+            'best_names'  => implode(', ', array_map(fn ($m) => $full[$m - 1], $best)),
+            'alert_names' => implode(', ', array_map(fn ($m) => $full[$m - 1], $alert)),
+            'best_en'     => implode(', ', array_map(fn ($m) => self::MONTH_FULL['english'][$m - 1], $best)),
+            'alert_en'    => implode(', ', array_map(fn ($m) => self::MONTH_FULL['english'][$m - 1], $alert)),
+        ];
+    }
+
+    /**
+     * 🎬 Ek rashi ke video ka poora ganit wala data (kundli | months | warning | lucky).
+     */
+    public static function videoPlan(int $rashi, string $lang, array $ranking, string $series = 'kundli'): array
+    {
+        $lang = self::lang($lang);
+        $series = in_array($series, self::SERIES, true) ? $series : 'kundli';
 
         $phases = [];
         foreach (self::PERIODS['shani'] as [$sign, $from, $to]) {
@@ -497,7 +602,104 @@ class VarshphalService
             }
         }
 
+        $lord = self::LORDS[$rashi];
+        $kitRaw = self::KIT_BY_LORD[$lord] ?? self::KIT_BY_LORD['guru'];
+        $kit = [
+            'lord'      => $lord,
+            'mukhi'     => $kitRaw['mukhi'],
+            'color_hex' => $kitRaw['color_hex'],
+            'devta'     => $kitRaw['devta'],
+            'mantra'    => $kitRaw['mantra'][$lang],
+            'color'     => $kitRaw['color'][$lang],
+            'day'       => $kitRaw['day'][$lang],
+            'num'       => $kitRaw['num'],
+        ];
+        $mb = self::monthBreakdown($rashi, $lang);
+
+        $scenes = match ($series) {
+            'months' => [
+                [
+                    'id' => 'calendar_grid', 'kind' => 'calendar_grid', 'area' => 'career', 'tone' => 'mixed',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => (string) self::YEAR, 'pill' => '', 'tags' => [],
+                    'ai' => "Overview of the whole 12-month score map for {$mb['best_en']} (best) vs {$mb['alert_en']} (careful)",
+                ],
+                [
+                    'id' => 'best_months', 'kind' => 'best_months', 'area' => 'money', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $mb['best_names'], 'pill' => '', 'tags' => [],
+                    'ai' => "Why the 3 golden months ({$mb['best_en']}) bring strong financial, career or personal opportunities",
+                ],
+                [
+                    'id' => 'alert_months', 'kind' => 'alert_months', 'area' => 'health', 'tone' => 'hard',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $mb['alert_names'], 'pill' => '', 'tags' => [],
+                    'ai' => "Why the 2 careful months ({$mb['alert_en']}) need patience in spending, travel or health",
+                ],
+                [
+                    'id' => 'year_tip', 'kind' => 'year_tip', 'area' => 'relations', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $kit['day'], 'pill' => '', 'tags' => [],
+                    'ai' => "One actionable golden rule for making " . self::YEAR . " successful using these best months",
+                ],
+            ],
+            'warning' => [
+                [
+                    'id' => 'alert_focus', 'kind' => 'alert_focus', 'area' => 'career', 'tone' => 'hard',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $mb['alert_names'], 'pill' => '', 'tags' => [],
+                    'ai' => "Main test/caution in " . self::YEAR . " (Shani phase: " . ($phases ? self::phaseNote($phases, 'english') : "Rahu/Ketu in Makar-Kark") . ") during {$mb['alert_en']}",
+                ],
+                [
+                    'id' => 'mistake_watch', 'kind' => 'mistake_watch', 'area' => 'money', 'tone' => 'hard',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $mb['alert_names'], 'pill' => '', 'tags' => [],
+                    'ai' => "The biggest mistake to avoid (haste, unplanned loans, anger or loose words) during tough months",
+                ],
+                [
+                    'id' => 'turning_point', 'kind' => 'turning_point', 'area' => 'money', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $mb['best_names'], 'pill' => '', 'tags' => [],
+                    'ai' => "Relief and turning point arriving in {$mb['best_en']} as Jupiter and supportive transits help",
+                ],
+                [
+                    'id' => 'deity_upay', 'kind' => 'deity_upay', 'area' => 'relations', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $kit['day'], 'pill' => '', 'tags' => [],
+                    'ai' => "Simple free Vedic remedy/prayer on {$kit['day']} to stay protected and calm all year",
+                ],
+            ],
+            'lucky' => [
+                [
+                    'id' => 'lucky_rudraksha', 'kind' => 'lucky_rudraksha', 'area' => 'health', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $kit['mukhi'] . ['hindi' => ' मुखी', 'gujarati' => ' મુખી', 'english' => ' Mukhi'][$lang], 'pill' => '', 'tags' => [],
+                    'ai' => "Why the {$kit['mukhi']} Mukhi Rudraksha (or 5 Mukhi) aligns with this sign's ruling planet {$lord} for " . self::YEAR,
+                ],
+                [
+                    'id' => 'lucky_mantra', 'kind' => 'lucky_mantra', 'area' => 'relations', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $kit['day'], 'pill' => '', 'tags' => [],
+                    'ai' => "Chanting the sign's Vedic mantra ({$kit['mantra']}) calmly in the morning for clarity and peace",
+                ],
+                [
+                    'id' => 'lucky_day_color', 'kind' => 'lucky_day_color', 'area' => 'money', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $kit['day'] . ' · #' . $kit['num'], 'pill' => '', 'tags' => [],
+                    'ai' => "How wearing auspicious color ({$kit['color']}) and prioritizing important work on {$kit['day']} with lucky number {$kit['num']} helps",
+                ],
+                [
+                    'id' => 'lucky_blessing', 'kind' => 'lucky_blessing', 'area' => 'career', 'tone' => 'good',
+                    'planets' => [], 'badges' => [], 'houses' => [], 'effects' => (object) [],
+                    'date' => $mb['best_names'], 'pill' => '', 'tags' => [],
+                    'ai' => "Divine blessing and positive mindset for the golden months ({$mb['best_en']}) in " . self::YEAR,
+                ],
+            ],
+            default => self::scenes($rashi, $lang),
+        };
+
         return [
+            'series'         => $series,
             'rashi_key'      => self::RASHIS[$rashi],
             'rashi_idx'      => $rashi,
             'lang'           => $lang,
@@ -507,10 +709,12 @@ class VarshphalService
             'rank'           => $ranking[$rashi],
             'shani_note'     => self::phaseNote($phases, $lang),
             'shani_note_en'  => self::phaseNote($phases, 'english'),
-            'best_months'    => self::bestMonths($rashi, $lang),
-            'best_months_en' => self::bestMonths($rashi, 'english'),
-            'scenes'         => self::scenes($rashi, $lang),
-            // Opening: aadhi rashiyon me poori kundli ke grah, aadhi me kshetra ke icon (har video ek jaisi nahi)
+            'best_months'    => $mb['best_names'],
+            'best_months_en' => $mb['best_en'],
+            'alert_months'   => $mb['alert_names'],
+            'months_grid'    => $mb['cells'],
+            'kit'            => $kit,
+            'scenes'         => $scenes,
             'intro_style'    => $rashi % 2 === 0 ? 'planets' : 'areas',
             'jan1'           => array_map(fn ($sign) => self::house($rashi, $sign), self::JAN1),
         ];

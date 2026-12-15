@@ -48,6 +48,12 @@ class VarshphalController extends Controller
             'collections' => $query->get(),
             'ranking'     => $ranking, // rashi index => rank, rank ke kram me
             'year'        => VarshphalService::YEAR,
+            'seriesList'  => [
+                'months'  => '📅 Series 1: 2027 शुभ व सावधान महीने (Calendar)',
+                'warning' => '⚠️ Series 2: 2027 चेतावनी व अचूक देव उपाय',
+                'lucky'   => '📿 Series 3: 2027 लकी किट (रुद्राक्ष · मंत्र · रंग)',
+                'kundli'  => '🔮 Classic: कुंडली गोचर वीडियो (पहली वाली)',
+            ],
         ]);
     }
 
@@ -223,12 +229,14 @@ class VarshphalController extends Controller
             'rashis'   => ['required', 'array', 'min:1', 'max:4'],
             'rashis.*' => ['integer', 'between:0,11'],
             'language' => ['required', 'in:hindi,english,gujarati'],
+            'series'   => ['nullable', 'in:' . implode(',', VarshphalService::SERIES)],
         ]);
+        $series = $data['series'] ?? 'kundli';
 
         try {
             $ranking = VarshphalService::ranking();
             $plans = array_map(
-                fn ($r) => VarshphalService::videoPlan((int) $r, $data['language'], $ranking),
+                fn ($r) => VarshphalService::videoPlan((int) $r, $data['language'], $ranking, $series),
                 array_values(array_unique($data['rashis']))
             );
 
@@ -239,7 +247,7 @@ class VarshphalController extends Controller
                 'shani_note'     => $p['shani_note_en'],
                 'best_months_en' => $p['best_months_en'],
                 'scenes'         => $p['scenes'],
-            ], $plans), $data['language']);
+            ], $plans), $data['language'], $series);
 
             $items = [];
             foreach ($plans as $i => $plan) {
@@ -278,6 +286,7 @@ class VarshphalController extends Controller
             'lead'     => ['nullable', 'numeric', 'between:0,3'], // shuru me cover kitne sec (awaaz utni der se)
             'rashi'    => ['required', 'integer', 'between:0,11'],
             'language' => ['required', 'in:hindi,english,gujarati'],
+            'series'   => ['nullable', 'in:' . implode(',', VarshphalService::SERIES)],
             'text'     => ['required', 'string', 'max:8000'],
             'caption'  => ['nullable', 'string', 'max:2200'],
             'hashtags' => ['nullable', 'string', 'max:2000'],
@@ -293,8 +302,10 @@ class VarshphalController extends Controller
             return response()->json(['ok' => false, 'error' => 'Cover image sahi nahi.'], 422);
         }
 
+        $series = $data['series'] ?? 'kundli';
         $key = strtolower(VarshphalService::RASHIS[$data['rashi']]);
-        $base = PrebuiltReel::PREFIX . "{$key}-{$data['language']}-" . Str::uuid();
+        $prefixKey = $series === 'kundli' ? "{$key}-{$data['language']}-" : "{$key}-{$series}-{$data['language']}-";
+        $base = PrebuiltReel::PREFIX . $prefixKey . Str::uuid();
         $mp4 = $base . '.mp4';
         $jpg = $base . '.jpg';
 
@@ -309,19 +320,25 @@ class VarshphalController extends Controller
             );
 
             $lang = $data['language'];
+            [$catLabel, $titleLabel] = match ($series) {
+                'months'  => ["Varshphal {$year} — Calendar Months", "Varshphal {$year} — Shubh Mahine — " . ucfirst($lang)],
+                'warning' => ["Varshphal {$year} — Warning & Upay", "Varshphal {$year} — Chetavni Upay — " . ucfirst($lang)],
+                'lucky'   => ["Varshphal {$year} — Lucky Kit", "Varshphal {$year} — Lucky Kit — " . ucfirst($lang)],
+                default   => ["Varshphal {$year} Video", "Varshphal {$year} — Kundli Video — " . ucfirst($lang)],
+            };
             $story = Story::firstOrCreate(
-                ['user_id' => auth()->id(), 'type' => self::TYPE, 'language' => $lang, 'category' => "Varshphal {$year} Video"],
+                ['user_id' => auth()->id(), 'type' => self::TYPE, 'language' => $lang, 'category' => $catLabel],
                 [
-                    'title'    => "Varshphal {$year} — Kundli Video — " . ucfirst($lang),
+                    'title'    => $titleLabel,
                     'status'   => 'published',
                     'tts_mode' => 'voice', // video me awaaz pehle se hai
                 ]
             );
             $part = $story->parts()->orderBy('sort_order')->first()
-                ?? $story->parts()->create(['sort_order' => 1, 'body' => "Varshphal {$year}"]);
+                ?? $story->parts()->create(['sort_order' => 1, 'body' => $catLabel]);
 
-            // Isi rashi ka purana video (jo kahin post nahi hua) badal do
-            foreach ($part->cards()->where('image_path', 'like', PrebuiltReel::PREFIX . "{$key}-{$lang}-%")->get() as $old) {
+            // Isi rashi + series ka purana video (jo kahin post nahi hua) badal do
+            foreach ($part->cards()->where('image_path', 'like', PrebuiltReel::PREFIX . $prefixKey . '%')->get() as $old) {
                 if (! $old->isPosted() && ! $old->isYtPosted() && ! $old->isFbPosted()) {
                     app(InstagramService::class)->deleteMediaFiles($old);
                     $old->delete();

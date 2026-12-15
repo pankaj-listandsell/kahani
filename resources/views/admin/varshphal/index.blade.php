@@ -57,7 +57,15 @@
             </div>
             <div id="rashiGrid" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2"></div>
         </div>
-        <div class="grid sm:grid-cols-2 gap-4">
+        <div class="grid sm:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🎬 Video Series (naya content &amp; animation)</label>
+                <select id="series" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium">
+                    @foreach(($seriesList ?? ['kundli' => '🔮 Classic Kundli']) as $sKey => $sLbl)
+                        <option value="{{ $sKey }}" @selected($sKey === 'months')>{{ $sLbl }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🌐 Language</label>
                 <select id="language" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium">
@@ -144,8 +152,10 @@
 
 @push('scripts')
 @include('admin.partials._canvas_kit')
+@include('admin.partials._reel_deities')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.varshphal._kundli_engine')
+@include('admin.varshphal._series_engine')
 <script>
 (function() {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
@@ -159,7 +169,16 @@
 
     const K = window.CanvasKit;
     const E = window.KundliEngine;
+    const S = window.VarshphalSeriesEngine;
     E.YEAR = YEAR;
+    if (S) S.YEAR = YEAR;
+    const engineOf = it => (it?.series && it.series !== 'kundli' && S) ? S : E;
+    const PERSONA = { months: 'sutradhar', warning: 'veer', lucky: 'pujari' };
+    const SERIES_TAG = {
+        months:  { hindi: '12 महीने कैलेंडर मैप', gujarati: '12 મહિના કેલેન્ડર મેપ', english: '12-Month Calendar Map' },
+        warning: { hindi: 'गुप्त चेतावनी व उपाय', gujarati: 'ખાસ ચેતવણી અને ઉપાય', english: 'Secret Warning & Remedy' },
+        lucky:   { hindi: 'लकी किट (रुद्राक्ष · मंत्र)', gujarati: 'લકી કિટ (રુદ્રાક્ષ · મંત્ર)', english: 'Lucky Kit (Rudraksha & Mantra)' },
+    };
     let items = [];
     let busy = false;
     const el = id => document.getElementById(id);
@@ -216,13 +235,15 @@
         el('genBtn').disabled = true;
         el('genText').textContent = 'Likh raha hai…';
         try {
+            const series = el('series') ? el('series').value : 'kundli';
+            const shift = series === 'warning' ? 1 : series === 'lucky' ? 2 : 0;
             const got = [];
             for (const [n, [lang, part]] of batches.entries()) {
                 progress(`AI script likh raha hai… (${n + 1}/${batches.length}, ${LANG_LABEL[lang]}, 30–90 sec)`, 5 + 90 * n / batches.length);
-                const d = await post(GEN_URL, { rashis: part, language: lang });
+                const d = await post(GEN_URL, { rashis: part, language: lang, series });
                 got.push(...d.items);
             }
-            items = got.map(it => ({ ...it, voice: null, videoUrl: null, status: '' }));
+            items = got.map(it => ({ ...it, series: it.series || series, _theme: (Number(it.rashi_idx || 0) + shift) % 4, voice: null, videoUrl: null, status: '' }));
             await K.ensureFonts();
             renderAll();
             el('makeAllBtn').disabled = !items.length;
@@ -242,12 +263,15 @@
 
     function caption(it) {
         const L = E.L(it.lang);
+        const eng = engineOf(it);
+        const ser = it.series || 'kundli';
+        const serLbl = SERIES_TAG[ser]?.[it.lang] || '';
         // Pehli line = YouTube title: search ke shabd (rashi + varshphal + saal) + is rashi ka hook
         const hook = K.str(it.hook).trim();
         const head = {
-            english:  `${it.name_en} Horoscope ${YEAR}${hook ? ': ' + hook : ''} ✨`,
-            gujarati: `${it.name} રાશિ વર્ષફળ ${YEAR}${hook ? ': ' + hook : ''} ✨`,
-            hindi:    `${it.name_hi} राशि वर्षफल ${YEAR}${hook ? ': ' + hook : ''} ✨`,
+            english:  `${it.name_en} ${serLbl ? serLbl : 'Horoscope'} ${YEAR}${hook ? ': ' + hook : ''} ✨`,
+            gujarati: `${it.name} રાશિ ${serLbl ? serLbl : 'વર્ષફળ'} ${YEAR}${hook ? ': ' + hook : ''} ✨`,
+            hindi:    `${it.name_hi} राशि ${serLbl ? serLbl : 'वर्षफल'} ${YEAR}${hook ? ': ' + hook : ''} ✨`,
         }[it.lang] || '';
         // Doosri line: dono bhasha ke search shabd + rank (reference reels jaisa)
         const title = {
@@ -260,12 +284,15 @@
         const nextName = (it.lang === 'english' ? NAMES.english : NAMES[it.lang] || NAMES.hindi)[nextIdx];
         const next = { english: `🔔 Next: ${nextName} Horoscope ${YEAR}`, gujarati: `🔔 આગળ: ${nextName} રાશિ વર્ષફળ ${YEAR}`, hindi: `🔔 अगला वर्षफल: ${nextName} राशि` }[it.lang];
         const upays = (it.upay_cards || []).map(c => [c.day, c.text].filter(Boolean).join(': ')).join(', ') || K.str(it.upay).trim();
-        const lines = it.scenes.map(s => `${E.sceneEmoji(s)} ${E.sceneTitle(s, it.lang)} (${s.date}): ${K.str(s.result).trim()}`);
+        const lines = it.scenes.map(s => `${eng.sceneEmoji(s)} ${eng.sceneTitle(s, it.lang)} (${s.date}): ${K.str(s.result).trim()}`);
+        const extra = ser === 'lucky' && it.kit
+            ? `📿 ${it.kit.mukhi} ${{ hindi: 'मुखी रुद्राक्ष', gujarati: 'મુખી રુદ્રાક્ષ' }[it.lang] || 'Mukhi Rudraksha'} · 🕉️ ${it.kit.mantra} · 📆 ${it.kit.day} · 🎨 ${it.kit.color} · #${it.kit.num}`
+            : (ser !== 'kundli' && it.alert_months ? `⚠️ ${{ hindi: 'सावधान महीने', gujarati: 'સાવધાન મહિના' }[it.lang] || 'Careful months'}: ${it.alert_months}` : '');
         return [
             [head, title],
             [K.str(it.caption).trim()],
             [...lines, it.shani_note ? '⚠️ ' + it.shani_note : ''],
-            [`📅 ${L.bestMonths}: ${it.best_months}`, `🙏 ${L.upay}: ${upays}`],
+            [`📅 ${L.bestMonths}: ${it.best_months}`, extra, `🙏 ${L.upay}: ${upays}`],
             [K.str(it.question).trim(), next, L.note],
         ].map(sec => sec.filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
     }
@@ -280,11 +307,13 @@
     }
 
     function buildBox(it, idx) {
+        const eng = engineOf(it);
+        const serBadge = it.series && it.series !== 'kundli' ? ` · ${it.series.toUpperCase()}` : '';
         const box = document.createElement('div');
         box.className = 'bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col';
         box.innerHTML = `
             <div class="p-3 bg-orange-50 border-b border-orange-100 flex items-center justify-between gap-2 text-xs font-bold text-orange-900">
-                <span class="truncate">${GLYPH[it.rashi_idx]} #${it.rank} ${K.esc(nameOf(it))} · ${LANG_TAG[it.lang] || ''}</span>
+                <span class="truncate">${GLYPH[it.rashi_idx]} #${it.rank} ${K.esc(nameOf(it))} · ${LANG_TAG[it.lang] || ''}${serBadge}</span>
                 <button type="button" class="remove shrink-0 text-red-600 hover:underline">✕</button>
             </div>
             <div class="p-3 media-slot relative"></div>
@@ -310,10 +339,10 @@
             cv.width = 540; cv.height = 960;
             cv.className = 'w-full aspect-[9/16] rounded-lg';
             slot.appendChild(cv); window.ReelSafe?.attachOverlay(cv, {   // 📱 Reels UI + 🖼 6 frame ki jhalak
-                sheet: () => { const tm = it.voice || E.estimateTiming(E.segments(it)); return { total: tm.seconds, draw: (ctx, t) => E.frame(ctx, it, tm, t) }; },
+                sheet: () => { const tm = it.voice || eng.estimateTiming(eng.segments(it)); return { total: tm.seconds, draw: (ctx, t) => eng.frame(ctx, it, tm, t) }; },
             });
             it._canvas = cv;
-            E.drawCoverAt(cv, it); // poster = video ka cover (thumbnail)
+            eng.drawCoverAt(cv, it); // poster = video ka cover (thumbnail)
         }
 
         // Live preview: awaaz bani ho to uske saath, warna andaaze ke timing par chup-chaap
@@ -321,9 +350,9 @@
         playBtn.addEventListener('click', () => {
             if (it.videoUrl) { slot.querySelector('video')?.play(); return; }
             if (it._player) { it._player.stop(); return; }
-            const timing = it.voice || E.estimateTiming(segments(it));
+            const timing = it.voice || eng.estimateTiming(segments(it));
             playBtn.textContent = '■ Stop';
-            it._player = E.play(it._canvas, it, timing, it.voice ? it.voice.url : null, () => {
+            it._player = eng.play(it._canvas, it, timing, it.voice ? it.voice.url : null, () => {
                 it._player = null;
                 playBtn.textContent = '▶ Preview';
             });
@@ -348,15 +377,15 @@
             ta.addEventListener('input', () => {
                 set(ta.value);
                 it.voice = null;
-                if (it._canvas) E.drawCoverAt(it._canvas, it);
+                if (it._canvas) eng.drawCoverAt(it._canvas, it);
             });
             fields.appendChild(wrap);
         };
         addField('✨ Hook (cover + caption ki pehli line)', () => it.hook, v => it.hook = v, 1);
         addField('🎙 Intro (awaaz)', () => it.intro, v => it.intro = v, 3);
         it.scenes.forEach((s, j) => {
-            addField(`${E.sceneEmoji(s)} ${j + 1}. ${E.sceneTitle(s, it.lang)} — screen par nateeja`, () => s.result, v => s.result = v, 1);
-            addField(`${E.sceneEmoji(s)} ${j + 1}. awaaz`, () => s.line, v => s.line = v, 3);
+            addField(`${eng.sceneEmoji(s)} ${j + 1}. ${eng.sceneTitle(s, it.lang)} — screen par nateeja`, () => s.result, v => s.result = v, 1);
+            addField(`${eng.sceneEmoji(s)} ${j + 1}. awaaz`, () => s.line, v => s.line = v, 3);
             if (s.kind === 'timeline') {
                 addField(`${E.sceneEmoji(s)} ${j + 1}. tags (har line ek, 2)`, () => (s.tags || []).join('\n'),
                     v => { s.tags = v.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2); }, 2);
@@ -384,24 +413,28 @@
 
     async function makeVideoNow(it) {
         it._player?.stop();
+        const eng = engineOf(it);
         try {
             if (!it.voice) {
                 it._status('🎙 AI awaaz ban rahi hai… (20–60 sec)');
-                const d = await post(VOICE_URL, { language: it.lang, segments: segments(it) });
+                const payload = { language: it.lang, segments: segments(it) };
+                if (PERSONA[it.series]) payload.persona = PERSONA[it.series];
+                const d = await post(VOICE_URL, payload);
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
             }
             await K.ensureFonts();
-            const blob = await E.encode(it, it.voice, pct => it._status(`🎬 Animation video ban rahi hai… ${pct}%`));
+            const blob = await eng.encode(it, it.voice, pct => it._status(`🎬 Animation video ban rahi hai… ${pct}%`));
 
             it._status('💾 Awaaz jod kar save ho raha hai…');
-            const cover = E.coverDataUrl(it);
+            const cover = eng.coverDataUrl(it);
             const fd = new FormData();
-            fd.append('video', blob, `vp-${it.rashi_key}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
+            fd.append('video', blob, `vp-${it.rashi_key}-${it.series || 'kundli'}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`);
             fd.append('cover', cover);
             fd.append('audio', it.voice.audio);
-            fd.append('lead', E.COVER_LEAD); // video ki shuruaat me cover — awaaz itni der baad
+            fd.append('lead', eng.COVER_LEAD); // video ki shuruaat me cover — awaaz itni der baad
             fd.append('rashi', it.rashi_idx);
             fd.append('language', it.lang);
+            fd.append('series', it.series || 'kundli');
             fd.append('text', segments(it).join('\n\n'));
             fd.append('caption', caption(it));
             fd.append('hashtags', K.str(it.hashtags));

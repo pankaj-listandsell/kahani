@@ -507,11 +507,12 @@ PROMPT;
      *
      * @param  array  $rashis  [{rashi_key, name_en, rank, shani_note, best_months_en, scenes:[{ai}]}]
      */
-    public function generateVarshphalScript(array $rashis, string $language = 'hindi'): array
+    public function generateVarshphalScript(array $rashis, string $language = 'hindi', string $series = 'kundli'): array
     {
         $langPrompt = $this->langPrompt($language);
         $year = VarshphalService::YEAR;
         $count = count($rashis);
+        $series = in_array($series, VarshphalService::SERIES, true) ? $series : 'kundli';
 
         $plan = collect($rashis)->map(function ($r, $i) {
             $scenes = collect($r['scenes'])->map(fn ($s, $j) => '   Scene ' . ($j + 1) . ': ' . $s['ai'])->implode("\n");
@@ -521,6 +522,18 @@ PROMPT;
                 . " Best months (computed): {$r['best_months_en']}. It has exactly " . count($r['scenes']) . " scenes:\n{$scenes}";
         })->implode("\n\n");
 
+        $seriesBrief = match ($series) {
+            'months'  => "SERIES ANGLE — 12-MONTH CALENDAR {$year}: Focus completely on WHICH 3 golden months open big doors and WHICH 2 alert months require patience. Do NOT repeat generic yearly kundli houses — make it feel like a crisp monthly roadmap calendar video!",
+            'warning' => "SERIES ANGLE — {$year} SECRET WARNING & REMEDY: Focus on the sign's biggest challenge window (Shani/Rahu/Mangal test), common mistakes to avoid in those tough months, when relief arrives, and the sacred Devta remedy!",
+            'lucky'   => "SERIES ANGLE — {$year} LUCKY KIT (RUDRAKSHA, MANTRA & COLOR): Focus on the sign's lucky spiritual kit for {$year}: recommended Mukhi Rudraksha, sacred Vedic mantra, auspicious weekday, lucky color & number, and positive daily ritual!",
+            default   => "For each rashi below, the video shows its moon-sign kundli; each scene moves one planet into a house and you explain what it means.",
+        };
+
+        // Kundli me bhaav bolna hai; baaki series ke scene me bhaav diya hi nahi — maangoge to AI mann se bana dega
+        $lineRule = $series === 'kundli'
+            ? 'Name the planet and the house in plain words ("Shani is in your sixth house…"), mention the date window naturally if it is not the whole year, say what changes in daily life, and END with the same idea as `result`. For a TIMELINE scene speak about that life area and its date window instead of a house.'
+            : 'Speak only about what the scene brief gives (its months, weekday, mantra, colour, number or remedy). Do NOT mention any house number, degree or planet position that is not written in the brief. Say what it means in daily life, and END with the same idea as `result`.';
+
         // Har bhasha ka apna udaharan + lipi ka niyam — warna model Hindi/English/Bengali mila deta hai
         [$example, $scriptRule] = match ($language) {
             'gujarati' => ['"કમાણી વધવાના યોગ"', 'Gujarati script (ગુજરાતી લિપિ) ONLY. No Hindi/Devanagari, no Bengali, no English words. Planet names in Gujarati too (શનિ, ગુરુ, રાહુ, કેતુ, શુક્ર, મંગળ, સૂર્ય, ચંદ્ર).'],
@@ -529,9 +542,9 @@ PROMPT;
         };
 
         $prompt = <<<PROMPT
-You are an experienced, trustworthy Vedic astrologer narrating a YEARLY horoscope {$year} reel (an animated kundli video) in {$langPrompt}.
+You are an experienced, trustworthy Vedic astrologer narrating a YEARLY horoscope {$year} reel in {$langPrompt}.
 LANGUAGE RULE (most important): every text value — intro, result, line, outro, upay, caption, question — must be in {$scriptRule} Only `rashi` stays as the English key.
-For each rashi below, the video shows its moon-sign kundli; each scene moves one planet into a house and you explain what it means.
+{$seriesBrief}
 The transits, houses, dates and tones below are computed astronomically (Lahiri) — use them exactly, never invent other dates, houses or planet positions.
 
 {$plan}
@@ -544,7 +557,7 @@ For every rashi return:
 - `hook`: the year's main theme for this sign in 4-9 words, based on its strongest scenes, worded as a possibility and never as a promise (e.g. "good signs for career after June" / "a favourable time for marriage talks"), no emoji.
 - `scenes`: exactly as many objects as that rashi's scenes listed, same order, each with:
     - `result`: 2-6 word outcome shown on screen (e.g. {$example}), no emoji, no full stop.
-    - `line`: voiceover 14-24 words. Name the planet and the house in plain words ("Shani is in your sixth house…"), mention the date window naturally if it is not the whole year, say what changes in daily life, and END with the same idea as `result`. For a TIMELINE scene speak about that life area and its date window instead of a house.
+    - `line`: voiceover 14-24 words. {$lineRule}
     - `tags`: only for TIMELINE scenes — 2 very short words (1-2 words each) shown as chips, e.g. opportunities or things to avoid in that window; otherwise an empty array.
 - `outro`: voiceover 18-28 words: the best months (use the computed ones), one FREE simple remedy, and a warm closing line asking them to tell their goals for {$year} in the comments.
 - `upay`: the same remedy in 5-12 words (mantra, Saturday/Thursday charity, feeding birds or cows, lamp under peepal). Never gemstones, paid puja or anything to buy.
