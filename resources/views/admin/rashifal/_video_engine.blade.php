@@ -477,6 +477,7 @@ window.RashifalVideo = (function () {
         });
         return {
             t, mood, talk,
+            style: info.mascotStyle || 0,
             star: !!sc && sc.name === 'pred' && mood >= 5 && k > 0.3 && k < 2.0,
             shake: sc && sc.name === 'do' && str(item.dont) && k > 0.75 && k < 1.6 ? Math.sin((k - 0.75) * 18) * 0.14 * (1 - (k - 0.75) / 0.85) : 0,
             wave: t < tl.coverEnd - 0.7 || (!!sc && sc.name === 'cta'),

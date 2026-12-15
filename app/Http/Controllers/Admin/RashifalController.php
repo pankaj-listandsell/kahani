@@ -355,6 +355,8 @@ class RashifalController extends Controller
             'frames.*.text'   => ['required', 'string'],
             'frames.*.label'  => ['nullable', 'string', 'max:80'],
             'frames.*.image'  => ['required', 'string'],
+            'clips'           => ['nullable', 'array'],
+            'clips.*'         => ['nullable', 'file', 'max:51200'],
         ]);
 
         try {
@@ -407,13 +409,27 @@ class RashifalController extends Controller
                 ], JSON_UNESCAPED_UNICODE),
             ]);
 
+            $clips = $request->file('clips', []);
             foreach ($frames as $i => $frame) {
                 $decoded = $this->decodeDataUrl($frame['image']);
                 if (! $decoded) {
                     throw new \RuntimeException('Frame ' . ($i + 1) . ' ki image sahi nahi aayi.');
                 }
-                $path = 'cards/' . Str::uuid() . '.' . $decoded['ext'];
+                $uuid = (string) Str::uuid();
+                $clip = $clips[$i] ?? null;
+                $hasClip = $clip && $clip->isValid();
+                $path = $hasClip
+                    ? \App\Support\PrebuiltReel::PREFIX . 'wk-' . $uuid . '.' . $decoded['ext']
+                    : 'cards/' . $uuid . '.' . $decoded['ext'];
                 Storage::disk('public')->put($path, $decoded['binary']);
+
+                if ($hasClip) {
+                    $animRel = \App\Support\PrebuiltReel::siblingMp4($path);
+                    if ($animRel) {
+                        Storage::disk('public')->putFileAs(dirname($animRel), $clip, basename($animRel));
+                    }
+                }
+
                 $part->cards()->create([
                     'sort_order' => $i + 1,
                     'image_path' => $path,

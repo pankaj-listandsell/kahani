@@ -11,9 +11,9 @@
 window.ReelEncoder = (function () {
     const DW = 1080;
 
-    /** ctx ko design coords (1080 chauda) par set karo aur pichhle frame ki state saaf karo. */
-    function prep(ctx, canvas) {
-        const s = canvas.width / DW;
+    /** ctx ko design coords (default 1080 chauda, 16:9 me 1920) par set karo aur pichhle frame ki state saaf karo. */
+    function prep(ctx, canvas, designWidth = DW) {
+        const s = canvas.width / designWidth;
         ctx.setTransform(s, 0, 0, s, 0, 0);
         ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
         ctx.setLineDash([]); ctx.lineDashOffset = 0;
@@ -21,7 +21,7 @@ window.ReelEncoder = (function () {
     }
 
     /** Poori video → Blob. total = second, draw(ctx, t). */
-    async function encode({ total, draw, fps = 30, width = 720, height = 1280 }, onProgress) {
+    async function encode({ total, draw, fps = 30, width = 720, height = 1280, designWidth = DW, bitrate = 5_000_000 }, onProgress) {
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
         const ctx = canvas.getContext('2d', { alpha: false });
@@ -30,7 +30,7 @@ window.ReelEncoder = (function () {
         if (window.VideoEncoder && window.Mp4Muxer) {
             let cfg = null;
             for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.42001f']) {
-                const c = { codec, width, height, bitrate: 5_000_000, framerate: fps, avc: { format: 'avc' } };
+                const c = { codec, width, height, bitrate, framerate: fps, avc: { format: 'avc' } };
                 try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break; } } catch (e) {}
             }
             if (cfg) {
@@ -44,7 +44,7 @@ window.ReelEncoder = (function () {
                 enc.configure(cfg);
                 for (let i = 0; i < n; i++) {
                     if (err) throw err;
-                    prep(ctx, canvas);
+                    prep(ctx, canvas, designWidth);
                     draw(ctx, i / fps);
                     const vf = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
                     enc.encode(vf, { keyFrame: i % (fps * 2) === 0 });
@@ -64,7 +64,7 @@ window.ReelEncoder = (function () {
         // Fallback: real-time recording (video jitni lambi utna time lagega)
         if (!canvas.captureStream || !window.MediaRecorder) throw new Error('Is browser me video nahi ban sakti — Chrome ya Edge use karo.');
         const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-        const rec = new MediaRecorder(canvas.captureStream(fps), { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+        const rec = new MediaRecorder(canvas.captureStream(fps), { mimeType: mime, videoBitsPerSecond: bitrate });
         const parts = [];
         rec.ondataavailable = e => e.data.size && parts.push(e.data);
         const done = new Promise(r => { rec.onstop = r; });
@@ -73,7 +73,7 @@ window.ReelEncoder = (function () {
         await new Promise(resolve => {
             const loop = () => {
                 const t = (performance.now() - t0) / 1000;
-                prep(ctx, canvas);
+                prep(ctx, canvas, designWidth);
                 draw(ctx, Math.min(t, total));
                 onProgress && onProgress(Math.min(99, Math.round(100 * t / total)));
                 if (t >= total) { resolve(); return; }
@@ -100,7 +100,7 @@ window.ReelEncoder = (function () {
      * Canvas par live preview. sounds diye hon to Web Audio ki ghadi se chalta hai (awaaz aur
      * animation ek saath); warna sirf animation. Koi sound load na ho to bhi preview chalta hai.
      */
-    function play({ canvas, total, draw, sounds = [], onEnd }) {
+    function play({ canvas, total, draw, sounds = [], designWidth = DW, onEnd }) {
         const ctx = canvas.getContext('2d');
         let raf = null, stopped = false, nodes = [], clock = null;
         const stop = () => {
@@ -115,7 +115,7 @@ window.ReelEncoder = (function () {
             const loop = () => {
                 const t = clock();
                 if (t >= total) { stop(); return; }
-                prep(ctx, canvas);
+                prep(ctx, canvas, designWidth);
                 draw(ctx, Math.max(0, t));
                 raf = requestAnimationFrame(loop);
             };

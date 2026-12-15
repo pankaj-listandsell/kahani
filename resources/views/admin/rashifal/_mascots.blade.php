@@ -21,41 +21,116 @@ window.RashiMascots = window.RashiMascots || (function () {
     const rgba = (hex, a) => { const n = hexN(hex); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 
     // ---------------------------------------------------------------------
+    //  🎨 Auto 5 Styles: 0=chibi · 1=neon · 2=emblem · 3=pastel · 4=vedic
+    // ---------------------------------------------------------------------
+    let ST_MODE = 0;
+    const STYLE_COUNT = 5;
+
+    function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0, l = (max + min) / 2;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            h /= 6;
+        }
+        return [h, s, l];
+    }
+    function hslToHex(h, s, l) {
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+        const f = t => {
+            t = (t + 1) % 1;
+            if (t < 1 / 6) return p + (q - p) * 6 * t;
+            if (t < 1 / 2) return q;
+            if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+            return p;
+        };
+        return '#' + [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(v => Math.round(clamp(v) * 255).toString(16).padStart(2, '0')).join('');
+    }
+    function themeHex(c) {
+        if (!ST_MODE || typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) return c;
+        const n = hexN(c);
+        const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        let [h, s, l] = rgbToHsl(r, g, b);
+        if (ST_MODE === 1) { // Neon Pop: rich midnight cosmos + vivid cyan/pink electric saturation
+            if (l > 0.90) return mix('#67e8f9', '#f0abfc', (h % 0.5) * 2);
+            if (l < 0.16) return '#1e1b4b';
+            return hslToHex((h + 0.52) % 1, Math.min(1, Math.max(0.75, s * 1.35)), clamp(l * 0.85, 0.28, 0.72));
+        }
+        if (ST_MODE === 3) { // Kawaii Pastel: soft marshmallow brights
+            return hslToHex((h + 0.08) % 1, Math.min(0.78, s * 0.85), Math.max(0.68, Math.min(0.92, l * 0.55 + 0.42)));
+        }
+        if (ST_MODE === 4) { // Sacred Vedic: warm saffron, kumkum, temple gold, chandan ivory
+            const vh = (h < 0.18 || h > 0.85) ? h : ((h * 0.35 + 0.06) % 1);
+            return hslToHex(vh, Math.min(0.92, Math.max(0.45, s)), clamp(l, 0.25, 0.90));
+        }
+        return c;
+    }
+    function activeInk() {
+        if (ST_MODE === 1) return '#38bdf8';
+        if (ST_MODE === 3) return '#7c5c8a';
+        if (ST_MODE === 4) return '#581c0c';
+        return INK;
+    }
+    function activeLw(lw) {
+        if (!lw) return 0;
+        if (ST_MODE === 1) return lw * 1.15;
+        if (ST_MODE === 3) return lw * 0.72;
+        return lw;
+    }
+
+    // ---------------------------------------------------------------------
     //  Rang + rekha
     // ---------------------------------------------------------------------
     /** Upar halka → neeche gehra (ek hi rang ka) — flat cartoon me thodi golai. */
     function grad(ctx, base, y0, y1) {
+        const b = themeHex(base);
         const g = ctx.createLinearGradient(0, y0, 0, y1);
-        g.addColorStop(0, mix(base, '#ffffff', 0.22)); g.addColorStop(0.55, base); g.addColorStop(1, mix(base, '#000000', 0.16));
+        g.addColorStop(0, mix(b, '#ffffff', 0.22)); g.addColorStop(0.55, b); g.addColorStop(1, mix(b, '#000000', 0.16));
         return g;
     }
     /** Path banao (fn), bharo, phir syahi ki rekha. */
-    function shape(ctx, fill, fn, lw = LW) {
+    function shape(ctx, fill, fn, lw = LW, keepRaw = false) {
+        const f = keepRaw ? fill : themeHex(fill);
+        const ink = activeInk(), strokeW = activeLw(lw);
         ctx.beginPath(); fn();
-        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-        if (lw) { ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
+        if (f) { ctx.fillStyle = f; ctx.fill(); }
+        if (strokeW) {
+            ctx.save();
+            if (ST_MODE === 1) { ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 12; }
+            ctx.strokeStyle = ink; ctx.lineWidth = strokeW; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+            ctx.restore();
+        }
     }
     const ell = (ctx, x, y, rx, ry, rot = 0) => () => ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
     const circ = (ctx, x, y, r) => () => ctx.arc(x, y, r, 0, TAU);
     const rrect = (ctx, x, y, w, h, r) => () => ctx.roundRect(x, y, w, h, r);
     /** Kai gole mila kar ek baadal / oon / ayaal — bahar ek hi saaf rekha. */
     function cloud(ctx, pts, fill, lw = LW) {
-        ctx.fillStyle = INK;
-        pts.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r + lw * 0.75, 0, TAU); ctx.fill(); });
-        ctx.fillStyle = fill;
+        const f = themeHex(fill), ink = activeInk(), strokeW = activeLw(lw);
+        ctx.save();
+        if (ST_MODE === 1) { ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 12; }
+        ctx.fillStyle = ink;
+        pts.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r + strokeW * 0.75, 0, TAU); ctx.fill(); });
+        ctx.restore();
+        ctx.fillStyle = f;
         pts.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); });
     }
     /** Moti rekha (haath / pair / seeng): pehle syahi, phir rang. */
     function limb(ctx, pts, w, color, cap = 'round') {
+        const c = themeHex(color), ink = activeInk(), sw = activeLw(LW);
         const line = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); };
         ctx.lineCap = cap; ctx.lineJoin = 'round';
-        line(); ctx.strokeStyle = INK; ctx.lineWidth = w + LW * 1.5; ctx.stroke();
-        line(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+        line(); ctx.strokeStyle = ink; ctx.lineWidth = w + sw * 1.5; ctx.stroke();
+        line(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
     }
     function curve(ctx, fn, w, color) {
+        const c = themeHex(color), ink = activeInk(), sw = activeLw(LW);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath(); fn(); ctx.strokeStyle = INK; ctx.lineWidth = w + LW * 1.5; ctx.stroke();
-        ctx.beginPath(); fn(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+        ctx.beginPath(); fn(); ctx.strokeStyle = ink; ctx.lineWidth = w + sw * 1.5; ctx.stroke();
+        ctx.beginPath(); fn(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
     }
     function star4(ctx, x, y, r, color) {
         ctx.fillStyle = color; ctx.beginPath();
@@ -77,12 +152,12 @@ window.RashiMascots = window.RashiMascots || (function () {
             star4(ctx, x, y, r * 0.8, '#fff6c2');
             return;
         }
-        shape(ctx, '#ffffff', ell(ctx, x, y, r * 0.92, r * 1.08), r * 0.16);
+        shape(ctx, '#ffffff', ell(ctx, x, y, r * 0.92, r * 1.08), r * 0.16, true);
         const lx = (st.look || 0) * r * 0.18;
-        shape(ctx, iris, circ(ctx, x + lx, y + r * 0.08, r * 0.66), 0);
-        shape(ctx, '#000000', circ(ctx, x + lx, y + r * 0.12, r * 0.34), 0);
-        shape(ctx, '#ffffff', circ(ctx, x + lx - r * 0.24, y - r * 0.24, r * 0.27), 0);
-        shape(ctx, '#ffffff', circ(ctx, x + lx + r * 0.22, y + r * 0.3, r * 0.11), 0);
+        shape(ctx, ST_MODE === 1 ? '#06b6d4' : iris, circ(ctx, x + lx, y + r * 0.08, r * 0.66), 0, true);
+        shape(ctx, '#000000', circ(ctx, x + lx, y + r * 0.12, r * 0.34), 0, true);
+        shape(ctx, '#ffffff', circ(ctx, x + lx - r * 0.24, y - r * 0.24, r * 0.27), 0, true);
+        shape(ctx, '#ffffff', circ(ctx, x + lx + r * 0.22, y + r * 0.3, r * 0.11), 0, true);
         if (st.mood >= 5) star4(ctx, x + lx + r * 0.3, y - r * 0.38, r * 0.2, '#ffffff');   // chamakti aankh
         if (lash) {
             ctx.strokeStyle = INK; ctx.lineWidth = r * 0.14; ctx.lineCap = 'round';
@@ -537,22 +612,164 @@ window.RashiMascots = window.RashiMascots || (function () {
         }
     }
 
-    /** Kirdaar banao: pair (x, feetY) par, poori lambai height px. */
-    function draw(ctx, idx, x, feetY, height, st = {}) {
-        const fn = M[((idx % 12) + 12) % 12];
-        const s = height / 600, t = st.t || 0;
-        const ph = idx * 0.83;
-        const full = { mood: 3, talk: null, ...st, t, ph, blink: ((t + ph) % 3.4) > 3.27 };
-        const bob = Math.sin(t * 2.2 + ph) * 5 + (full.mood >= 5 ? Math.abs(Math.sin(t * 3.2)) * -8 : 0);
+    // =====================================================================
+    //  Style 2: Royal 3D Gold & Ruby Zodiac Emblem (centered at HEAD[idx])
+    // =====================================================================
+    const EMB_SYM = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+    function drawRoyalEmblem(ctx, idx, st) {
+        const [hx, hy, hr] = HEAD[idx];
+        const cx = hx, cy = hy + 38, r = Math.max(hr * 1.15, 225);
+        const tilt = (st.shake || 0) + Math.sin(st.t * 1.4 + idx) * 0.04;
+        const pulse = st.talk != null ? (1 + clamp(st.talk) * 0.045) : (st.wave ? 1 + Math.sin(st.t * 4) * 0.025 : 1);
+
         ctx.save();
-        ctx.translate(x, feetY); ctx.scale(s, s);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(0, 6, 150, 20, 0, 0, TAU); ctx.fill();
-        ctx.translate(0, bob);
-        fn(ctx, full);
-        moodFx(ctx, idx, full);
+        ctx.translate(cx, cy);
+        ctx.rotate(tilt);
+        ctx.scale(pulse, pulse);
+
+        // Spinning sacred 16-petal lotus sun halo
+        ctx.save();
+        ctx.rotate(st.t * 0.35);
+        for (let k = 0; k < 16; k++) {
+            ctx.rotate(TAU / 16);
+            ctx.fillStyle = k % 2 ? 'rgba(253,224,71,0.22)' : 'rgba(245,158,11,0.34)';
+            ctx.beginPath(); ctx.moveTo(-24, -r * 0.94); ctx.lineTo(0, -r * 1.24); ctx.lineTo(24, -r * 0.94); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+
+        // Heavy 3D brushed gold rim + jewel studs
+        const goldRing = ctx.createLinearGradient(-r, -r, r, r);
+        goldRing.addColorStop(0, '#fffbeb'); goldRing.addColorStop(0.35, '#fbbf24'); goldRing.addColorStop(0.7, '#b45309'); goldRing.addColorStop(1, '#fde047');
+        ctx.fillStyle = goldRing; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, TAU); ctx.fill(); ctx.stroke();
+
+        // Ruby/Sapphire inner royal enamel dial
+        const dial = ctx.createRadialGradient(-r * 0.25, -r * 0.3, 12, 0, 0, r * 0.8);
+        dial.addColorStop(0, idx % 2 ? '#1e3a8a' : '#881337');
+        dial.addColorStop(1, '#12081c');
+        ctx.fillStyle = dial; ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, TAU); ctx.fill(); ctx.stroke();
+
+        // 8 Jewel studs around gold bezel
+        for (let j = 0; j < 8; j++) {
+            const a = j * TAU / 8;
+            ctx.fillStyle = j % 2 ? '#ef4444' : '#38bdf8';
+            ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, 8, 0, TAU); ctx.fill(); ctx.stroke();
+        }
+
+        // Custom gold sculptural Zodiac motif per Rashi + gleaming Symbol
+        ctx.strokeStyle = '#fde047'; ctx.fillStyle = '#fde047'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 10;
+        if (idx === 0) { // Aries curving gold horns
+            [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(0, 48); ctx.bezierCurveTo(s * 18, -32, s * 104, -90, s * 78, -28); ctx.stroke(); });
+        } else if (idx === 1) { // Vrishabh crescent bull horns
+            ctx.beginPath(); ctx.arc(0, -14, 68, 0.2, Math.PI - 0.2, true); ctx.stroke();
+        } else if (idx === 4) { // Simha radiant sun crown
+            for (let m = 0; m < 12; m++) { const a = m * TAU / 12; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 68, Math.sin(a) * 68); ctx.lineTo(Math.cos(a) * 96, Math.sin(a) * 96); ctx.stroke(); }
+        } else if (idx === 6) { // Tula golden justice beam
+            ctx.beginPath(); ctx.moveTo(-76, -34); ctx.lineTo(76, -34); ctx.moveTo(0, -56); ctx.lineTo(0, 60); ctx.stroke();
+        } else if (idx === 8) { // Dhanu cosmic bow & arrow
+            ctx.beginPath(); ctx.arc(-18, 0, 74, -1.1, 1.1); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(72, 0); ctx.lineTo(50, -18); ctx.moveTo(72, 0); ctx.lineTo(50, 18); ctx.stroke();
+        }
+
+        // Radiant embossed zodiac sign center
+        ctx.save();
+        ctx.shadowColor = 'rgba(253,224,71,0.8)'; ctx.shadowBlur = 18;
+        ctx.fillStyle = goldRing;
+        ctx.font = `900 ${Math.round(r * 0.62)}px "Segoe UI Symbol", sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(EMB_SYM[idx], 0, 8);
+        ctx.restore();
+
+        // Top royal crown crest
+        ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-42, -r * 0.90); ctx.lineTo(-52, -r * 1.12); ctx.lineTo(-18, -r * 1.00);
+        ctx.lineTo(0, -r * 1.18); ctx.lineTo(18, -r * 1.00); ctx.lineTo(52, -r * 1.12);
+        ctx.lineTo(42, -r * 0.90); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
     }
 
-    return { draw, HEAD, COUNT: 12 };
+    function drawStyleBackdrop(ctx, idx, st) {
+        const [hx, hy, hr] = HEAD[idx];
+        if (ST_MODE === 1) { // Neon dual-ring glow aura
+            ctx.save();
+            ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 8; ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 22;
+            ctx.beginPath(); ctx.arc(hx, hy + 45, hr * 1.24, 0, TAU); ctx.stroke();
+            ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 4; ctx.shadowColor = '#f472b6'; ctx.shadowBlur = 18;
+            ctx.beginPath(); ctx.arc(hx, hy + 45, hr * 1.38, 0, TAU); ctx.stroke();
+            ctx.restore();
+        } else if (ST_MODE === 3) { // Soft pastel marshmallow halo + cloud
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,228,242,0.22)';
+            ctx.beginPath(); ctx.arc(hx, hy + 45, hr * 1.34, 0, TAU); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 4; ctx.setLineDash([12, 10]);
+            ctx.beginPath(); ctx.arc(hx, hy + 45, hr * 1.44, st.t * 0.4, st.t * 0.4 + TAU); ctx.stroke();
+            ctx.restore();
+        } else if (ST_MODE === 4) { // Vedic Prabhamandal arch + Blooming Lotus Pedestal
+            ctx.save();
+            const g = ctx.createRadialGradient(hx, hy + 20, 20, hx, hy + 20, hr * 1.5);
+            g.addColorStop(0, 'rgba(253,224,71,0.48)'); g.addColorStop(1, 'rgba(251,146,60,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy + 20, hr * 1.5, 0, TAU); ctx.fill();
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.arc(hx, hy + 20, hr * 1.26, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+            // Sacred Kamalasan lotus petals under feet (0, 0)
+            [-2, -1, 0, 1, 2].forEach(k => {
+                ctx.fillStyle = k % 2 ? '#fb7185' : '#f43f5e'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(k * 42, 4, 34, 18, k * 0.18, 0, TAU); ctx.fill(); ctx.stroke();
+            });
+            ctx.restore();
+        }
+    }
+
+    function drawStyleForeground(ctx, idx, st) {
+        const [hx, hy, hr] = HEAD[idx];
+        if (ST_MODE === 3) { // Floating pastel stars/hearts
+            [-1, 1].forEach(s => star4(ctx, hx + s * hr * 1.15, hy - hr * 0.55 + Math.sin(st.t * 3 + s) * 10, 18, s < 0 ? '#f9a8d4' : '#a5f3fc'));
+        } else if (ST_MODE === 4) { // Sacred saffron Chandan Tilak at forehead top
+            ctx.save();
+            ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(hx - 7, hy - hr * 0.58, 14, 30, 7); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(hx, hy - hr * 0.44, 6, 0, TAU); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    /** Kirdaar banao: pair (x, feetY) par, poori lambai height px. */
+    function draw(ctx, idx, x, feetY, height, st = {}) {
+        const i = ((idx % 12) + 12) % 12;
+        const fn = M[i];
+        const s = height / 600, t = st.t || 0;
+        const ph = i * 0.83;
+        const full = { mood: 3, talk: null, ...st, t, ph, blink: ((t + ph) % 3.4) > 3.27 };
+        const bob = Math.sin(t * 2.2 + ph) * 5 + (full.mood >= 5 ? Math.abs(Math.sin(t * 3.2)) * -8 : 0);
+        const mode = ((Number(st.style) || 0) % STYLE_COUNT + STYLE_COUNT) % STYLE_COUNT;
+
+        ctx.save();
+        ctx.translate(x, feetY); ctx.scale(s, s);
+        if (mode !== 2 && mode !== 4) {
+            ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(0, 6, 150, 20, 0, 0, TAU); ctx.fill();
+        }
+        ctx.translate(0, bob);
+
+        ST_MODE = mode;
+        try {
+            if (mode === 2) {
+                drawRoyalEmblem(ctx, i, full);
+            } else {
+                drawStyleBackdrop(ctx, i, full);
+                fn(ctx, full);
+                drawStyleForeground(ctx, i, full);
+            }
+        } finally {
+            ST_MODE = 0;
+        }
+        moodFx(ctx, i, full);
+        ctx.restore();
+    }
+
+    return { draw, HEAD, COUNT: 12, STYLE_COUNT };
 })();
 </script>

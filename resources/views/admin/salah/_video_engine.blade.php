@@ -163,8 +163,9 @@ window.SalahVideo = (function () {
         const answer = str(item.answer);
         const takeaway = str(item.takeaway), cta = str(item.cta_question);
 
+        const hookTitle = str(item.title) || str(item.question || item.story).slice(0, 90) || L.tag;
         // Drishya + awaaz ke tukde (ek-ek)
-        const scenes = [{ kind: 'hook', say: str(item.title) }];
+        const scenes = [{ kind: 'hook', say: hookTitle }];
         qChunks.forEach((c, i) => scenes.push({ kind: 'chat', msg: i, say: c }));
         if (answer) scenes.push({ kind: 'chat', msg: qChunks.length, say: answer });
         sols.forEach((s, i) => scenes.push({ kind: 'sol', idx: i, say: [s.heading, s.text].filter(Boolean).join('। ') }));
@@ -202,12 +203,14 @@ window.SalahVideo = (function () {
             }
             ctx.restore();
         }
-        function highlight(ctx, text, cy, size, t0, t, maxW = 860, maxH = 520) {
+        function highlight(ctx, text, cy, size, t0, t, maxW = 860, maxH = 520, instant = false) {
             const Lt = fitLayout(ctx, '"' + text + '"', maxW, maxH, size, 44, 700, SERIF, 1.35);
             const y0 = cy - Lt.h / 2;
             for (let li = 0; li < Lt.lines; li++) {
-                const w = Lt.words.find(x => x.line === li), p = ease(prog(t, t0 + 0.2 + li * 0.3, 0.45));
-                ctx.fillStyle = P.hl; ctx.fillRect(w.lx - 14, y0 + li * Lt.lh + Lt.lh * 0.16, (w.lineW + 28) * p, Lt.lh * 0.78);
+                const w = Lt.words.find(x => x.line === li);
+                if (!w) continue;
+                const p = instant ? 1 : ease(prog(t, t0 + 0.1 + li * 0.25, 0.4));
+                ctx.fillStyle = P.hl; ctx.fillRect(w.lx - 14, y0 + li * Lt.lh + Lt.lh * 0.16, (w.lineW + 28) * Math.max(0.25, p), Lt.lh * 0.78);
             }
             drawWords(ctx, Lt, 0, y0, 999, P.ink);
             return y0 + Lt.h;
@@ -355,19 +358,20 @@ window.SalahVideo = (function () {
             const kind = t < T.st[1] ? 'hook' : scenes[si].kind;
             paper(ctx, t);
             if (kind === 'hook') {
-                const pa = back(prog(t, 0.05, 0.5));
+                // Pehle hi frame (t=0) aur 1s cover par poora tag + highlighted title + CTA saaf dikhe (kabhi khaali ? na aaye)
+                const pa = 0.94 + 0.06 * back(prog(t, 0.0, 0.4));
                 ctx.save(); ctx.translate(W / 2, 320); ctx.scale(pa, pa); pill(ctx, L.tag, 0, 0, 38, P.acc, '#fff', 32, 72); ctx.restore();
                 const z = 1 + t * 0.012;
-                ctx.save(); ctx.translate(W / 2, 790); ctx.scale(z, z); ctx.translate(-W / 2, -790);
-                ctx.globalAlpha = ease(prog(t, 0.1, 0.4));
-                highlight(ctx, str(item.title), 790, 80, 0.25, t);
+                ctx.save(); ctx.translate(W / 2, 775); ctx.scale(z, z); ctx.translate(-W / 2, -775);
+                ctx.globalAlpha = 1;
+                highlight(ctx, hookTitle, 775, 78, 0.0, t, 860, 520, t < 0.15);
                 ctx.restore();
                 const s = 1 + Math.sin(t * 6) * 0.06;
                 ctx.save(); ctx.translate(W / 2, 1180); ctx.scale(s, s);
                 ctx.fillStyle = P.acc; ctx.beginPath(); ctx.arc(0, 0, 88, 0, TAU); ctx.fill();
                 ctx.fillStyle = '#fff'; ctx.font = F(118, 700); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 8);
                 ctx.restore();
-                ctx.save(); ctx.globalAlpha = ease(prog(t, 1.0, 0.5)); ctx.fillStyle = P.ink; ctx.font = F(40, 600);
+                ctx.save(); ctx.globalAlpha = 0.88 + 0.12 * ease(prog(t, 0.2, 0.4)); ctx.fillStyle = P.ink; ctx.font = F(40, 700);
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L.read, W / 2, 1360); ctx.restore();
             } else if (kind === 'chat') {
                 header(ctx, t, T.st[1]);
@@ -714,12 +718,13 @@ window.SalahVideo = (function () {
                 const beat = Math.pow(Math.max(0, Math.sin(t * 7.5)), 8);
                 ctx.fillStyle = `rgba(190,18,60,${0.18 * beat})`; ctx.fillRect(0, 0, W, H);
                 vignette(ctx);
-                const tp = back(prog(t, 0.05, 0.5));
+                const tp = 0.94 + 0.06 * back(prog(t, 0.0, 0.4));
                 ctx.save(); ctx.translate(W / 2, 250); ctx.scale(tp, tp); pill(ctx, series ? '❤️ ' + partLabel : L.adult, 0, 0, 36, N.glow, '#fff', 30, 70); ctx.restore();
-                const Lt = fitLayout(ctx, str(item.title), 880, 560, 90, 50, 700, SERIF, 1.3);
+                const hookHeadline = str(item.title) || str(item.story).slice(0, 80) || L.adult;
+                const Lt = fitLayout(ctx, hookHeadline, 880, 560, 90, 50, 700, SERIF, 1.3);
                 const span = Math.max(1.2, (T.st[1] - 0.3) * 0.8);
-                drawWords(ctx, Lt, 0, 820 - Lt.h / 2, (t - 0.15) / span * Lt.words.length, '#fff', N.glow);
-                ctx.save(); ctx.globalAlpha = ease(prog(t, Math.min(1.6, T.st[1] * 0.6), 0.5)); ctx.fillStyle = '#fde68a'; ctx.font = F(40, 600);
+                drawWords(ctx, Lt, 0, 820 - Lt.h / 2, t < 0.25 ? 999 : ((t - 0.15) / span * Lt.words.length), '#fff', N.glow);
+                ctx.save(); ctx.globalAlpha = 0.88 + 0.12 * ease(prog(t, 0.2, 0.4)); ctx.fillStyle = '#fde68a'; ctx.font = F(40, 600);
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L.watch, W / 2, 1250); ctx.restore();
             } else if (sc.kind === 'story') {
                 const s = T.st[si], e = T.end(si), z = 1 + (t - s) * 0.01;

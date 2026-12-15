@@ -1239,29 +1239,42 @@ class YoutubeService
         }
         $total = $t;
 
-        $venc = [
+        $vencStill = [
             '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-threads', '1',
             '-profile:v', 'high', '-level', '4.0', '-pix_fmt', 'yuv420p', '-r', '25',
             '-g', '250', '-keyint_min', '25', '-an',
         ];
+        $vencAnim = [
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-threads', '2',
+            '-profile:v', 'high', '-level', '4.0', '-pix_fmt', 'yuv420p', '-r', '25',
+            '-g', '50', '-keyint_min', '25', '-an',
+        ];
 
         try {
-            // ---- 1) Har frame ka chhota (bina awaaz) clip — ek waqt me ek tasveer memory me ----
+            // ---- 1) Har frame ka chhota (bina awaaz) clip — animated MP4 clip ho to loop, warna still image ----
             $list = [];
             $lastErr = '';
             foreach ([[1280, 720], [854, 480]] as [$w, $h]) {
                 $list = [];
                 foreach ($cards as $i => $card) {
-                    if (! $card->image_path || ! $disk->exists($card->image_path)) {
+                    $animRel = \App\Support\PrebuiltReel::path($card);
+                    $anim = $animRel ? $disk->path($animRel) : null;
+                    if (! $anim && (! $card->image_path || ! $disk->exists($card->image_path))) {
                         throw new \RuntimeException('Frame ' . ($i + 1) . ' ki image nahi mili.');
                     }
                     $clip = $disk->path("{$tmpDir}/c{$i}.mp4");
                     $dur  = $this->fnum($durs[$i]);
                     try {
-                        $res = Process::timeout(300)->run([
-                            $ffmpeg, '-y', '-loop', '1', '-framerate', '25', '-t', $dur, '-i', $disk->path($card->image_path),
-                            '-vf', "scale={$w}:{$h}:flags=lanczos,setsar=1,format=yuv420p", '-t', $dur, ...$venc, $clip,
-                        ]);
+                        $cmdClip = $anim
+                            ? [
+                                $ffmpeg, '-y', '-stream_loop', '-1', '-i', $anim,
+                                '-t', $dur, '-vf', "scale={$w}:{$h}:flags=lanczos,setsar=1,fps=25,format=yuv420p", ...$vencAnim, $clip,
+                            ]
+                            : [
+                                $ffmpeg, '-y', '-loop', '1', '-framerate', '25', '-t', $dur, '-i', $disk->path($card->image_path),
+                                '-vf', "scale={$w}:{$h}:flags=lanczos,setsar=1,format=yuv420p", '-t', $dur, ...$vencStill, $clip,
+                            ];
+                        $res = Process::timeout(300)->run($cmdClip);
                     } catch (\Throwable $e) {
                         $res = null;
                         $lastErr = $e->getMessage();

@@ -541,7 +541,10 @@
             if (i >= 0 && !out[i]) out[i] = it; else rest.push(it);
         });
         for (let i = 0; i < 12; i++) if (!out[i]) out[i] = rest.shift() || null;
-        return out.map((it, i) => it ? Object.assign(it, { _idx: i }) : null).filter(Boolean);
+        // Har baar alag-alag mascot design style (5 styles auto-rotate across cards & batches)
+        const styles = window.RashiMascots?.STYLE_COUNT || 5;
+        const batchShift = Math.floor(Math.random() * styles);
+        return out.map((it, i) => it ? Object.assign(it, { _idx: i, _style: (i + batchShift) % styles }) : null).filter(Boolean);
     }
 
     el('genBtn').addEventListener('click', async () => {
@@ -2210,19 +2213,69 @@
         };
     }
 
-    // ---------- Drawing helpers (16:9) ----------
+    // ---------- Animated 16:9 Weekly Video Helpers (seamless 8s loop) ----------
+    const WEEK_LOOP = 8.0;
+    const W_STARS = Array.from({ length: 120 }, (_, i) => ({
+        x: ((i * 211 + 17) % 1920) / 1920, y: ((i * 157 + 29) % 1080) / 1080,
+        r: 0.9 + (i % 4) * 0.75, ph: (i * 0.73) % (Math.PI * 2), sp: 1 + (i % 3),
+    }));
+    const W_PTS = Array.from({ length: 36 }, (_, i) => ({
+        x: ((i * 227 + 41) % 1920) / 1920, y: ((i * 179 + 53) % 1080) / 1080,
+        s: 0.6 + (i % 4) * 0.28, ph: (i * 0.91) % (Math.PI * 2), sp: 1 + (i % 2),
+    }));
     const symFont = px => `${px}px "Segoe UI Symbol", "Noto Sans Symbols 2", ${K.STACK}`;
-    function wSky(ctx, idx, colors = null) {
+    function wSky(ctx, idx, colors = null, t = 1.2, elem = null) {
+        const TAU = Math.PI * 2, wp = (t / WEEK_LOOP) * TAU;
         const sky = colors || (idx < 12 ? dz().sky(idx) : dz().skyAlt);
         const g = ctx.createLinearGradient(0, 0, VW, VH);
         g.addColorStop(0, sky[0]); g.addColorStop(0.55, sky[1]); g.addColorStop(1, sky[2]);
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, VW, VH);
-        const r = rng(11 + idx * 131);
-        for (let i = 0; i < Math.round(320 * dz().starCount); i++) {
-            ctx.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`;
-            ctx.beginPath(); ctx.arc(r() * VW, r() * VH, r() * 2.4 + 0.4, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        for (let i = 0; i < Math.round(W_STARS.length * Math.min(1.5, dz().starCount)); i++) {
+            const st = W_STARS[i % W_STARS.length];
+            ctx.globalAlpha = 0.25 + 0.65 * Math.abs(Math.sin(wp * st.sp + st.ph));
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(st.x * VW, st.y * VH, st.r, 0, TAU); ctx.fill();
         }
+        ctx.restore();
+
+        // Tattva ambient motion (periodic on WEEK_LOOP so -stream_loop has zero jump)
+        const el = elem !== null ? elem : (idx < 12 ? idx % 4 : 2);
+        ctx.save();
+        if (el === 0) { // 🔥 Agni rising embers
+            W_PTS.forEach((p, k) => {
+                const ph = ((t / WEEK_LOOP) * p.sp + p.y) % 1, y = VH * (1 - ph), x = p.x * VW + Math.sin(wp + p.ph) * 28;
+                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.72;
+                ctx.fillStyle = k % 3 ? '#fb923c' : '#fde047';
+                ctx.beginPath(); ctx.arc(x, y, 2.5 + p.s * 3.8, 0, TAU); ctx.fill();
+            });
+        } else if (el === 1) { // 🌿 Prithvi drifting leaves/petals
+            W_PTS.slice(0, 22).forEach((p, k) => {
+                const ph = ((t / WEEK_LOOP) * p.sp + p.y) % 1, y = -40 + ph * (VH + 80), x = p.x * VW + Math.sin(wp + p.ph) * 44;
+                ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(x, y); ctx.rotate(wp * (k % 2 ? 1 : -1) + p.ph);
+                ctx.fillStyle = k % 3 ? '#86efac' : '#facc15';
+                ctx.beginPath(); ctx.ellipse(0, 0, 10 + p.s * 8, 4.5 + p.s * 3.5, 0, 0, TAU); ctx.fill();
+                ctx.restore();
+            });
+        } else if (el === 2) { // 🌬 Vayu golden cosmic breeze streaks
+            ctx.lineCap = 'round';
+            W_PTS.slice(0, 20).forEach(p => {
+                const ph = ((t / WEEK_LOOP) * p.sp + p.x) % 1, x = -220 + ph * (VW + 440), y = p.y * VH;
+                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.30;
+                ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3 + p.s * 2.5;
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 90, y - 16, x + 210, y); ctx.stroke();
+            });
+        } else { // 💧 Jal shimmering water bubbles
+            W_PTS.slice(0, 26).forEach(p => {
+                const ph = ((t / WEEK_LOOP) * p.sp + p.y) % 1, y = VH + 40 - ph * (VH + 80), x = p.x * VW + Math.sin(wp + p.ph) * 24;
+                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.5;
+                ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(x, y, 5 + p.s * 10, 0, TAU); ctx.stroke();
+            });
+        }
+        ctx.restore();
         drawDeco(ctx, VW, VH, idx);
     }
     function wGold(ctx, x, y, r, glyph, font) {
@@ -2285,27 +2338,37 @@
         ctx.fillText(text, cx, cy + 2);
         ctx.restore();
     }
-    function wStars(ctx, n, cx, cy, size = 62, step = 72) {
+    function wStars(ctx, n, cx, cy, size = 62, step = 72, t = 1.2) {
+        const wp = (t / WEEK_LOOP) * Math.PI * 2;
         ctx.save();
         ctx.font = `${size}px "Segoe UI Symbol", ${K.STACK}`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (let k = 0; k < 5; k++) {
-            ctx.fillStyle = k < n ? dz().accent : 'rgba(255,255,255,0.22)';
-            ctx.fillText('★', cx + (k - 2) * step, cy);
+            const on = k < n;
+            const pulse = on ? (1 + 0.10 * Math.sin(wp * 2 - k * 0.8)) : 1;
+            ctx.save();
+            ctx.translate(cx + (k - 2) * step, cy);
+            ctx.scale(pulse, pulse);
+            if (on) { ctx.shadowColor = dz().accent; ctx.shadowBlur = 12; }
+            ctx.fillStyle = on ? dz().accent : 'rgba(255,255,255,0.22)';
+            ctx.fillText('★', 0, 0);
+            ctx.restore();
         }
         ctx.restore();
     }
-    /** 12 rashi ka chakra — beech me bada emoji gola. */
-    function wWheel(ctx, cx, cy, R, centerGlyph) {
+    /** 12 rashi ka chakra — beech me bada emoji gola (smoothly spinning). */
+    function wWheel(ctx, cx, cy, R, centerGlyph, t = 1.2) {
+        const rot = (t / WEEK_LOOP) * Math.PI * 2;
         ctx.save();
         ctx.strokeStyle = dz().a(0.35); ctx.lineWidth = 3;
         [R + 72, R - 72].forEach(rad => { ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke(); });
         ctx.restore();
         SYMBOLS.forEach((s, k) => {
-            const a = -Math.PI / 2 + k * Math.PI / 6;
+            const a = -Math.PI / 2 + k * Math.PI / 6 + rot * 0.25;
             wGold(ctx, cx + R * Math.cos(a), cy + R * Math.sin(a), 54, s + '︎', symFont(60));
         });
-        wGold(ctx, cx, cy, R * 0.5, centerGlyph, `${Math.round(R * 0.55)}px ${EMOJI}`);
+        const bob = Math.sin(rot * 2) * 10;
+        wGold(ctx, cx, cy + bob, R * 0.5, centerGlyph, `${Math.round(R * 0.55)}px ${EMOJI}`);
     }
 
     /** Upar ki patti: "Saptahik Rashifal • tarikh" + daayi taraf chhota text + patli progress line. */
@@ -2349,49 +2412,75 @@
         ctx.restore();
     }
 
-    /** ⭐ Is hafte ka special: bada title, 3-4 rashi ke gole + naam + chhoti line. */
-    function drawWeekSpecial(c, sp) {
-        const ctx = c.getContext('2d'); drawLang = weekLang;
+    /** ⭐ Is hafte ka special: bada title, 3-4 rashi ke gole + naam + chhoti line (animated float & sparkles). */
+    function drawWeekSpecial(cOrCtx, sp, t = 1.2) {
+        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
+        const wp = (t / WEEK_LOOP) * Math.PI * 2;
+        drawLang = weekLang;
         K.reset(ctx);
-        wSky(ctx, 98, dz().skySpecial);
+        wSky(ctx, 98, dz().skySpecial, t, 0);
         wTopBar(ctx, '⭐ ' + sp.badge, 0);
         const f = K.fit(ctx, sp.head, { maxW: 1700, maxH: 230, size: 112, minSize: 60, lineHeight: 1.12 });
         strokedLines(ctx, f.lines, 240, f.lh, dz().accent, Math.max(10, Math.round(f.size / 8)), VW / 2);
         const n = sp.chips.length, step = n === 4 ? 430 : 540, r = n === 4 ? 135 : 150, cy = 545;
         sp.chips.forEach((ch, k) => {
             const x = VW / 2 + (k - (n - 1) / 2) * step;
-            wChip(ctx, ch, x, cy, r, 58, sp.rank ? k + 1 : null);
-            wBox(ctx, x - (step - 60) / 2, cy + r + 100, step - 60, 66, 'rgba(0,0,0,0.38)', ch.line, dz().medal[0], 32);
+            const dy = Math.sin(wp * 2 + k * 1.4) * 10;
+            wChip(ctx, ch, x, cy + dy, r, 58, sp.rank ? k + 1 : null);
+            wBox(ctx, x - (step - 60) / 2, cy + r + 100 + dy * 0.3, step - 60, 66, 'rgba(0,0,0,0.42)', ch.line, dz().medal[0], 32);
         });
         wText(ctx, sp.hint, VW / 2, 1000, 1600, 60, 40, 26, dz().soft, 'center');
     }
 
-    function drawWeekIntro(c) {
-        const ctx = c.getContext('2d'); drawLang = weekLang;
+    function drawWeekIntro(cOrCtx, t = 1.2) {
+        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
+        const wp = (t / WEEK_LOOP) * Math.PI * 2;
+        drawLang = weekLang;
         const T = wt();
         K.reset(ctx);
-        wSky(ctx, 99);
-        wWheel(ctx, 480, 560, 300, '🔮');
+        wSky(ctx, 99, null, t, 2);
+        wWheel(ctx, 480, 560, 300, '🔮', t);
         const tx = 1330;
+        const sc = 1 + 0.025 * Math.sin(wp * 2);
+        ctx.save(); ctx.translate(tx, 330); ctx.scale(sc, sc); ctx.translate(-tx, -330);
         const f = K.fit(ctx, T.head, { maxW: 980, maxH: 330, size: 150, minSize: 80, lineHeight: 1.12 });
         strokedLines(ctx, f.lines, 330, f.lh, dz().accent, Math.max(12, Math.round(f.size / 8)), tx);
+        ctx.restore();
         wPill(ctx, weekRangeLabel(), tx, 590, 52, '#dc2626', '#ffffff', 980);
         wText(ctx, T.sub, tx, 730, 980, 70, 46, 28, '#ffffff', 'center');
-        wText(ctx, T.hint, tx, 880, 980, 60, 36, 24, dz().soft, 'center');
+        wText(ctx, T.hint, tx, 880 + Math.sin(wp * 2) * 5, 980, 60, 36, 24, dz().soft, 'center');
     }
 
-    function drawWeekRashi(c, it, pos) {
-        const ctx = c.getContext('2d'); drawLang = weekLang;
+    function drawWeekRashi(cOrCtx, it, pos, t = 1.2) {
+        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
+        const wp = (t / WEEK_LOOP) * Math.PI * 2;
+        drawLang = weekLang;
         const L = wl(), T = wt();
         const i = it._idx;
         K.reset(ctx);
-        wSky(ctx, i);
+        wSky(ctx, i, null, t, i % 4);
 
         wTopBar(ctx, wnum(pos) + ' / ' + wnum(12), pos / 12);
 
-        // Baayi taraf: chinh, naam, akshar, ★, shubh ank/rang
+        // Baayi taraf: rotating chakra ring + LIVE multi-style animated RashiMascot (fallback wGold)
         const lx = 360;
-        wGold(ctx, lx, 320, 175, SYMBOLS[i] + '︎', symFont(190));
+        ctx.save();
+        ctx.translate(lx, 315); ctx.rotate(wp * 0.5);
+        ctx.strokeStyle = dz().a(0.30); ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 215, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 180, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        if (window.RashiMascots) {
+            const stStyle = typeof it._style === 'number' ? it._style : (i % (window.RashiMascots.STYLE_COUNT || 5));
+            window.RashiMascots.draw(ctx, i, lx, 505, 385, {
+                t, mood: wRating(it), style: stStyle, wave: true,
+                talk: 0.25 + 0.65 * Math.abs(Math.sin(wp * 6 + i)),
+            });
+        } else {
+            wGold(ctx, lx, 320, 175, SYMBOLS[i] + '︎', symFont(190));
+        }
+
         ctx.save();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
         K.fitOneLine(ctx, L.names[i], 620, 100, 60);
@@ -2405,7 +2494,7 @@
         K.fitOneLine(ctx, T.week, 600, 36, 24, '400');
         ctx.fillText(T.week, lx, 722);
         ctx.restore();
-        wStars(ctx, wRating(it), lx, 790);
+        wStars(ctx, wRating(it), lx, 790, 62, 72, t);
         wBox(ctx, 80, 862, 560, 78, dz().a(0.95), L.num + ': ' + wnum(it.lucky_number), dz().ink, 38);
         wBox(ctx, 80, 960, 560, 78, dz().a(0.95), L.color + ': ' + K.str(it.lucky_color), dz().ink, 38, colorHex(it.lucky_color));
 
@@ -2419,12 +2508,14 @@
         ctx.restore();
         wText(ctx, K.str(it.overview) || wShort(it), x0 + 32, 312, rw - 64, 225, 44, 24);
 
-        // Prem / Kaam / Dhan / Swasthya — % meter + line
+        // Prem / Kaam / Dhan / Swasthya — % meter + shimmering light sheen
         const boxes = [['love', T.love, '#ec4899'], ['career', T.career, '#38bdf8'], ['money', T.money, dz().accent], ['health', T.health, '#22c55e']];
+        const shinePos = (t * 2 / WEEK_LOOP) % 1;
         boxes.forEach(([k, label, col], j) => {
             const bx = x0 + (j % 2) * 575, by = 468 + Math.floor(j / 2) * 188, bw = 565, bh = 176;
             wPanel(ctx, bx, by, bw, bh, 'rgba(255,255,255,0.10)', null);
             const sc = wScore(it, k + '_score');
+            const barW = (bw - 48) * sc / 10;
             ctx.save();
             ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = dz().medal[0]; ctx.font = K.font(32);
             ctx.fillText(label, bx + 24, by + 36);
@@ -2432,8 +2523,15 @@
             ctx.fillText(wnum(sc * 10) + '%', bx + bw - 24, by + 36);
             ctx.fillStyle = 'rgba(255,255,255,0.2)';
             ctx.beginPath(); ctx.roundRect(bx + 24, by + 62, bw - 48, 14, 7); ctx.fill();
+            ctx.save();
+            ctx.beginPath(); ctx.roundRect(bx + 24, by + 62, barW, 14, 7); ctx.clip();
             ctx.fillStyle = col;
-            ctx.beginPath(); ctx.roundRect(bx + 24, by + 62, (bw - 48) * sc / 10, 14, 7); ctx.fill();
+            ctx.fillRect(bx + 24, by + 62, barW, 14);
+            const sx = bx + 24 + shinePos * (barW + 60) - 30;
+            const sg = ctx.createLinearGradient(sx - 25, 0, sx + 25, 0);
+            sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.65)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = sg; ctx.fillRect(sx - 25, by + 62, 50, 14);
+            ctx.restore();
             ctx.restore();
             wText(ctx, K.str(it[k]), bx + 24, by + 126, bw - 48, 84, 30, 20);
         });
@@ -2445,21 +2543,26 @@
         wText(ctx, T.upay + ': ' + K.str(it.upay), x0 + rw / 2, 990, rw - 60, 90, 34, 22, dz().ink, 'center', 1.25);
     }
 
-    function drawWeekEnd(c) {
-        const ctx = c.getContext('2d'); drawLang = weekLang;
+    function drawWeekEnd(cOrCtx, t = 1.2) {
+        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
+        const wp = (t / WEEK_LOOP) * Math.PI * 2;
+        drawLang = weekLang;
         const T = wt(), S = SHORT_I18N[weekLang] || SHORT_I18N.gujarati;
         K.reset(ctx);
-        wSky(ctx, 55);
+        wSky(ctx, 55, null, t, 2);
         const f = K.fit(ctx, T.endLine, { maxW: 1500, maxH: 220, size: 96, minSize: 56, lineHeight: 1.15 });
         strokedLines(ctx, f.lines, 210, f.lh, dz().accent, 12, VW / 2);
-        [['👍', S.like, '#2563eb', 420], ['↗️', S.share, '#16a34a', 960], ['🔔', S.subscribe, '#dc2626', 1500]].forEach(([icon, label, color, x]) => {
+        [['👍', S.like, '#2563eb', 420], ['↗️', S.share, '#16a34a', 960], ['🔔', S.subscribe, '#dc2626', 1500]].forEach(([icon, label, color, x], idx) => {
             const bw = 470, bh = 150, y = 480;
+            const pulse = 1 + 0.055 * Math.sin(wp * 2 - idx * 1.1);
             ctx.save();
+            ctx.translate(x, y); ctx.scale(pulse, pulse); ctx.translate(-x, -y);
             ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 24;
             ctx.fillStyle = color;
             ctx.beginPath(); ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, bh / 2); ctx.fill();
             ctx.restore();
             ctx.save();
+            ctx.translate(x, y); ctx.scale(pulse, pulse); ctx.translate(-x, -y);
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
             ctx.font = `70px ${EMOJI}`;
             ctx.fillText(icon, x - bw / 2 + 90, y + 4);
@@ -2470,9 +2573,9 @@
         wText(ctx, T.endShorts, VW / 2, 690, 1500, 80, 54, 30, dz().soft, 'center');
         wText(ctx, S.endAsk, VW / 2, 800, 1500, 70, 46, 28, '#ffffff', 'center');
         ctx.save();
-        ctx.font = symFont(64); ctx.fillStyle = dz().a(0.6);
+        ctx.font = symFont(64); ctx.fillStyle = dz().a(0.68);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        SYMBOLS.forEach((s, k) => ctx.fillText(s + '︎', VW / 2 + (k - 5.5) * 140, 960));
+        SYMBOLS.forEach((s, k) => ctx.fillText(s + '︎', VW / 2 + (k - 5.5) * 140, 960 + Math.sin(wp * 2 + k * 0.5) * 14));
         ctx.restore();
     }
 
@@ -2516,8 +2619,8 @@
         const range = weekRangeLabel();
         const sp = weekSpecial();
         const frames = [
-            { label: T.start, text: fill(T.introSay, { r: range }), draw: cv => drawWeekIntro(cv) },
-            { label: sp.chapter, text: sp.say, draw: cv => drawWeekSpecial(cv, sp) },
+            { label: T.start, text: fill(T.introSay, { r: range }), draw: cv => drawWeekIntro(cv, 1.2), drawAt: (ctx, t) => drawWeekIntro(ctx, t) },
+            { label: sp.chapter, text: sp.say, draw: cv => drawWeekSpecial(cv, sp, 1.2), drawAt: (ctx, t) => drawWeekSpecial(ctx, sp, t) },
         ];
         weekItems.forEach((it, k) => frames.push({
             label: SYMBOLS[it._idx] + ' ' + L.names[it._idx],
@@ -2525,9 +2628,10 @@
                 n: L.names[it._idx], o: endDot(it.overview), l: endDot(it.love), c: endDot(it.career),
                 m: endDot(it.money), h: endDot(it.health), d: wDayNames(it, true) || '—', u: endDot(it.upay),
             }),
-            draw: cv => drawWeekRashi(cv, it, k + 1),
+            draw: cv => drawWeekRashi(cv, it, k + 1, 1.2),
+            drawAt: (ctx, t) => drawWeekRashi(ctx, it, k + 1, t),
         }));
-        frames.push({ label: null, text: T.endSay, draw: cv => drawWeekEnd(cv) });
+        frames.push({ label: null, text: T.endSay, draw: cv => drawWeekEnd(cv, 1.2), drawAt: (ctx, t) => drawWeekEnd(ctx, t) });
         // Title har hafte special ke hisaab se (search ke liye "Saptahik Rashifal" + tarikh bani rehti hai)
         const title = fill(sp.yt, { r: range });
         const lines = weekItems.map(it => SYMBOLS[it._idx] + ' ' + L.names[it._idx] + ': ' + wShort(it)).join('\n');
@@ -2536,6 +2640,33 @@
             caption: `${title}\n\n${sp.emoji} ${sp.head}: ${sp.names}\n\n${fill(T.descIntro, { r: range })}\n\n[CHAPTERS]\n\n${lines}\n\n${S.endAsk}\n\n${T.tags}`,
             frames,
         };
+    }
+
+    let weekAnimStop = null;
+    function openWeekAnimPreview(frame) {
+        if (weekAnimStop) { weekAnimStop(); weekAnimStop = null; }
+        let modal = el('weekAnimModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'weekAnimModal';
+            modal.className = 'fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4';
+            modal.innerHTML = `<div class="bg-slate-900 rounded-xl p-3 max-w-4xl w-full border border-slate-700 shadow-2xl space-y-2">
+                <div class="flex items-center justify-between text-white text-xs font-bold px-1">
+                    <span id="weekAnimLabel">▶ Live Animation Preview (16:9)</span>
+                    <button type="button" id="weekAnimClose" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-red-600 text-white">✕ Band karein</button>
+                </div>
+                <canvas id="weekAnimCanvas" width="1280" height="720" class="w-full aspect-video rounded-lg bg-black"></canvas>
+            </div>`;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', e => { if (e.target === modal || e.target.id === 'weekAnimClose') { if (weekAnimStop) { weekAnimStop(); weekAnimStop = null; } modal.classList.add('hidden'); } });
+        }
+        el('weekAnimLabel').textContent = '▶ ' + (frame.label || 'Outro') + ' — Live 16:9 Animation';
+        modal.classList.remove('hidden');
+        const cv = el('weekAnimCanvas'), enc = window.ReelEncoder;
+        if (enc && frame.drawAt) {
+            const player = enc.play({ canvas: cv, total: 600, designWidth: VW, draw: (ctx, t) => frame.drawAt(ctx, t) });
+            weekAnimStop = player.stop;
+        }
     }
 
     function renderWeekPreview() {
@@ -2549,11 +2680,19 @@
         const row = el('weekFrames');
         row.innerHTML = '';
         p.frames.forEach(f => {
+            const wrap = document.createElement('div');
+            wrap.className = 'relative shrink-0 cursor-pointer group';
+            wrap.title = 'Click karke live animation dekho';
             const cv = document.createElement('canvas');
             cv.width = VW; cv.height = VH;
-            cv.className = 'h-36 w-auto aspect-video rounded border border-slate-200 shrink-0';
+            cv.className = 'h-36 w-auto aspect-video rounded border border-slate-200';
             f.draw(cv);
-            row.appendChild(cv);
+            const badge = document.createElement('span');
+            badge.className = 'absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold group-hover:bg-red-600 transition';
+            badge.textContent = '▶ Live';
+            wrap.append(cv, badge);
+            wrap.addEventListener('click', () => openWeekAnimPreview(f));
+            row.appendChild(wrap);
         });
         el('weekPreview').classList.remove('hidden');
     }
@@ -2604,23 +2743,51 @@
         if (!weekItems.length) return;
         const btn = el('weekSaveBtn');
         btn.disabled = true;
-        el('weekStatus').textContent = '⏳ Save ho raha hai… (14 frames + thumbnail)';
         try {
             await K.ensureFonts();
-            const p = weekPlan();
+            const p = weekPlan(), R = window.ReelEncoder;
             const off = document.createElement('canvas');
             off.width = VW; off.height = VH;
-            const frames = p.frames.map(f => { f.draw(off); return { text: f.text, label: f.label, image: off.toDataURL('image/webp', 0.85) }; });
             drawWeekThumb(off, p.special);
             const small = document.createElement('canvas');
             small.width = 1280; small.height = 720;
             small.getContext('2d').drawImage(off, 0, 0, 1280, 720);
-            const d = await postJson(WEEK_SAVE_URL, {
-                week_start: weekStart, language: weekLang, audio: el('weekAudio').value,
-                caption: p.caption, chapter_head: wt().chapterHead,
-                thumbnail: small.toDataURL('image/jpeg', 0.9), frames,
+
+            const fd = new FormData();
+            fd.append('week_start', weekStart);
+            fd.append('language', weekLang);
+            fd.append('audio', el('weekAudio').value);
+            fd.append('caption', p.caption);
+            fd.append('chapter_head', wt().chapterHead || '');
+            fd.append('thumbnail', small.toDataURL('image/jpeg', 0.9));
+
+            const total = p.frames.length;
+            for (let i = 0; i < total; i++) {
+                const f = p.frames[i];
+                f.draw(off);
+                fd.append(`frames[${i}][text]`, f.text);
+                if (f.label) fd.append(`frames[${i}][label]`, f.label);
+                fd.append(`frames[${i}][image]`, off.toDataURL('image/webp', 0.85));
+                if (R && f.drawAt) {
+                    const blob = await R.encode({
+                        total: WEEK_LOOP, draw: f.drawAt, fps: 25,
+                        width: 1280, height: 720, designWidth: VW, bitrate: 2_200_000,
+                    }, pct => {
+                        el('weekStatus').textContent = `🎬 Animated Clip ${i + 1}/${total} (${f.label || 'Outro'}) — ${pct}%`;
+                    });
+                    fd.append(`clips[${i}]`, blob, `week-${i}.` + (blob.type.includes('webm') ? 'webm' : 'mp4'));
+                }
+            }
+            el('weekStatus').textContent = '💾 Server par save ho raha hai…';
+            const r = await fetch(WEEK_SAVE_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                body: fd,
             });
-            el('weekStatus').textContent = '✅ Save ho gaya!';
+            let d;
+            try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
+            if (!d.ok) throw new Error(K.saveError(d));
+            el('weekStatus').textContent = '✅ Animated Weekly Video save ho gaya!';
             setTimeout(() => { window.location = d.redirect; }, 500);
         } catch (e) {
             el('weekStatus').textContent = '⚠ Save error: ' + e.message;
@@ -2679,6 +2846,7 @@
             // Aakhri screen: box me apna message ho to wahi, warna kuldevi wala ("kuldevi nu naam comment karo")
             cta: (el('ctaText')?.value || '').trim() ? ctaMessage() : ((C.ctaDays || [])[5] || L.cta), follow: C.follow, note: C.note,
             lang: itemsLang, devta: devtaInfo(),
+            mascotStyle: (typeof item._style === 'number' ? item._style : (i % (window.RashiMascots?.STYLE_COUNT || 5))),
         };
     }
 

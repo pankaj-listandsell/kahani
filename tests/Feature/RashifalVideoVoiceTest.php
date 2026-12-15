@@ -81,6 +81,7 @@ class RashifalVideoVoiceTest extends TestCase
             $table->string('image_path')->nullable();
             $table->longText('text')->nullable();
             $table->text('ig_caption')->nullable();
+            $table->text('yt_caption')->nullable();
             $table->string('ig_status')->nullable();
             $table->string('fb_status')->nullable();
             $table->string('yt_status')->nullable();
@@ -320,5 +321,66 @@ class RashifalVideoVoiceTest extends TestCase
         $this->assertSame('hinglish', $seen['language']);
         $this->assertSame('sakhi', $seen['persona']);
         $this->assertStringContainsString('Mesh rashi', $seen['text']);
+    }
+
+    public function test_save_week_stores_animated_clips_and_builds_animated_mp4(): void
+    {
+        Storage::fake('public');
+        $user = $this->adminUser();
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+        $frames = [
+            ['text' => 'Intro line', 'label' => 'Intro', 'image' => $png],
+            ['text' => 'Mesh rashi', 'label' => 'Mesh', 'image' => $png],
+            ['text' => 'End line', 'label' => '', 'image' => $png],
+        ];
+        $clips = [
+            \Illuminate\Http\UploadedFile::fake()->createWithContent('week-0.mp4', str_repeat('M', 2000)),
+            \Illuminate\Http\UploadedFile::fake()->createWithContent('week-1.mp4', str_repeat('N', 2000)),
+            \Illuminate\Http\UploadedFile::fake()->createWithContent('week-2.mp4', str_repeat('O', 2000)),
+        ];
+
+        $res = $this->actingAs($user)->post(route('admin.rashifal.week.save'), [
+            'week_start'   => '2026-12-14',
+            'language'     => 'gujarati',
+            'audio'        => 'music',
+            'caption'      => 'Saptahik Rashifal [CHAPTERS]',
+            'chapter_head' => 'Rashi',
+            'thumbnail'    => $png,
+            'frames'       => $frames,
+            'clips'        => $clips,
+        ], ['Accept' => 'application/json']);
+
+        $this->assertTrue((bool) $res->json('ok'), 'HTTP ' . $res->status() . ': ' . ($res->json('error') ?? $res->getContent()));
+        $res->assertOk()->assertJsonPath('ok', true);
+        $story = Story::findOrFail($res->json('story'));
+        $part = $story->parts()->with('cards')->firstOrFail();
+        $this->assertCount(3, $part->cards);
+
+        foreach ($part->cards as $card) {
+            $anim = \App\Support\PrebuiltReel::path($card);
+            $this->assertNotNull($anim);
+            $this->assertStringStartsWith('cards/vp-wk-', $anim);
+            Storage::disk('public')->assertExists($anim);
+        }
+
+        $cmds = [];
+        Process::fake(function ($pending) use (&$cmds) {
+            $cmds[] = $pending->command;
+            $out = end($pending->command);
+            if (is_string($out) && str_contains($out, '.mp4')) {
+                @mkdir(dirname($out), 0777, true);
+                file_put_contents($out, 'FAKEMP4');
+            }
+            return Process::result('', '');
+        });
+
+        $yt = app(\App\Services\YoutubeService::class);
+        $yt->forUser($user->id);
+        $built = $yt->mp4ForWeekVideo($part);
+        $this->assertSame('yt/week-' . $part->id . '.mp4', $built['mp4']);
+
+        $streamLoopCmds = array_filter($cmds, fn ($c) => is_array($c) && in_array('-stream_loop', $c, true) && in_array('-t', $c, true));
+        $this->assertGreaterThanOrEqual(3, count($streamLoopCmds));
     }
 }
