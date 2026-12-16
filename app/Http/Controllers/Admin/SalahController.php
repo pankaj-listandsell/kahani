@@ -148,8 +148,8 @@ class SalahController extends Controller
                 'category' => $data['category'] ?? null,
                 'language' => $data['language'] ?? 'gujarati',
                 'status'   => 'published',
-                // Salah hamesha AI voice ke saath (taaki bina music kabhi chup reel na jaaye)
-                'tts_mode' => ($isVideo || $this->type === 'salah') ? 'voice' : 'music',
+                // card: 6 sec ki reel bina awaaz (PartCard::hasSilentReel); video me awaaz pehle se judi hai
+                'tts_mode' => $isVideo ? 'voice' : 'music',
                 'platforms' => $this->defaultPlatforms,
             ]);
             // Group ho to har kahani = alag part (body "series:N") — auto-post uske bhaag kram me bhejta hai.

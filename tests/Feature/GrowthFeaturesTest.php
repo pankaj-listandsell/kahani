@@ -341,18 +341,18 @@ class GrowthFeaturesTest extends TestCase
         }
     }
 
-    public function test_salah_prevents_silent_reels_and_adds_follow_cta(): void
+    public function test_salah_card_reel_is_6_seconds_without_voice_and_adds_follow_cta(): void
     {
         Storage::fake('public');
         $admin = $this->makeUser('admin');
 
-        // 1) UI defaults to Animated Video for higher retention & non-silent reels
+        // 1) UI defaults to Animated Video for higher retention
         $this->actingAs($admin)
             ->get(route('admin.salah.index'))
             ->assertOk()
             ->assertSee('value="video" selected', false);
 
-        // 2) Saving Salah cards sets tts_mode=voice + natural Follow/Comment CTA in ig_caption
+        // 2) Saving Salah cards (not video) sets tts_mode=music + natural Follow/Comment CTA in ig_caption
         $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
         $saveRes = $this->actingAs($admin)->postJson(route('admin.salah.save'), [
             'language' => 'hindi',
@@ -367,29 +367,37 @@ class GrowthFeaturesTest extends TestCase
         ])->assertOk()->assertJsonPath('ok', true);
 
         $card = PartCard::find($saveRes->json('cards.1'));
-        $this->assertSame('voice', $card->part->story->tts_mode);
+        $this->assertSame('music', $card->part->story->tts_mode);
         $this->assertStringContainsString('फॉलो करें', (string) $card->ig_caption);
 
-        // 3) Legacy Salah card with tts_mode=music still gets AI voice when ReelMusic::OFF is true
-        $card->part->story->update(['tts_mode' => 'music']);
+        // 3) Purani collection (tts_mode=voice) par bhi card reel bina awaaz, 6 sec — Instagram + YouTube, dono studio
         config()->set('services.gemini.key', 'test-key-123');
-        $pcm = str_repeat("\x00\x01", 4000);
-        Http::fake([
-            'generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [['content' => ['parts' => [['inlineData' => ['data' => base64_encode($pcm)]]]]]],
-            ], 200),
-        ]);
-
+        Http::fake();
         $ig = new class extends \App\Services\InstagramService {
             public function resolvedVoice(PartCard $c): ?array
             {
-                $this->withAudioMode($c->part?->story?->tts_mode);
+                $this->withAudioMode('voice');
                 return $this->voiceFor($c);
             }
         };
+        $yt = new class extends \App\Services\YoutubeService {
+            public function resolvedVoice(PartCard $c): ?array
+            {
+                $this->withAudioMode('voice');
+                return $this->voiceFor($c);
+            }
+        };
+        foreach (['salah', 'romance'] as $type) {
+            $card->part->story->update(['type' => $type, 'tts_mode' => 'voice']);
+            $fresh = $card->fresh();
+            $this->assertSame(6, $fresh->readingSeconds());
+            $this->assertNull($ig->forUser($admin->id)->resolvedVoice($fresh));
+            $this->assertNull($yt->forUser($admin->id)->resolvedVoice($fresh));
+        }
+        Http::assertNothingSent();
 
-        $voice = $ig->forUser($admin->id)->resolvedVoice($card->fresh());
-        $this->assertNotNull($voice);
-        $this->assertGreaterThan(0, $voice['seconds']);
+        // Baaki studios pehle jaise: 15-30 sec
+        $card->part->story->update(['type' => 'shayari']);
+        $this->assertSame(15, $card->fresh()->readingSeconds());
     }
 }

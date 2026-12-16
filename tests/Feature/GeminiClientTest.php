@@ -164,6 +164,35 @@ class GeminiClientTest extends TestCase
         $this->assertSame('good-key', $calls[2][1]);
     }
 
+    public function test_retired_model_tries_next_key_and_timeout_or_busy_moves_to_next_model(): void
+    {
+        config()->set('services.gemini.key', 'new-key,old-key');
+        $payload = ['contents' => [['parts' => [['text' => 'hi']]]]];
+        $calls = [];
+
+        Http::fake(function (Request $request) use (&$calls) {
+            $key = $request->header('x-goog-api-key')[0] ?? '';
+            preg_match('#models/([^:]+):#', $request->url(), $m);
+            $calls[] = $m[1] . '|' . $key;
+
+            return match (true) {
+                $m[1] === 'slow' => throw new \Illuminate\Http\Client\ConnectionException('timed out'),
+                $m[1] === 'busy' => Http::response(['error' => ['message' => 'high demand']], 503),
+                $m[1] === 'retired' && $key === 'new-key' => Http::response(['error' => ['message' => 'no longer available to new users']], 404),
+                default => Http::response(['candidates' => [['content' => ['parts' => [['text' => $m[1] . ' ok']]]]]], 200),
+            };
+        });
+
+        // 404 → agli key; doosri baar band key par call waste nahi
+        GeminiClient::generateContent(['retired'], $payload);
+        GeminiClient::generateContent(['retired'], $payload);
+        $this->assertSame(['retired|new-key', 'retired|old-key', 'retired|old-key'], $calls);
+
+        // timeout / 503 → agla model
+        $res = GeminiClient::generateContent(['slow', 'busy', 'good'], $payload, 60, ['retry503' => false]);
+        $this->assertSame('good ok', $res->json('candidates.0.content.parts.0.text'));
+    }
+
     public function test_with_user_scopes_keys_in_background_context(): void
     {
         config()->set('services.gemini.key', 'env-key');
@@ -179,5 +208,33 @@ class GeminiClientTest extends TestCase
         $this->assertSame(['u1-key'], $insideU1);
         $this->assertSame(['env-key'], $insideU2);
         $this->assertSame(['env-key'], GeminiClient::keys());
+    }
+
+    public function test_skips_deprecated_404_model_and_caches_it_across_calls(): void
+    {
+        config()->set('services.gemini.key', 'env-key');
+
+        $seenUrls = [];
+        Http::fake(function (Request $request) use (&$seenUrls) {
+            $seenUrls[] = $request->url();
+            if (str_contains($request->url(), 'gemini-2.5-flash')) {
+                return Http::response(['error' => ['message' => 'This model models/gemini-2.5-flash is no longer available to new users.']], 404);
+            }
+
+            return Http::response([
+                'candidates' => [['content' => ['parts' => [['text' => 'live-3.5-ok']]]]],
+            ], 200);
+        });
+
+        $res1 = GeminiClient::generateContent(['gemini-2.5-flash', 'gemini-3.5-flash'], ['contents' => []]);
+        $this->assertSame('live-3.5-ok', $res1->json('candidates.0.content.parts.0.text'));
+        $this->assertCount(2, $seenUrls);
+
+        // Agli call me deprecated 404 model skip hona chahiye (seedha live model)
+        $seenUrls = [];
+        $res2 = GeminiClient::generateContent(['gemini-2.5-flash', 'gemini-3.5-flash'], ['contents' => []]);
+        $this->assertSame('live-3.5-ok', $res2->json('candidates.0.content.parts.0.text'));
+        $this->assertCount(1, $seenUrls);
+        $this->assertStringContainsString('gemini-3.5-flash', $seenUrls[0]);
     }
 }

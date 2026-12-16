@@ -181,7 +181,7 @@ class CardController extends Controller
         // hai, to neeche mp4ForCard wahi reuse karega (dobara API call nahi).
         $warning = null;
         $mode = Setting::getFor($story->user_id, 'tts_audio_mode', 'music');
-        if ($mode !== 'music' && filled($card->text) && $tts->isConfigured()) {
+        if ($mode !== 'music' && ! $card->hasSilentReel() && filled($card->text) && $tts->isConfigured()) {
             // Style + language wahi hon jo reel builder use karta hai — warna TTS
             // cache miss ho jaata hai aur ek hi card par do Gemini call lag jaati hain.
             $style = $story->voiceStyle();

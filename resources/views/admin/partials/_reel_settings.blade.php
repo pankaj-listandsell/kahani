@@ -35,6 +35,9 @@
             </div>
         </div>
 
+        @if (in_array($story->type, \App\Models\PartCard::SILENT_REEL_TYPES, true))
+            <p class="text-xs text-slate-500 border-t border-slate-100 pt-4">🔇 Card ki reel hamesha {{ \App\Models\PartCard::SILENT_REEL_SECONDS }} sec ki, bina awaaz. (Animated video me AI awaaz pehle jaisi rehti hai.)</p>
+        @else
         {{-- Audio mode + Voice --}}
         <div class="grid sm:grid-cols-2 gap-3 border-t border-slate-100 pt-4"
              data-url="{{ route('admin.stories.audiomode', $story) }}" id="audioBox">
@@ -61,6 +64,7 @@
             <span id="audioSaved" class="text-green-600 text-xs font-medium"></span>
             <p class="text-xs text-slate-400">"Default" = aapki global voice-over setting. Voice tabhi aayegi jab Gemini TTS quota bacha ho.</p>
         </div>
+        @endif
     </div>
 </div>
 

@@ -50,9 +50,23 @@ class PartCard extends Model
 
     public const REEL_MAX_SECONDS = 30;
 
-    /** Padhne ka time: ~3 shabd/second, 15 se 30 ke beech. */
+    /** Salah + Adult Kahani ke CARD ki reel: hamesha 6 sec, bina AI awaaz (animated video par asar nahi). */
+    public const SILENT_REEL_TYPES = ['salah', 'romance'];
+
+    public const SILENT_REEL_SECONDS = 6;
+
+    public function hasSilentReel(): bool
+    {
+        return in_array($this->part?->story?->type, self::SILENT_REEL_TYPES, true);
+    }
+
+    /** Padhne ka time: ~3 shabd/second, 15 se 30 ke beech (Salah / Adult Kahani: seedha 6). */
     public function readingSeconds(): int
     {
+        if ($this->hasSilentReel()) {
+            return self::SILENT_REEL_SECONDS;
+        }
+
         $words = count(preg_split('/\s+/u', trim((string) $this->text), -1, PREG_SPLIT_NO_EMPTY));
 
         return (int) min(self::REEL_MAX_SECONDS, max(self::REEL_MIN_SECONDS, ceil($words / 3)));

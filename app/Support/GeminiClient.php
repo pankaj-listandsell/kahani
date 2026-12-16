@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Setting;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -143,6 +144,12 @@ class GeminiClient
         $errors  = [];
         $lastRes = null;
 
+        // Band/404 model ko cache karke skip karo (agar aur live models list me baaki hon)
+        $live = array_values(array_filter($models, fn (string $m) => ! Cache::get('gemini.dead.' . sha1($m))));
+        if ($live !== []) {
+            $models = $live;
+        }
+
         foreach ($models as $model) {
             $body = $payload;
             if ($stripThinking && ! str_starts_with($model, 'gemini-2.5')) {
@@ -161,12 +168,19 @@ class GeminiClient
                         sleep($wait);
                     }
 
-                    $res = Http::timeout($timeout)
-                        ->withHeaders([
-                            'x-goog-api-key' => $key,
-                            'Content-Type'   => 'application/json',
-                        ])
-                        ->post($url, $body);
+                    try {
+                        $res = Http::timeout($timeout)
+                            ->withHeaders([
+                                'x-goog-api-key' => $key,
+                                'Content-Type'   => 'application/json',
+                            ])
+                            ->post($url, $body);
+                    } catch (ConnectionException $e) {
+                        // Model latak gaya (timeout) → poora kaam mat roko, agla model try karo
+                        Log::warning('Gemini timeout', ['model' => $model, 'error' => $e->getMessage()]);
+                        $errors[] = "{$model}: jawab nahi aaya (timeout)";
+                        break 2;
+                    }
 
                     $lastRes = $res;
 
@@ -194,6 +208,18 @@ class GeminiClient
                         'key'    => Setting::mask($key),
                     ]);
                     $errors[] = "{$model}: " . ($res->json('error.message') ?? ('HTTP ' . $res->status()));
+                    continue;
+                }
+
+                if ($res && $res->status() === 404) {
+                    Cache::put('gemini.dead.' . sha1($model), 1, 21600);
+                }
+
+                // Google purane model nayi keys ke liye band karta hai (404), purani key par wahi chalta hai → agli key
+                if ($res && $res->status() === 404) {
+                    Cache::put('gemini.cd.' . sha1($key . '|' . $model), time() + 86400, 86400);
+                    Log::warning('Gemini model is key par band', ['model' => $model, 'key' => Setting::mask($key)]);
+                    $errors[] = "{$model}: is API key par band hai (404)";
                     continue;
                 }
 

@@ -1016,16 +1016,8 @@ class InstagramService
      */
     protected function voiceFor(PartCard $card): ?array
     {
-        if (blank($card->text)) {
+        if ($this->ttsMode() === 'music' || blank($card->text) || $card->hasSilentReel()) {
             return null;
-        }
-
-        // ReelMusic OFF hone par 'music' mode me silent reel na jaaye — Salah cards ko AI voice do
-        if ($this->ttsMode() === 'music') {
-            $hasMusic = ReelMusic::path($this->settingsUserId, 'ig_reel_music') !== null;
-            if ($hasMusic || $card->part?->story?->type !== 'salah') {
-                return null;
-            }
         }
 
         $uid = $this->settingsUserId ?? $card->part?->story?->user_id;

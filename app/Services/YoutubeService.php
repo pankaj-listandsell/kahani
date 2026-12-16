@@ -411,7 +411,9 @@ class YoutubeService
 
         // Cover intro (agar on hai) + card (voice-aware)
         $cardSeg = $this->cardSegment($card, $seconds);
-        $cardSeg['dur'] = max($cardSeg['dur'], (float) PartCard::REEL_MIN_SECONDS);
+        if (! $card->hasSilentReel()) {
+            $cardSeg['dur'] = max($cardSeg['dur'], (float) PartCard::REEL_MIN_SECONDS);
+        }
         $segments = array_merge(
             $this->coverSegments($card->part),
             [$cardSeg],
@@ -534,7 +536,7 @@ class YoutubeService
      */
     protected function voiceFor(PartCard $card): ?array
     {
-        if ($this->ttsMode() === 'music' || blank($card->text)) {
+        if ($this->ttsMode() === 'music' || blank($card->text) || $card->hasSilentReel()) {
             return null;
         }
 

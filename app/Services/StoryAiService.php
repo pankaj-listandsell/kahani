@@ -221,7 +221,7 @@ class StoryAiService
         ];
 
         $res = \App\Support\GeminiClient::generateContent(
-            ['gemini-2.5-flash', 'gemini-2.0-flash'],
+            config('services.gemini.text_models'),
             $payload,
             150,
             [
