@@ -78,6 +78,7 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::put('settings/quiz-caption', [SettingsController::class, 'updateQuizCaption'])->name('settings.quizcaption');
     Route::put('settings/gemini-keys', [SettingsController::class, 'updateGeminiKeys'])->name('settings.geminikeys');
     Route::put('settings/cloudflare', [SettingsController::class, 'updateCloudflare'])->name('settings.cloudflare');
+    Route::put('settings/tts-provider', [SettingsController::class, 'updateTtsProvider'])->name('settings.ttsprovider');
 
     // Instagram
     Route::get('instagram', [InstagramController::class, 'index'])->name('instagram.index');

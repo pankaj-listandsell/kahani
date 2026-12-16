@@ -49,9 +49,13 @@ return [
         'node' => env('VIDEO_STUDIO_NODE', 'node'),
     ],
 
-    // TTS voice-over settings. free_fallback: Gemini ki 10/din limit khatam hone
-    // par free Google Translate TTS (unlimited) par gir jao.
+    // TTS voice-over settings:
+    // - provider: edge (Default — 100% Free Unlimited Edge Neural), auto (Gemini -> Edge -> Free), gemini (no Edge)
+    // - edge_fallback: Gemini fail hone par Edge Neural TTS (free & natural)
+    // - free_fallback: aakhri backup Google Translate TTS (unlimited)
     'tts' => [
+        'provider'      => env('TTS_PROVIDER', 'edge'),
+        'edge_fallback' => env('TTS_EDGE_FALLBACK', true),
         'free_fallback' => env('TTS_FREE_FALLBACK', true),
     ],
 

@@ -119,7 +119,7 @@ class FreeTtsService
     }
 
     /** MP3 files → ek raw PCM (s16le 24kHz mono) via ffmpeg concat. */
-    protected function mp3sToPcm(array $mp3Files, string $pcmAbs): string
+    public function mp3sToPcm(array $mp3Files, string $pcmAbs): string
     {
         $ffmpeg  = config('services.ffmpeg.path', 'ffmpeg');
         $listAbs = preg_replace('/\.pcm$/', '.txt', $pcmAbs);

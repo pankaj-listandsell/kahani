@@ -94,6 +94,45 @@
         </form>
     </div>
 
+    {{-- Microsoft Edge Neural TTS (Free Unlimited Natural Voices) --}}
+    <div class="bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="font-semibold mb-1">🎙 Voice Engine (Gemini + Microsoft Edge Neural TTS)</h2>
+        <p class="text-sm text-slate-500 mb-3">
+            Gemini ki daily TTS limit khatam hone par ab purani robotic Google Translate voice ki jagah
+            <b>Microsoft Edge Neural TTS</b> (Hindi Madhur/Swara, Gujarati Niranjan/Dhwani, Indian English) chalegi — bilkul free aur unlimited!
+        </p>
+
+        @if ($edgeTtsReady ?? false)
+            <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800">
+                ✓ <b>Microsoft Edge Neural TTS ready hai</b> (<code>msedge-tts</code> via Node.js).
+            </div>
+        @else
+            <div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
+                ⚠️ <code>msedge-tts</code> package nahi mila — terminal me <code>npm install msedge-tts</code> chalayein.
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('admin.settings.ttsprovider') }}" class="space-y-3">
+            @csrf
+            @method('PUT')
+            <select name="tts_provider" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-400 focus:outline-none font-medium">
+                <option value="edge" @selected(($ttsProvider ?? 'edge') === 'edge')>🎙 Edge Neural TTS (Default · 100% Free Unlimited Natural Voices)</option>
+                <option value="auto" @selected(($ttsProvider ?? 'edge') === 'auto')>⚡ Smart Auto: Pehle Gemini TTS → Limit khatam ho to Edge Neural TTS</option>
+                <option value="gemini" @selected(($ttsProvider ?? 'edge') === 'gemini')>🤖 Gemini TTS Only (Edge fallback band)</option>
+            </select>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg px-5 py-2 text-sm">
+                    Save Voice Mode
+                </button>
+                <button type="submit" name="clear_cache" value="1"
+                        onclick="return confirm('Purani saved TTS voice files delete karni hain taaki nayi natural voice bane?')"
+                        class="border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium rounded-lg px-4 py-2 text-sm">
+                    Clear Cached Voices
+                </button>
+            </div>
+        </form>
+    </div>
+
     {{-- Cloudflare Workers AI (Cover Images) --}}
     <div class="bg-white rounded-xl border border-slate-200 p-6">
         <h2 class="font-semibold mb-1">☁️ Cloudflare Workers AI (Cover Images)</h2>

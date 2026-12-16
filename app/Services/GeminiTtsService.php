@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use App\Support\GeminiClient;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +24,26 @@ class GeminiTtsService
 
     public function isConfigured(): bool
     {
-        return GeminiClient::hasKeys();
+        if (GeminiClient::hasKeys()) {
+            return true;
+        }
+
+        return $this->edgeEnabled() && app(EdgeTtsService::class)->isAvailable();
+    }
+
+    public function provider(): string
+    {
+        $raw = strtolower(trim((string) (
+            Setting::getFor(GeminiClient::currentUserId(), 'tts_provider')
+                ?: config('services.tts.provider', 'edge')
+        )));
+
+        return in_array($raw, ['auto', 'edge', 'gemini'], true) ? $raw : 'edge';
+    }
+
+    protected function edgeEnabled(): bool
+    {
+        return (bool) config('services.tts.edge_fallback', true) || $this->provider() === 'edge';
     }
 
     /**
@@ -66,45 +86,103 @@ class GeminiTtsService
         }
 
         $voice = $voice ?: (string) config('services.gemini.tts_voice', 'Kore');
+        $provider = $this->provider();
         $disk  = Storage::disk('public');
 
-        // Style + language bhi cache key me — alag narration = alag audio
-        $wavPath = 'tts/' . sha1($voice . '|' . $style . '|' . $language . '|' . ($persona ?? '') . '|' . $text) . '.wav';
-        if ($disk->exists($wavPath)) {
+        // Edge-only mode alag cache key rakhta hai taaki switch karte hi nayi natural awaaz mile
+        $scope = $provider === 'edge' ? 'edge|' : '';
+        $wavPath = 'tts/' . sha1($scope . $voice . '|' . $style . '|' . $language . '|' . ($persona ?? '') . '|' . $text) . '.wav';
+        $edgeReady = $this->edgeEnabled() && app(EdgeTtsService::class)->isAvailable();
+
+        // Purani robotic .free cache ko upgrade karne ke liye Edge available ho to regenerate karo
+        if ($disk->exists($wavPath) && ! ($disk->exists($wavPath . '.free') && $edgeReady)) {
             return ['path' => $wavPath, 'seconds' => $this->durationOf($disk->path($wavPath))];
         }
 
-        try {
-            $pcm = $this->fetchPcm($text, $voice, $persona ? $this->personaInstruction($persona, $language) : $this->instructionFor($style, $language));
-        } catch (\Throwable $e) {
-            // Gemini fail (10/din quota / 429) → free Google TTS par gir jao (unlimited)
-            if (! config('services.tts.free_fallback', true)) {
-                throw $e;
+        $engine = 'gemini';
+        if ($provider === 'edge' || ! GeminiClient::hasKeys()) {
+            [$pcm, $engine] = $this->edgeOrFreePcm($text, $language, $persona, $style, $voice, $edgeReady);
+        } else {
+            try {
+                $pcm = $this->fetchPcm($text, $voice, $persona ? $this->personaInstruction($persona, $language) : $this->instructionFor($style, $language));
+            } catch (\Throwable $e) {
+                [$pcm, $engine] = $this->fallbackPcm($text, $language, $persona, $style, $voice, $e);
             }
-            Log::warning('Gemini TTS fail, free TTS fallback', ['error' => $e->getMessage()]);
-            $pcm = app(FreeTtsService::class)->fetchPcm($text, $language);
-            $free = true;
         }
 
         $disk->makeDirectory('tts');
         $disk->put($wavPath, $this->wrapWav($pcm));
-        // Free (fallback) awaaz ka nishaan — {@see engineOf()}
-        if (! empty($free)) {
+        if ($engine === 'free') {
             $disk->put($wavPath . '.free', '1');
-        } else {
+            $disk->put($wavPath . '.engine', 'free');
+        } elseif ($engine === 'edge') {
             $disk->delete($wavPath . '.free');
+            $disk->put($wavPath . '.engine', 'edge');
+        } else {
+            $disk->delete([$wavPath . '.free', $wavPath . '.engine']);
         }
 
         return ['path' => $wavPath, 'seconds' => $this->pcmSeconds(strlen($pcm))];
     }
 
+    /** @return array{0:string, 1:string} [pcm, engine] */
+    protected function edgeOrFreePcm(string $text, string $language, ?string $persona, string $style, string $voice, bool $edgeReady): array
+    {
+        if (! $edgeReady) {
+            throw new \RuntimeException('Gemini API key set nahi aur Edge TTS available nahi.');
+        }
+
+        try {
+            return [app(EdgeTtsService::class)->fetchPcm($text, $language, $persona, $style, $voice), 'edge'];
+        } catch (\Throwable $e) {
+            if (! config('services.tts.free_fallback', true)) {
+                throw $e;
+            }
+            Log::warning('Edge Neural TTS fail, trying Free Google TTS', ['error' => $e->getMessage()]);
+
+            return [app(FreeTtsService::class)->fetchPcm($text, $language), 'free'];
+        }
+    }
+
     /**
-     * Ye WAV kis awaaz se bani — 'gemini' ya 'free' (Google Translate wali fallback awaaz).
-     * Jis video me do alag TTS call lagte hain (Quiz: sawaal + jawab) wahan dono ek hi awaaz ke hon, isliye.
+     * Gemini fail hone par pehle Edge Neural TTS (free + natural), phir last me Google Translate TTS.
+     *
+     * @return array{0:string, 1:string} [pcm, engine]
+     */
+    protected function fallbackPcm(string $text, string $language, ?string $persona, string $style, string $voice, \Throwable $geminiError): array
+    {
+        if ($this->edgeEnabled() && $this->provider() !== 'gemini' && app(EdgeTtsService::class)->isAvailable()) {
+            try {
+                Log::warning('Gemini TTS fail, Edge Neural TTS fallback', ['error' => $geminiError->getMessage()]);
+                return [app(EdgeTtsService::class)->fetchPcm($text, $language, $persona, $style, $voice), 'edge'];
+            } catch (\Throwable $edgeErr) {
+                Log::warning('Edge Neural TTS fail, trying Free Google TTS', ['error' => $edgeErr->getMessage()]);
+            }
+        }
+
+        if (! config('services.tts.free_fallback', true)) {
+            throw $geminiError;
+        }
+        Log::warning('TTS fallback to Free Google TTS', ['error' => $geminiError->getMessage()]);
+
+        return [app(FreeTtsService::class)->fetchPcm($text, $language), 'free'];
+    }
+
+    /**
+     * Ye WAV kis awaaz se bani — 'gemini', 'edge' (Edge Neural), ya 'free' (Google Translate).
      */
     public function engineOf(string $wavPath): string
     {
-        return Storage::disk('public')->exists($wavPath . '.free') ? 'free' : 'gemini';
+        $disk = Storage::disk('public');
+        if ($disk->exists($wavPath . '.free')) {
+            return 'free';
+        }
+        if ($disk->exists($wavPath . '.engine')) {
+            $e = trim((string) $disk->get($wavPath . '.engine'));
+            return $e !== '' ? $e : 'gemini';
+        }
+
+        return 'gemini';
     }
 
     /**

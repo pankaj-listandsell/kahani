@@ -36,6 +36,8 @@ class SettingsController extends Controller
             'cfSource'       => $cfHasUser ? 'user' : ($cfHasEnv ? 'env' : 'none'),
             'cfAccountMask'  => $cfHasUser ? Setting::mask($cfUserAccount) : null,
             'cfTokenMask'    => $cfHasUser ? Setting::mask($cfUserToken) : null,
+            'ttsProvider'    => (string) (Setting::getFor($uid, 'tts_provider') ?: config('services.tts.provider', 'edge')),
+            'edgeTtsReady'   => app(\App\Services\EdgeTtsService::class)->isAvailable(),
         ]);
     }
 
@@ -163,6 +165,32 @@ class SettingsController extends Controller
         Setting::putFor($uid, 'cf_api_token', trim($data['cf_api_token']));
 
         return back()->with('success', 'Cloudflare Workers AI credentials save ho gaye! ☁️');
+    }
+
+    /**
+     * Voice Engine preference (Auto: Gemini -> Edge Neural, Always Edge Neural, Gemini only).
+     */
+    public function updateTtsProvider(Request $request)
+    {
+        if ($request->boolean('clear_cache')) {
+            app(\App\Services\GeminiTtsService::class)->clearCache();
+
+            return back()->with('success', '🎙 Purani cached TTS voices delete ho gayi — ab nayi natural awaaz banegi.');
+        }
+
+        $data = $request->validate([
+            'tts_provider' => ['required', 'in:auto,edge,gemini'],
+        ]);
+
+        Setting::putFor(Auth::id(), 'tts_provider', $data['tts_provider']);
+
+        $msg = match ($data['tts_provider']) {
+            'edge'   => '🎙 Always Edge Neural TTS ON — ab saari videos bina Gemini limit ke natural voice me banengi!',
+            'gemini' => '🎙 Gemini TTS selected (no Edge Neural fallback).',
+            default  => '🎙 Smart Auto mode ON: Gemini TTS → limit khatam par Edge Neural TTS!',
+        };
+
+        return back()->with('success', $msg);
     }
 
     /**
