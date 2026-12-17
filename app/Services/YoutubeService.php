@@ -863,6 +863,21 @@ class YoutubeService
      |  Title / description + status
      * =================================================================== */
 
+    /**
+     * Card ki YouTube caption — par wo collection se alag bhasha me ho (pehle AI button hamesha Hindi likhta tha)
+     * aur card ki apni caption sahi bhasha me ho, to null (apni wali use hogi).
+     */
+    protected function ytCaptionFor(?PartCard $card, ?string $language): ?string
+    {
+        $yt = $card?->yt_caption;
+        if (filled($yt) && filled($card->ig_caption)
+            && AiCaptionService::wrongScript($yt, $language) && ! AiCaptionService::wrongScript($card->ig_caption, $language)) {
+            return null;
+        }
+
+        return $yt;
+    }
+
     public function buildTitle(?PartCard $card, ?Part $part = null): string
     {
         $part ??= $card?->part;
@@ -870,7 +885,7 @@ class YoutubeService
 
         // Priority: YouTube caption ki pehli line → IG caption ki pehli line → story title.
         // Title me hashtag line nahi chahiye, isliye pehli non-hashtag line lo.
-        $source = filled($card?->yt_caption) ? $card->yt_caption
+        $source = filled($ytCaption = $this->ytCaptionFor($card, $story?->language)) ? $ytCaption
             : (filled($card?->ig_caption) ? $card->ig_caption : ($story?->title ?? 'Kahani'));
 
         $firstLine = Str::of($source)->explode("\n")
@@ -886,8 +901,8 @@ class YoutubeService
         $story = $part?->story;
 
         // 1. YouTube caption set hai to wahi as-is
-        if (filled($card?->yt_caption)) {
-            return $this->ensureShorts($this->withSubscribeCta(trim($card->yt_caption), $story?->language));
+        if (filled($ytCaption = $this->ytCaptionFor($card, $story?->language))) {
+            return $this->ensureShorts($this->withSubscribeCta(trim($ytCaption), $story?->language));
         }
 
         // 2. Agar YouTube Default Caption Suffix (yt_title_suffix) set hai, to wahi jana chahiye

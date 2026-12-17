@@ -732,6 +732,80 @@ class RashifalVideoVoiceTest extends TestCase
         }
     }
 
+    /** 🗣 Gujarati collection ki caption Gujarati me hi — Hindi AI caption na bane, aur purani bani ho to upload par na jaaye. */
+    public function test_captions_follow_collection_language(): void
+    {
+        $user = $this->adminUser();
+        $card = $this->rashiCard($user);
+        $card->part->story->update(['language' => 'gujarati']);
+        $card->update(['text' => 'મેષ રાશિ. આજે નવો ઉત્સાહ.']);
+        $hindi = "17 दिसंबर 2026: आज आपकी किस्मत क्या रंग लाएगी? 🔮\n\n#Shorts #ગુજરાતી";
+        $guj = "મેષ રાશિ — આજે નવો ઉત્સાહ ✨\n\n#rashifal #राशिफल";
+        config(['services.gemini.key' => '', 'services.gemini.keys' => '']);
+
+        $replies = [$hindi, $guj];
+        $prompts = [];
+        Http::fake(function ($r) use (&$replies, &$prompts) {
+            $prompts[] = rawurldecode($r->url());
+
+            return Http::response(count($replies) > 1 ? array_shift($replies) : $replies[0]);
+        });
+        $ai = app(\App\Services\AiCaptionService::class);
+        $caption = $ai->forYoutube($card->fresh());            // pehla jawab Hindi → dobara poocha
+        $this->assertStringStartsWith('મેષ રાશિ', $caption);
+        $this->assertCount(2, $prompts);
+        $this->assertStringContainsString('sirf Gujarati', $prompts[0]);
+        $this->assertStringContainsString('આજે નવો ઉત્સાહ', $prompts[0]);
+        $this->assertStringContainsString('#gujaratirashifal', $caption);
+        $this->assertStringNotContainsString('kahani', $caption);
+
+        $replies = [$hindi];
+        try {
+            $ai->forCard($card->fresh());
+            $this->fail('Galat bhasha wali caption save nahi honi chahiye');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('galat bhasha', $e->getMessage());
+        }
+
+        // Purani Hindi YouTube caption: card ki apni Gujarati caption jaaye; sahi bhasha wali waisi hi
+        $yt = app(\App\Services\YoutubeService::class)->forUser($user->id);
+        $card->update(['yt_caption' => $hindi, 'ig_caption' => $guj]);
+        $this->assertSame('મેષ રાશિ — આજે નવો ઉત્સાહ ✨', $yt->buildTitle($card->fresh()));
+        $this->assertStringNotContainsString('किस्मत', $yt->buildDescription($card->fresh()));
+        $card->update(['yt_caption' => 'મારું પોતાનું ટાઇટલ']);
+        $this->assertSame('મારું પોતાનું ટાઇટલ', $yt->buildTitle($card->fresh()));
+        $card->part->story->update(['language' => 'hindi']);
+        $card->update(['yt_caption' => $hindi]);
+        $this->assertStringStartsWith('17 दिसंबर', $yt->buildTitle($card->fresh()));
+    }
+
+    /** 📘 Dashboard par Facebook badge: no-expiry, jaldi khatam, kharab token, network error, connect nahi. */
+    public function test_dashboard_shows_facebook_token_health(): void
+    {
+        $user = $this->adminUser();
+        $see = fn (string $text) => $this->actingAs($user)->get(route('admin.dashboard'))->assertOk()->assertSee($text);
+        $page = Http::response(['name' => 'Roj nu Rashifal']);
+        $debug = null;
+        Http::fake(function ($r) use (&$page, &$debug) {
+            return str_contains($r->url(), 'debug_token') ? Http::response(['data' => ['expires_at' => $debug]])
+                : (str_contains($r->url(), 'graph.facebook.com') ? $page : Http::response([], 500));
+        });
+
+        $see('Disconnected (Connect)');
+        \App\Models\Setting::putFor($user->id, 'fb_page_id', '123');
+        \App\Models\Setting::putFor($user->id, 'fb_page_token', 'EAAtest');
+        $debug = 0;
+        $see('Roj nu Rashifal')->assertSee('(No expiry)');
+        $debug = time() + 3 * 3600 + 60;
+        $see('(3 ghante baaki)');
+        $debug = time() + 50 * 86400 + 60;
+        $see('(50d left)');
+        $page = Http::response(['error' => ['code' => 190, 'message' => 'expired']], 400);
+        $see('Token Expired (Click to Fix)');
+        $page = Http::response(['error' => ['code' => 4, 'message' => 'limit']], 400);
+        $see('Check nahi ho paya');
+    }
+
     /** 🎙 Lambi video: awaaz tukdon me pehle ban jaati hai, aakhri plan unhi cache wale tukdon se — dobara TTS nahi. */
     public function test_wide_voice_groups_are_prepared_one_by_one_and_reused_by_plan(): void
     {

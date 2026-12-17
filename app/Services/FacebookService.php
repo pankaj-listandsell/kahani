@@ -94,6 +94,51 @@ class FacebookService
         return ['ok' => false, 'message' => $res->json('error.message') ?? 'Connection failed.'];
     }
 
+    /**
+     * Dashboard badge: token chalta hai? kab tak?
+     *
+     * @return array{status:'active'|'expiring_soon'|'expired'|'missing'|'unknown', page:?string, expires:?string, message:string}
+     */
+    public function checkTokenHealth(): array
+    {
+        $out = fn (string $status, string $message, ?string $page = null, ?string $expires = null) => compact('status', 'page', 'expires', 'message');
+
+        if (! $this->isConfigured()) {
+            return $out('missing', 'Page ID ya token nahi dala');
+        }
+
+        try {
+            $res = Http::timeout(10)->get($this->apiBase() . '/' . $this->pageId(), ['fields' => 'name', 'access_token' => $this->token()]);
+            if (! $res->successful()) {
+                // Sirf 190 = token kharab. Baaki (limit, server error) me naya token lene ko mat bolo.
+                return $out((int) $res->json('error.code') === 190 ? 'expired' : 'unknown', $res->json('error.message') ?? 'HTTP ' . $res->status());
+            }
+            $page = $res->json('name');
+        } catch (\Throwable $e) {
+            return $out('unknown', 'Facebook se jawab nahi mila');
+        }
+
+        try {
+            $at = Http::timeout(10)->get('https://graph.facebook.com/debug_token', [
+                'input_token' => $this->token(), 'access_token' => $this->token(),
+            ])->json('data.expires_at');
+        } catch (\Throwable $e) {
+            $at = null;
+        }
+
+        if (! is_numeric($at)) {
+            return $out('active', 'Connected', $page);   // expiry pata nahi chali
+        }
+        if ((int) $at === 0) {
+            return $out('active', 'Token kabhi expire nahi hoga', $page, 'No expiry');
+        }
+
+        $hours = max(0, intdiv((int) $at - time(), 3600));
+
+        return $out($hours <= 7 * 24 ? 'expiring_soon' : 'active', 'Token expire hone wala hai', $page,
+            $hours < 48 ? "{$hours} ghante baaki" : intdiv($hours, 24) . 'd left');
+    }
+
     /* ===================================================================
      |  PHOTO POST
      * =================================================================== */

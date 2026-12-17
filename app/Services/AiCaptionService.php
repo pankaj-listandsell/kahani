@@ -36,38 +36,103 @@ class AiCaptionService
         '#hindikahani', '#kahani', '#moralstory', '#story', '#hindistory',
     ];
 
+    /** Jyotish wale collections — "kahani" nahi, rashifal ki tarah caption + hashtags. */
+    private const ASTRO_TYPES = [
+        'rashifal', 'rashifal_short', 'rashifal_week', 'rashifal_daily_video', 'panchang', 'varshphal', 'rashi_yog', 'janm_mahina',
+    ];
+
     /**
-     * Ek card ke liye Hindi caption + hashtags generate karo.
+     * Ek card ke liye caption + hashtags, collection ki apni bhasha me.
+     *
+     * @param  bool  $wholePart  true = yahi caption part ke saare cards par lagegi (kisi ek card ki baat mat likho)
      *
      * @throws \RuntimeException agar AI se caption na bane.
      */
-    public function forCard(PartCard $card): string
+    public function forCard(PartCard $card, bool $wholePart = false): string
+    {
+        [$lang, $what, $details] = $this->context($card, $wholePart);
+
+        $prompt = <<<TXT
+        Tum ek expert social media manager ho. Neeche di gayi {$what} ke liye ek Instagram caption likho.
+
+        Rules:
+        - BHASHA: poori caption sirf {$lang} me likho, kisi aur bhasha ya lipi me nahi (title kisi aur bhasha me ho tab bhi).
+        - 2-3 chhoti aakarshak lines jo curiosity badhaye.
+        - Emojis ka halka use karo.
+        - Uske baad ek khaali line, phir 10-12 relevant + trending/viral hashtags ({$lang} + English mix, sab # ke saath, ek hi line me).
+        - Sirf caption do — koi explanation, quotes ya "Caption:" jaisa label mat likho.
+
+        {$details}
+        TXT;
+
+        return $this->generate($card, $prompt, self::TRENDING_HASHTAGS, 28);
+    }
+
+    /** @return array{0:string, 1:string, 2:string} [bhasha, kya cheez hai, details] */
+    private function context(PartCard $card, bool $wholePart): array
     {
         $part  = $card->part;
         $story = $part?->story;
+        $astro = in_array($story?->type, self::ASTRO_TYPES, true);
 
-        $title = $story?->title ?: 'Hindi Kahani';
-        $desc  = $story?->description ? Str::limit(strip_tags($story->description), 300) : '';
-        $partNo = $part?->sort_order ?? 1;
+        $lang = match ($story?->language) {
+            'gujarati' => 'Gujarati (ગુજરાતી lipi)',
+            'hinglish' => 'Hinglish (Hindi, par Roman/English aksharon me)',
+            'english'  => 'simple Indian English',
+            default    => 'Hindi (Devanagari)',
+        };
 
-        $prompt = <<<TXT
-        Tum ek expert Hindi social media manager ho. Neeche di gayi kahani ke liye ek Instagram caption likho.
+        $details = ['Title: ' . ($story?->title ?: 'Kahani'), 'Part number: ' . ($part?->sort_order ?? 1)];
+        if ($story?->description) {
+            $details[] = 'Details: ' . Str::limit(strip_tags($story->description), 300);
+        }
+        // Collection me har card alag post hai (jaise ek rashi) — caption usi ki baat kare
+        if (! $wholePart && ($astro || $story?->isCollection()) && filled($card->text)) {
+            $details[] = 'Is post ka text: ' . Str::limit(preg_replace('/\s+/u', ' ', strip_tags($card->text)), 500);
+        }
 
-        Rules:
-        - 2-3 chhoti aakarshak lines Hindi (Devanagari) me jo curiosity badhaye.
-        - Emojis ka halka use karo.
-        - Uske baad ek khaali line, phir 10-12 relevant + trending/viral hashtags (Hindi + English mix, sab # ke saath, ek hi line me).
-        - Sirf caption do — koi explanation, quotes ya "Caption:" jaisa label mat likho.
+        return [$lang, $astro ? 'rashifal / jyotish post' : ($story?->isCollection() ? 'post' : 'kahani'), implode("\n        ", $details)];
+    }
 
-        Kahani ka title: {$title}
-        Part number: {$partNo}
-        Details: {$desc}
-        TXT;
+    /** AI caption + hashtags; galat bhasha me aaye to ek baar dobara, phir bhi galat to error (galat bhasha kabhi save nahi). */
+    private function generate(PartCard $card, string $prompt, array $tags, int $maxTags): string
+    {
+        $story = $card->part?->story;
+        if (in_array($story?->type, self::ASTRO_TYPES, true)) {
+            $tags = array_merge(
+                array_values(array_filter($tags, fn ($t) => ! preg_match('/kahani|story/i', $t))),
+                ['#rashifal', '#astrology', '#jyotish', $story?->language === 'gujarati' ? '#gujaratirashifal' : '#aajkarashifal'],
+            );
+        } elseif (! in_array($story?->language, [null, 'hindi', 'hinglish'], true)) {
+            $tags = array_values(array_filter($tags, fn ($t) => ! str_contains($t, 'hindi')));
+        }
 
-        return GeminiClient::withUser(
-            $story?->user_id,
-            fn () => $this->appendHashtags($this->callAi($prompt), self::TRENDING_HASHTAGS, 28),
-        );
+        return GeminiClient::withUser($story?->user_id, function () use ($prompt, $tags, $maxTags, $story) {
+            for ($try = 1; $try <= 2; $try++) {
+                $caption = $this->callAi($prompt);
+                if (! self::wrongScript($caption, $story?->language)) {
+                    return $this->appendHashtags($caption, $tags, $maxTags);
+                }
+                Log::warning('Caption AI: galat bhasha', ['language' => $story?->language, 'caption' => Str::limit($caption, 120)]);
+            }
+
+            throw new \RuntimeException('AI ne caption galat bhasha me di — dobara try karein.');
+        });
+    }
+
+    /** Caption collection ki bhasha ki lipi me nahi hai? (hashtags nahi ginte — wo mix ho sakte hain) */
+    public static function wrongScript(?string $caption, ?string $language): bool
+    {
+        $text = preg_replace('/#\S+/u', '', (string) $caption);
+        // Sirf akshar — "।" dono lipiyon me chalta hai
+        $deva = preg_match_all('/[\x{0900}-\x{0963}\x{0966}-\x{097F}]/u', $text);
+        $guj  = preg_match_all('/[\x{0A80}-\x{0AFF}]/u', $text);
+
+        return match ($language) {
+            'gujarati'            => $deva > $guj,
+            'hinglish', 'english' => $deva + $guj > preg_match_all('/[A-Za-z]/', $text),
+            default               => $guj > $deva,
+        };
     }
 
     /**
@@ -76,33 +141,24 @@ class AiCaptionService
      *
      * @throws \RuntimeException agar AI se caption na bane.
      */
-    public function forYoutube(PartCard $card): string
+    public function forYoutube(PartCard $card, bool $wholePart = false): string
     {
-        $part  = $card->part;
-        $story = $part?->story;
-
-        $title  = $story?->title ?: 'Hindi Kahani';
-        $desc   = $story?->description ? Str::limit(strip_tags($story->description), 300) : '';
-        $partNo = $part?->sort_order ?? 1;
+        [$lang, $what, $details] = $this->context($card, $wholePart);
 
         $prompt = <<<TXT
-        Tum ek expert YouTube Shorts creator ho. Neeche di gayi Hindi kahani ke liye ek YouTube Short ka caption likho.
+        Tum ek expert YouTube Shorts creator ho. Neeche di gayi {$what} ke liye ek YouTube Short ka caption likho.
 
         Rules:
-        - Pehli line: ek chhota, curiosity-driven TITLE Hindi (Devanagari) me (max 80 characters, halka emoji chalega).
+        - BHASHA: title aur description sirf {$lang} me likho, kisi aur bhasha ya lipi me nahi (title kisi aur bhasha me ho tab bhi).
+        - Pehli line: ek chhota, curiosity-driven TITLE (max 80 characters, halka emoji chalega).
         - Uske baad 1-2 lines ka chhota description jo viewer ko dekhne par majboor kare.
-        - Phir ek khaali line, phir 8-10 relevant YouTube Shorts hashtags (Hindi + English mix, sab # ke saath, ek hi line me, #Shorts zaroor ho).
+        - Phir ek khaali line, phir 8-10 relevant YouTube Shorts hashtags ({$lang} + English mix, sab # ke saath, ek hi line me, #Shorts zaroor ho).
         - Sirf caption do — koi explanation, quotes ya "Title:"/"Caption:" jaisa label mat likho.
 
-        Kahani ka title: {$title}
-        Part number: {$partNo}
-        Details: {$desc}
+        {$details}
         TXT;
 
-        return GeminiClient::withUser(
-            $story?->user_id,
-            fn () => $this->appendHashtags($this->callAi($prompt), self::YOUTUBE_TRENDING_HASHTAGS, 15),
-        );
+        return $this->generate($card, $prompt, self::YOUTUBE_TRENDING_HASHTAGS, 15);
     }
 
     /**

@@ -36,6 +36,7 @@ class DashboardController extends Controller
         // Social Media Token Health Checks
         $igHealth = $instagramService->forUser($user->id)->checkTokenHealth();
         $ytHealth = $youtubeService->forUser($user->id)->checkTokenHealth();
+        $fbHealth = app(\App\Services\FacebookService::class)->forUser($user->id)->checkTokenHealth();
 
         // Failed auto-post cards for 1-click retry
         $failedCards = PartCard::with(['part.story'])
@@ -52,6 +53,6 @@ class DashboardController extends Controller
         // Aaj ke naye followers (followers:fetch har ghante ginti save karta hai)
         $followers = $followerTracker->summary($user->id, 7);
 
-        return view('admin.dashboard', compact('stats', 'recent', 'igHealth', 'ytHealth', 'failedCards', 'followers'));
+        return view('admin.dashboard', compact('stats', 'recent', 'igHealth', 'ytHealth', 'fbHealth', 'failedCards', 'followers'));
     }
 }

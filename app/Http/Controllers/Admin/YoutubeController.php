@@ -458,8 +458,17 @@ class YoutubeController extends Controller
             return back()->with('success', 'Sabhi cards ke paas pehle se caption hai. 👍');
         }
 
+        // 🔯 Rashifal: har card alag rashi ki video hai aur uski apni caption (sahi bhasha me) pehle se hai — wahi
+        // title banti hai. Sab par ek jaisi AI caption lagane se rashi ka naam hi gayab ho jaata tha.
+        if ($part->story->type === 'rashifal') {
+            $targets = $targets->filter(fn (PartCard $c) => blank($c->ig_caption));
+            if ($targets->isEmpty()) {
+                return back()->with('success', 'Har rashi ki apni caption pehle se hai — YouTube par wahi jaayegi. 👍');
+            }
+        }
+
         try {
-            $caption = $ai->forYoutube($targets->first());
+            $caption = $ai->forYoutube($targets->first(), true);
         } catch (\Throwable $e) {
             return back()->with('error', 'Caption nahi bani: ' . $e->getMessage());
         }

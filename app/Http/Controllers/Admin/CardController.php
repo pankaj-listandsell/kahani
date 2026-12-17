@@ -77,7 +77,7 @@ class CardController extends Controller
         // Fail ho to chhod do — card fir bhi save (post ke time default caption banega).
         try {
             $caption = $request->boolean('reset')
-                ? app(AiCaptionService::class)->forCard($card)
+                ? app(AiCaptionService::class)->forCard($card, true)
                 : $part->cards()->whereNotNull('ig_caption')->value('ig_caption');
 
             if (filled($caption)) {

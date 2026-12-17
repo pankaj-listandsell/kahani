@@ -391,7 +391,7 @@ class InstagramController extends Controller
         }
 
         try {
-            $caption = $ai->forCard($targets->first());
+            $caption = $ai->forCard($targets->first(), true);
         } catch (\Throwable $e) {
             return back()->with('error', 'Caption nahi bani: ' . $e->getMessage());
         }

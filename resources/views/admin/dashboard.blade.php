@@ -28,6 +28,31 @@
                 @endif
             </a>
 
+            {{-- Facebook Health Badge --}}
+            @php
+                [$fbBox, $fbDot] = match ($fbHealth['status']) {
+                    'active'                   => ['bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100', 'bg-emerald-500'],
+                    'expiring_soon', 'unknown' => ['bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100', 'bg-amber-500'],
+                    default                    => ['bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100', 'bg-rose-500'],
+                };
+            @endphp
+            <a href="{{ route('admin.facebook.index') }}" title="{{ $fbHealth['message'] }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition {{ $fbBox }}">
+                <span>📘 Facebook:</span>
+                <span class="inline-block w-2 h-2 rounded-full {{ $fbDot }}"></span>
+                @if ($fbHealth['status'] === 'missing')
+                    <span>Disconnected (Connect)</span>
+                @elseif ($fbHealth['status'] === 'expired')
+                    <span>Token Expired (Click to Fix)</span>
+                @elseif ($fbHealth['status'] === 'unknown')
+                    <span>Check nahi ho paya</span>
+                @else
+                    <span>{{ $fbHealth['page'] }}</span>
+                    @if ($fbHealth['expires'])
+                        <span class="opacity-75 font-normal">({{ $fbHealth['expires'] }})</span>
+                    @endif
+                @endif
+            </a>
+
             {{-- YouTube Health Badge --}}
             <a href="{{ route('admin.youtube.index') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition {{ $ytHealth['status'] === 'active' ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100' : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100' }}">
                 <span>▶️ YouTube:</span>
