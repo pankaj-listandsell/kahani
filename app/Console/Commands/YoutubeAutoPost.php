@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\HandlesAutoPostFailures;
 use App\Exceptions\CardBusyException;
+use App\Models\Part;
 use App\Models\PartCard;
 use App\Models\Setting;
 use App\Models\Story;
@@ -107,32 +108,36 @@ class YoutubeAutoPost extends Command
             }
         }
 
-        // 🎬 Is hafte ka Saptahik video (lamba, 16:9) sabse pehle — Somvar ke pehle slot me
-        if ($part = Story::nextRashifalWeekPart($uid)) {
+        // 🎬 Pehle Saptahik (Somvar), phir din ka rashifal: Daily full video + best 6 rashi
+        // ("Kal nu aaj" ka samay ho chuka ho to pehle kal ka set, phir aaj ka bacha)
+        $week = Story::nextRashifalWeekPart($uid);
+        $next = $week ?? Story::nextRashifalForSlot($uid, 'youtube', 'yt_status');
+        if ($next instanceof Part) {
+            $part = $next;
+            $label = $week ? 'Saptahik video' : 'Daily 12-Rashi video';
             $first = $part->cards->first();
-            $this->note($uid, "Saptahik video (part #{$part->id}) ban ke upload ho raha (5-10 min; is line par atka = server ne process kill kiya)");
-            Log::info('YT auto-post: Saptahik video shuru', ['user' => $uid, 'part' => $part->id]);
+            $this->note($uid, "{$label} (part #{$part->id}) upload ho raha hai");
+            Log::info("YT auto-post: {$label} shuru", ['user' => $uid, 'part' => $part->id]);
 
             try {
                 $id = $youtube->postWeekVideo($part);
-                $this->info("User #{$uid}: uploaded Saptahik video (part #{$part->id}) → {$id}");
+                $this->info("User #{$uid}: uploaded {$label} (part #{$part->id}) → {$id}");
                 $this->recordSuccess($uid, 'yt', $now);
-                $this->note($uid, "Saptahik video (part #{$part->id}) upload ho gaya → {$id}");
-                Log::info('YT auto-post: Saptahik video ho gaya', ['user' => $uid, 'part' => $part->id, 'video' => $id]);
+                $this->note($uid, "{$label} (part #{$part->id}) upload ho gaya → {$id}");
+                Log::info("YT auto-post: {$label} ho gaya", ['user' => $uid, 'part' => $part->id, 'video' => $id]);
             } catch (CardBusyException $e) {
-                $this->note($uid, 'Saptahik video busy: ' . $e->getMessage());
+                $this->note($uid, "{$label} busy: " . $e->getMessage());
             } catch (\Throwable $e) {
-                $this->error("User #{$uid} Saptahik video (part #{$part->id}) failed: " . $e->getMessage());
+                $this->error("User #{$uid} {$label} (part #{$part->id}) failed: " . $e->getMessage());
                 $this->recordFailure($uid, 'yt', $first, $e, $now);
-                $this->note($uid, "Saptahik video (part #{$part->id}) fail: " . $e->getMessage());
+                $this->note($uid, "{$label} (part #{$part->id}) fail: " . $e->getMessage());
             }
 
             return;
         }
 
         // 🔯 Rashifal: alag Shorts (rashifal_short) ab nahi — Instagram wali hi rashi video, din ki best 6
-        // (nextPendingCard → Story::nextRashifalCard sabse pehle)
-        $card = $this->nextPendingCard($uid);
+        $card = $next ?? $this->nextPendingCard($uid);
         if (! $card) {
             $this->note($uid, 'koi pending card nahi mila');
 
@@ -223,11 +228,6 @@ class YoutubeAutoPost extends Command
     /** Pehla card jise abhi tak YouTube par post nahi kiya. */
     protected function nextPendingCard(int $userId): ?PartCard
     {
-        // Aaj ka rashifal sabse pehle (sirf apne din, Mesh→Meen kram me)
-        if ($rashi = Story::nextRashifalCard($userId, 'youtube', 'yt_status')) {
-            return $rashi;
-        }
-
         // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
         if ($vp = Story::nextVarshphalCard($userId, 'youtube', 'yt_status')) {
             return $vp;
@@ -244,8 +244,8 @@ class YoutubeAutoPost extends Command
             if ($onlyAstro && ! in_array($story->type, self::ASTRO_TYPES, true)) {
                 continue;
             }
-            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang', 'varshphal'], true)) {
-                continue; // upar nextRashifalShortPart() / nextRashifalCard() sambhalte hain — doosre din ka kabhi nahi
+            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'rashifal_daily_video', 'panchang', 'varshphal'], true)) {
+                continue; // upar Story::nextRashifalForSlot() sambhalta hai — doosre din ka kabhi nahi
             }
             $isCollection = $story->isCollection();
             foreach ($story->parts as $part) {

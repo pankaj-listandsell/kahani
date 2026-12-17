@@ -122,14 +122,19 @@ class FacebookAutoPost extends Command
     protected function nextJob(int $uid, FacebookService $facebook): ?array
     {
         // 1) Is hafte ka Saptahik video (YouTube wala hi video)
+        $ready = fn (Part $p) => $this->videoReady($uid, $p, 'yt/week-' . $p->id . '.mp4');
         $week = Story::nextRashifalWeekPart($uid, 'fb_status');
-        if ($week && $this->videoReady($uid, $week, 'yt/week-' . $week->id . '.mp4')) {
+        if ($week && $ready($week)) {
             return ["Saptahik video (part #{$week->id})", $week->cards->first(), fn () => $facebook->postWeekVideo($week)];
         }
 
-        // 2) Aaj ka Panchang (ek photo) / Rashifal — Instagram wali hi rashi video, ek-ek Reel
-        //    (din ki best 6; album aur alag Rashifal Shorts ab nahi)
-        if ($card = Story::nextRashifalCard($uid, 'facebook', 'fb_status')) {
+        // 2) Din ka rashifal: Daily full video, phir Panchang (ek photo) / best 6 rashi, ek-ek Reel
+        //    ("Kal nu aaj" ka samay ho chuka ho to pehle kal ka set, phir aaj ka bacha)
+        $next = Story::nextRashifalForSlot($uid, 'facebook', 'fb_status', $ready);
+        if ($next instanceof Part) {
+            return ["Daily 12-Rashi video (part #{$next->id})", $next->cards->first(), fn () => $facebook->postWeekVideo($next)];
+        }
+        if ($card = $next) {
             if ($card->part?->story?->type === 'rashifal') {
                 return ["Rashifal reel card #{$card->id}", $card, fn () => $facebook->postReel($card)];
             }
@@ -227,11 +232,6 @@ class FacebookAutoPost extends Command
     /** Sirf is user ki published stories → parts → cards: pehla fb-unposted card. */
     protected function nextPendingCard(int $userId): ?PartCard
     {
-        // Aaj ka rashifal sabse pehle (sirf apne din, Mesh→Meen kram me)
-        if ($rashi = Story::nextRashifalCard($userId, 'facebook', 'fb_status')) {
-            return $rashi;
-        }
-
         // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
         if ($vp = Story::nextVarshphalCard($userId, 'facebook', 'fb_status')) {
             return $vp;
@@ -249,7 +249,7 @@ class FacebookAutoPost extends Command
             if (! $story->targetsPlatform('facebook')) {
                 continue; // ye story Facebook ke liye target nahi
             }
-            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'panchang', 'varshphal'], true)) {
+            if (in_array($story->type, ['rashifal', 'rashifal_short', 'rashifal_week', 'rashifal_daily_video', 'panchang', 'varshphal'], true)) {
                 continue; // upar nextJob() sambhalta hai — doosre din ka rashifal kabhi nahi
             }
             $isCollection = $story->isCollection();

@@ -109,7 +109,7 @@ class InstagramWebhookController extends Controller
             "🙏 Dhanyavaad! Prabhu aapki har manokamna poori karein ✨\n"
             . "🌸 Jai ho! Video parivaar ke saath share kijiye 🙏\n"
             . '✨ Dhanyavaad! Aisi aur bhakti videos ke liye follow kijiye 🙏'],
-        'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week'],
+        'rashifal' => ['🔮 Rashifal (rashi naam na ho to)', ['rashifal', 'rashifal_short', 'rashifal_week', 'rashifal_daily_video'],
             "🔮 Dhanyavaad! Aapka din shubh ho 🙏\n"
             . "✨ Roz ka rashifal yahin milega — aapka aaj ka din mangalmay ho 🙏\n"
             . '🙏 Shukriya! Apni rashi comment me likhein, aapke liye khaas jawab aayega 🔮'],

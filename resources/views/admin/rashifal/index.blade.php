@@ -59,6 +59,11 @@
             <span class="font-semibold text-slate-700">🎬 12 video (MP4) pan banavo</span>
             <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(Instagram par 12 • Facebook + YouTube par e j video, din ni best 6 rashi • browser ma bane chhe — tab khulli rakho • "Agle 7 din" ma pan lagu)</span>
         </label>
+        <label class="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-sm cursor-pointer select-none w-fit">
+            <input id="makeDailyFull" type="checkbox" checked class="rounded border-slate-300 accent-rose-600 w-4 h-4">
+            <span class="font-semibold text-slate-800">📺 Roz ka 12-Rashi Full YouTube Video (16:9 MP4) bhi banao</span>
+            <span class="text-xs text-slate-500 basis-full pl-6 sm:basis-auto sm:pl-0">(1 saath poora animated video • "Kal nu aaj" timing ke saath YouTube + Facebook par auto-upload • "Agle 7 din" me bhi)</span>
+        </label>
         <div id="videoModeBox" class="pl-6 space-y-1.5 text-sm">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span class="font-semibold text-slate-700">Kai video banavvi chhe?</span>
@@ -96,7 +101,7 @@
             <input id="advanceFrom" type="time" value="{{ $advanceFrom !== '' ? $advanceFrom : '18:00' }}"
                    class="rounded-lg border border-slate-300 px-2 py-1 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             <span id="advanceMsg" class="text-xs text-emerald-700"></span>
-            <span class="text-xs text-slate-500 basis-full pl-6">(Tick = aa samay pachhi Instagram / Facebook / YouTube par <b>kal ni date</b> nu rashifal jase — aaj nu bachelu hoy to pehla te. Kal ni date nu rashifal pehla thi save hovu joie. Post tyare j thase jyare Auto-post nu time window aa samay ma chalu hoy, jem ke 18:00–20:00, interval 10 min.)</span>
+            <span class="text-xs text-slate-500 basis-full pl-6">(Tick = aa samay pachhi Instagram / Facebook / YouTube par <b>kal ni date</b> nu rashifal jase. YouTube / Facebook par pehla kal nu, pachhi aaj nu bachelu; Instagram par aaj nu bachelu pehla. Kal ni date nu rashifal pehla thi save hovu joie. Post tyare j thase jyare Auto-post nu time window aa samay ma chalu hoy, jem ke 18:00–20:00, interval 10 min.)</span>
         </div>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>
@@ -134,27 +139,69 @@
         <div class="rows space-y-3"></div>
     </div>
 
-    {{-- 🎬 Saptahik YouTube Video (16:9, lamba) — hafte me ek baar --}}
-    <div id="weekBox" class="mt-8 bg-white rounded-2xl border-2 border-red-200 p-5 shadow-sm space-y-4">
-        <div>
-            <h2 class="text-lg font-bold text-slate-800">🎬 Saptahik YouTube Video <span class="text-xs font-normal text-slate-500">— 16:9 • 12 rashi • ~8-10 min • chapters + thumbnail</span></h2>
-            <p class="text-xs text-slate-500 mt-1">Hafte me <b>ek baar</b> banao — Shanivar/Ravivar ko agle hafte ka. Somvar se auto-post pehle khaali time slot me (Shorts se pehle) upload karega. Bhasha upar wali "Language" se.</p>
+    {{-- 🎬 Roz ka 12-Rashi Full YouTube Video (16:9 MP4) preview — jab upar Generate ho --}}
+    <div id="dailyFullPreview" class="hidden bg-white rounded-2xl border-2 border-rose-200 overflow-hidden shadow-sm">
+        <div class="bg-gradient-to-r from-indigo-950 via-purple-950 to-rose-950 px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <span class="font-bold text-sm">📺 Roz ka 12-Rashi Full YouTube Video (16:9 • 1 Saath MP4)</span>
+                <span class="text-[11px] text-rose-200 ml-2">("Kal nu aaj" auto-post support ke saath)</span>
+            </div>
+            <select id="dailyFullAudio" class="rounded-lg bg-slate-900 border border-slate-700 text-white px-2.5 py-1 text-xs font-semibold">
+                <option value="voice_music" selected>🎙 AI Voice + halka music</option>
+                <option value="music">🎵 Sirf music</option>
+            </select>
         </div>
+        <div class="p-4 flex items-start gap-4 flex-wrap">
+            <div>
+                <p class="text-xs font-bold text-slate-600 mb-1">🖼 Thumbnail (16:9)</p>
+                <div id="dailyFullThumb"></div>
+            </div>
+            <div class="flex-1 min-w-[240px]">
+                <p class="text-xs font-bold text-slate-600 mb-1">📝 YouTube Title</p>
+                <p id="dailyFullTitle" class="text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg p-2"></p>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button id="dailyFullPreviewBtn" type="button" class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 px-4 rounded-xl text-xs shadow transition">
+                        ▶ Daily Full Video Preview (1 Saath)
+                    </button>
+                    <button id="dailyFullSaveBtn" type="button" class="bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold py-2 px-4 rounded-xl text-xs shadow disabled:opacity-50 transition">
+                        🎬 Sirf Daily Full MP4 Banao & Save karo
+                    </button>
+                </div>
+                <p id="dailyFullStatus" class="text-xs font-semibold text-slate-600 mt-2"></p>
+            </div>
+        </div>
+    </div>
+
+    {{-- 🎬 Saptahik YouTube Video (16:9, poora 1 saath MP4 + full animation) --}}
+    <div id="weekBox" class="mt-8 bg-white rounded-2xl border-2 border-indigo-200 overflow-hidden shadow-md">
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-rose-950 px-5 py-4 text-white">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-lg font-bold">🎬 Saptahik YouTube Video</h2>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/25 border border-rose-300/40 text-rose-100">16:9 HD • 1 Saath Poora MP4</span>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200">✨ New Animations + Transitions</span>
+                    </div>
+                    <p class="text-xs text-slate-300 mt-1">Hafte me <b>ek baar</b> banao — Shanivar/Ravivar ko agle hafte ka. Poora video (Intro → Special → 12 Rashi → Outro) <b>ek saath 1 MP4</b> me full cosmic animation & voice sync ke saath banega.</p>
+                </div>
+            </div>
+        </div>
+        <div class="p-5 space-y-4">
         <div class="grid sm:grid-cols-3 gap-4 items-end">
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">📅 Hafta (koi bhi din chuno)</label>
-                <input id="weekDate" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 focus:outline-none font-medium">
-                <p id="weekRange" class="text-[11px] text-red-700 font-semibold mt-1"></p>
+                <input id="weekDate" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                <p id="weekRange" class="text-[11px] text-rose-700 font-semibold mt-1"></p>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🔊 Awaaz</label>
-                <select id="weekAudio" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 focus:outline-none font-medium">
+                <select id="weekAudio" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
                     <option value="voice_music" selected>🎙 AI Voice + halka music (salah)</option>
                     <option value="music">🎵 Sirf music</option>
                 </select>
             </div>
-            <button id="weekGenBtn" type="button" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-700 hover:to-rose-800 text-white font-bold py-2 px-4 rounded-lg shadow transition disabled:opacity-50">
-                🎬 Video ke frames banao
+            <button id="weekGenBtn" type="button" class="bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 hover:from-indigo-700 hover:to-rose-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition disabled:opacity-50">
+                ✨ Naya Rashifal & Preview Banao
             </button>
         </div>
         {{-- Kaun kaun se hafte ke video ban chuke hain --}}
@@ -172,12 +219,12 @@
                     $st = $first?->yt_status;
                     $when = $mon->equalTo($thisMonday) ? 'Is hafte' : ($mon->greaterThan($thisMonday) ? ($mon->equalTo($thisMonday->copy()->addWeek()) ? 'Agle hafte' : 'Aage') : 'Pichhla');
                 @endphp
-                <a href="{{ route('admin.rashifal.show', $w) }}" class="flex items-center gap-3 px-3 py-2 border-t border-slate-100 hover:bg-red-50/40 text-sm">
+                <a href="{{ route('admin.rashifal.show', $w) }}" class="flex items-center gap-3 px-3 py-2 border-t border-slate-100 hover:bg-indigo-50/40 text-sm">
                     @if ($part?->image_path)
                         <img src="{{ asset('storage/' . $part->image_path) }}" class="h-10 aspect-video object-cover rounded border border-slate-200" alt="">
                     @endif
                     <span class="font-semibold text-slate-800">{{ $mon->format('d M') }} – {{ $mon->copy()->addDays(6)->format('d M Y') }}</span>
-                    <span class="text-[11px] px-2 py-0.5 rounded-full {{ $when === 'Is hafte' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600' }}">{{ $when }}</span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full {{ $when === 'Is hafte' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600' }}">{{ $when }}</span>
                     <span class="ml-auto text-xs font-semibold {{ $st === 'posted' ? 'text-green-700' : ($st === 'failed' ? 'text-red-600' : 'text-amber-700') }}">
                         @if ($st === 'posted') ✅ YouTube par upload ho gaya
                         @elseif ($st === 'posting') ⏳ Upload ho raha hai
@@ -188,29 +235,44 @@
                     </span>
                 </a>
             @empty
-                <p class="px-3 py-3 text-xs text-slate-500 border-t border-slate-100">Abhi koi saptahik video nahi bana. Neeche hafta chun ke "🎬 Video ke frames banao" dabao.</p>
+                <p class="px-3 py-3 text-xs text-slate-500 border-t border-slate-100">Abhi koi saptahik video nahi bana. Hafta chun ke "✨ Naya Rashifal & Preview Banao" dabao.</p>
             @endforelse
             @if ($weekList->doesntContain(fn ($w) => $w->category === $thisMonday->copy()->addWeek()->toDateString()))
                 <p class="px-3 py-2 text-[11px] font-semibold text-red-700 bg-red-50 border-t border-red-100">⚠️ Agle hafte ({{ $thisMonday->copy()->addWeek()->format('d M') }}) ka video abhi nahi bana.</p>
             @endif
         </div>
 
-        <p id="weekStatus" class="text-xs font-semibold text-slate-600"></p>
-        <div id="weekPreview" class="hidden space-y-3">
-            <div class="flex items-start gap-4 flex-wrap">
+        <p id="weekStatus" class="text-xs font-semibold text-slate-700"></p>
+        <div id="weekProgWrap" class="hidden space-y-1.5">
+            <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
+                <div id="weekProgBar" class="bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-600 h-3 transition-all duration-200" style="width: 0%"></div>
+            </div>
+        </div>
+        <div id="weekPreview" class="hidden space-y-4">
+            <div class="flex items-start gap-5 flex-wrap bg-slate-50/80 border border-slate-200 rounded-xl p-4">
                 <div>
-                    <p class="text-xs font-bold text-slate-600 mb-1">🖼 Thumbnail (cover)</p>
+                    <p class="text-xs font-bold text-slate-600 mb-1.5">🖼 Redesigned Thumbnail (cover)</p>
                     <div id="weekThumb"></div>
                 </div>
-                <div class="flex-1 min-w-[240px]">
-                    <p class="text-xs font-bold text-slate-600 mb-1">📝 YouTube title</p>
-                    <p id="weekTitle" class="text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg p-2"></p>
-                    <button id="weekSaveBtn" type="button" class="mt-3 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-5 rounded-lg shadow disabled:opacity-50">💾 Video Save karo</button>
-                    <p class="text-[11px] text-slate-500 mt-1">Save ke baad detail page par "▶ Video dekho" se poora video check kar sakte ho.</p>
+                <div class="flex-1 min-w-[260px]">
+                    <p class="text-xs font-bold text-slate-600 mb-1.5">📝 YouTube title</p>
+                    <p id="weekTitle" class="text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg p-2.5"></p>
+                    <div class="flex flex-wrap gap-2.5 mt-3">
+                        <button id="weekFullPreviewBtn" type="button" class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 px-4 rounded-xl shadow transition text-sm">
+                            ▶ Poora Video Preview (1 Saath)
+                        </button>
+                        <button id="weekSaveBtn" type="button" class="bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold py-2.5 px-5 rounded-xl shadow disabled:opacity-50 text-sm">
+                            🎬 Poora MP4 Banao & Save karo
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-2">Click karne par poora 16:9 animated MP4 video (awaaz + transitions ke saath) <b>ek saath</b> banke save hoga.</p>
                 </div>
             </div>
-            <p class="text-xs font-bold text-slate-600">🎞 Frames</p>
-            <div id="weekFrames" class="flex gap-2 overflow-x-auto pb-2"></div>
+            <div>
+                <p class="text-xs font-bold text-slate-600 mb-1.5">🎞 Chapters / Scenes (kisi par bhi click karke live animation dekho)</p>
+                <div id="weekFrames" class="flex gap-2.5 overflow-x-auto pb-2"></div>
+            </div>
+        </div>
         </div>
     </div>
 
@@ -245,7 +307,7 @@
                     <input type="checkbox" name="ids[]" value="{{ $c->id }}" class="bulk-item rounded border-slate-300 accent-indigo-600 w-4 h-4 cursor-pointer">
                     <a href="{{ route('admin.rashifal.show', $c) }}" class="flex-1 flex items-center justify-between gap-3 group">
                         <div>
-                            <span class="font-bold text-slate-800 group-hover:text-indigo-700 transition">{{ $c->type === 'rashifal_short' ? '📺' : ($c->type === 'rashifal_week' ? '🎬' : '🔯') }} {{ $c->title }}</span>
+                            <span class="font-bold text-slate-800 group-hover:text-indigo-700 transition">{{ $c->type === 'rashifal_short' ? '📺' : (in_array($c->type, ['rashifal_week', 'rashifal_daily_video']) ? '🎬' : '🔯') }} {{ $c->title }}</span>
                             <span class="text-xs text-slate-500 ml-2">({{ ucfirst($c->language ?? 'gujarati') }})</span>
                             @if ($isToday)
                                 <span class="text-[10px] font-bold px-2 py-0.5 bg-green-100 text-green-800 rounded-full ml-1">AAJ</span>
@@ -279,6 +341,7 @@
 @include('admin.partials._reel_deities')
 @include('admin.rashifal._mascots')
 @include('admin.rashifal._video_engine')
+@include('admin.rashifal._week_video_engine')
 <script>
 (function() {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
@@ -290,6 +353,7 @@
     const SHORT_URL = @json(route('admin.rashifal.short.save'));
     const FEST_URL = @json(route('admin.rashifal.festival'));
     const WEEK_GEN_URL = @json(route('admin.rashifal.week.generate'));
+    const WEEK_VOICE_URL = @json(route('admin.rashifal.week.voice'));
     const WEEK_SAVE_URL = @json(route('admin.rashifal.week.save'));
 
     const K = window.CanvasKit;
@@ -576,6 +640,7 @@
             await K.ensureFonts();
             renderAllPreviews();
             renderShortPreviews();
+            renderDailyFullPreview();
 
             el('progressBar').style.width = '100%';
             el('saveBtn').disabled = false;
@@ -2026,676 +2091,277 @@
     }
 
     // =====================================================================
-    //  🎬 SAPTAHIK YOUTUBE VIDEO (16:9) — intro → 12 rashi → aakhri frame, + thumbnail
-    //  Frames 1920×1080 (server 720p video banata hai). Har frame ka text = voice-over line,
-    //  label = YouTube chapter ka naam (aakhri frame ka chapter nahi).
+    //  🎬 SAPTAHIK YOUTUBE VIDEO (16:9) — Redesigned + 1 Saath Poora MP4
     // =====================================================================
-    const VW = 1920, VH = 1080;
-    const WEEK_I18N = {
-        gujarati: {
-            head: 'સાપ્તાહિક રાશિફળ', sub: '૧૨ રાશિ • પ્રેમ • કામકાજ • ધન • સ્વાસ્થ્ય',
-            week: 'આ અઠવાડિયું', overview: '📅 આ અઠવાડિયું કેવું રહેશે',
-            love: '💕 પ્રેમ', career: '💼 કામકાજ', money: '💰 ધન', health: '🌿 સ્વાસ્થ્ય',
-            luckyDays: '✅ શુભ દિવસ', careful: '⚠️ સાવધાન', upay: '🙏 ઉપાય',
-            days: ['સોમ', 'મંગળ', 'બુધ', 'ગુરુ', 'શુક્ર', 'શનિ', 'રવિ'],
-            daysLong: ['સોમવાર', 'મંગળવાર', 'બુધવાર', 'ગુરુવાર', 'શુક્રવાર', 'શનિવાર', 'રવિવાર'],
-            hint: 'તમારી રાશિ પર સીધા જવા નીચે ચેપ્ટર જુઓ 👇',
-            endLine: 'દર સોમવારે નવું સાપ્તાહિક રાશિફળ', endShorts: 'રોજનું રાશિફળ — અમારા Shorts માં 📱',
-            start: 'શરૂઆત', chapterHead: '⏱ તમારી રાશિ પર જાઓ:',
-            introSay: 'સાપ્તાહિક રાશિફળ. {r}. ચાલો જાણીએ, બારે રાશિ માટે આ અઠવાડિયું કેવું રહેશે.',
-            rashiSay: '{n} રાશિ. {o} પ્રેમમાં: {l} કામકાજમાં: {c} ધનની બાબતમાં: {m} સ્વાસ્થ્ય: {h} આ અઠવાડિયે શુભ દિવસ: {d}. ઉપાય: {u}',
-            endSay: 'વીડિયો ગમ્યો હોય તો લાઇક, શેર અને સબ્સ્ક્રાઇબ કરો.',
-            title: 'સાપ્તાહિક રાશિફળ {r} | ૧૨ રાશિ | Weekly Rashifal',
-            descIntro: '{r} નું સાપ્તાહિક રાશિફળ — દરેક રાશિ માટે પ્રેમ, કામકાજ, ધન, સ્વાસ્થ્ય, શુભ દિવસ અને ઉપાય.',
-            tags: '#rashifal #saptahikrashifal #weeklyhoroscope #gujaratirashifal #horoscope #astrology',
-        },
-        hindi: {
-            head: 'साप्ताहिक राशिफल', sub: '१२ राशि • प्रेम • करियर • धन • स्वास्थ्य',
-            week: 'यह सप्ताह', overview: '📅 यह सप्ताह कैसा रहेगा',
-            love: '💕 प्रेम', career: '💼 करियर', money: '💰 धन', health: '🌿 स्वास्थ्य',
-            luckyDays: '✅ शुभ दिन', careful: '⚠️ सावधान', upay: '🙏 उपाय',
-            days: ['सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि', 'रवि'],
-            daysLong: ['सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार', 'रविवार'],
-            hint: 'अपनी राशि पर सीधे जाने के लिए नीचे चैप्टर देखें 👇',
-            endLine: 'हर सोमवार नया साप्ताहिक राशिफल', endShorts: 'रोज़ का राशिफल — हमारे Shorts में 📱',
-            start: 'शुरुआत', chapterHead: '⏱ अपनी राशि पर जाएँ:',
-            introSay: 'साप्ताहिक राशिफल. {r}. आइए जानते हैं, बारह राशियों के लिए यह सप्ताह कैसा रहेगा.',
-            rashiSay: '{n} राशि. {o} प्रेम में: {l} करियर में: {c} धन के मामले में: {m} स्वास्थ्य: {h} इस सप्ताह शुभ दिन: {d}. उपाय: {u}',
-            endSay: 'वीडियो पसंद आया हो तो लाइक, शेयर और सब्सक्राइब करें.',
-            title: 'साप्ताहिक राशिफल {r} | 12 राशि | Weekly Rashifal',
-            descIntro: '{r} का साप्ताहिक राशिफल — हर राशि के लिए प्रेम, करियर, धन, स्वास्थ्य, शुभ दिन और उपाय.',
-            tags: '#rashifal #saptahikrashifal #weeklyhoroscope #hindirashifal #horoscope #astrology',
-        },
-        hinglish: {
-            head: 'Saptahik Rashifal', sub: '12 Rashi • Love • Career • Dhan • Health',
-            week: 'Is hafte', overview: '📅 Ye hafta kaisa rahega',
-            love: '💕 Love', career: '💼 Career', money: '💰 Dhan', health: '🌿 Health',
-            luckyDays: '✅ Shubh din', careful: '⚠️ Savdhan', upay: '🙏 Upay',
-            days: ['Som', 'Mangal', 'Budh', 'Guru', 'Shukra', 'Shani', 'Ravi'],
-            daysLong: ['Somvar', 'Mangalvar', 'Budhvar', 'Guruvar', 'Shukravar', 'Shanivar', 'Ravivar'],
-            hint: 'Apni rashi par seedha jane ke liye neeche chapters dekho 👇',
-            endLine: 'Har Somvar naya Saptahik Rashifal', endShorts: 'Roz ka rashifal — hamare Shorts me 📱',
-            start: 'Shuruaat', chapterHead: '⏱ Apni rashi par jao:',
-            introSay: 'Saptahik rashifal. {r}. Chaliye jaante hain, barah rashiyon ke liye ye hafta kaisa rahega.',
-            rashiSay: '{n} rashi. {o} Love me: {l} Career me: {c} Dhan ke maamle me: {m} Health: {h} Is hafte shubh din: {d}. Upay: {u}',
-            endSay: 'Video pasand aaya ho to like, share aur subscribe karo.',
-            title: 'Saptahik Rashifal {r} | 12 Rashi | Weekly Horoscope',
-            descIntro: '{r} ka saptahik rashifal — har rashi ke liye love, career, dhan, health, shubh din aur upay.',
-            tags: '#rashifal #saptahikrashifal #weeklyhoroscope #horoscope #astrology',
-        },
-    };
+    const WV = window.WeekRashifalVideo;
+    WV.configure({
+        I18N, SHORT_I18N, DESIGN, THEME_TXT, EMOJI, colorHex,
+        drawDeco: (ctx, w, h, seed, lang) => { drawLang = lang; drawDeco(ctx, w, h, seed); },
+    });
 
-    // ⭐ "Is hafte ka Special" — har hafte badalta hai (intro ke turant baad + title + thumbnail)
-    // head = frame ka title, yt = YouTube title ({r} tarikh), badge = thumbnail ki pill, say = voice ({l} rashi list, {f} tyohar)
-    const WEEK_SP = {
-        gujarati: {
-            lucky4:   { head: 'આ અઠવાડિયાની ટોપ ૪ લકી રાશિ', yt: 'આ અઠવાડિયે ૪ રાશિની ચમકશે કિસ્મત 🍀 | સાપ્તાહિક રાશિફળ {r}', badge: '🍀 ૪ લકી રાશિ', say: 'આ અઠવાડિયાની ટોપ ચાર લકી રાશિ છે: {l}.' },
-            savdhan3: { head: 'આ અઠવાડિયે સાવધાન રહે આ ૩ રાશિ', yt: '⚠️ આ અઠવાડિયે ૩ રાશિ સાવધાન રહે | સાપ્તાહિક રાશિફળ {r}', badge: '⚠️ ૩ રાશિ સાવધાન', say: 'આ અઠવાડિયે આ ત્રણ રાશિએ થોડું સાવધાન રહેવું: {l}. ગભરાશો નહીં, દરેક માટે સરળ ઉપાય પણ જણાવીશું.' },
-            dhan3:    { head: 'આ અઠવાડિયે ધન લાભ — ટોપ ૩ રાશિ', yt: '💰 આ અઠવાડિયે ૩ રાશિને ધન લાભ | સાપ્તાહિક રાશિફળ {r}', badge: '💰 ધન લાભ', say: 'આ અઠવાડિયે ધન લાભના સૌથી સારા યોગ આ ત્રણ રાશિ માટે છે: {l}.' },
-            jodi3:    { head: 'આ અઠવાડિયાની બેસ્ટ જોડી', yt: '🤝 આ અઠવાડિયાની બેસ્ટ જોડી | સાપ્તાહિક રાશિફળ {r}', badge: '🤝 બેસ્ટ જોડી', say: 'આ અઠવાડિયાની બેસ્ટ જોડી છે: {l}.' },
-            fest:     { head: '{f} — ૪ રાશિ પર વિશેષ કૃપા', yt: '🪔 {f} વાળું અઠવાડિયું — ૪ રાશિ પર કૃપા | સાપ્તાહિક રાશિફળ {r}', badge: '🪔 {f} સ્પેશિયલ', say: '{f} વાળા આ અઠવાડિયે આ ચાર રાશિ પર વિશેષ કૃપા રહેશે: {l}.' },
-            outro: 'હવે જાણીએ દરેક રાશિનું વિગતવાર રાશિફળ.', chapter: '⭐ આ અઠવાડિયાનું સ્પેશિયલ',
-            hint: 'દરેક રાશિનું પૂરું રાશિફળ આગળ જુઓ ⏩', and: 'અને',
-        },
-        hindi: {
-            lucky4:   { head: 'इस सप्ताह की टॉप ४ लकी राशि', yt: 'इस सप्ताह ४ राशियों की चमकेगी किस्मत 🍀 | साप्ताहिक राशिफल {r}', badge: '🍀 ४ लकी राशि', say: 'इस सप्ताह की टॉप चार लकी राशियाँ हैं: {l}.' },
-            savdhan3: { head: 'इस सप्ताह सावधान रहें ये ३ राशि', yt: '⚠️ इस सप्ताह ३ राशि सावधान रहें | साप्ताहिक राशिफल {r}', badge: '⚠️ ३ राशि सावधान', say: 'इस सप्ताह इन तीन राशियों को थोड़ा सावधान रहना है: {l}. घबराइए नहीं, हर राशि के लिए आसान उपाय भी बताएँगे.' },
-            dhan3:    { head: 'इस सप्ताह धन लाभ — टॉप ३ राशि', yt: '💰 इस सप्ताह ३ राशियों को धन लाभ | साप्ताहिक राशिफल {r}', badge: '💰 धन लाभ', say: 'इस सप्ताह धन लाभ के सबसे अच्छे योग इन तीन राशियों के लिए हैं: {l}.' },
-            jodi3:    { head: 'इस सप्ताह की बेस्ट जोड़ी', yt: '🤝 इस सप्ताह की बेस्ट जोड़ी | साप्ताहिक राशिफल {r}', badge: '🤝 बेस्ट जोड़ी', say: 'इस सप्ताह की बेस्ट जोड़ी है: {l}.' },
-            fest:     { head: '{f} — ४ राशियों पर विशेष कृपा', yt: '🪔 {f} वाला सप्ताह — ४ राशियों पर कृपा | साप्ताहिक राशिफल {r}', badge: '🪔 {f} स्पेशल', say: '{f} वाले इस सप्ताह इन चार राशियों पर विशेष कृपा रहेगी: {l}.' },
-            outro: 'अब जानते हैं हर राशि का विस्तार से राशिफल.', chapter: '⭐ इस सप्ताह का स्पेशल',
-            hint: 'हर राशि का पूरा राशिफल आगे देखें ⏩', and: 'और',
-        },
-        hinglish: {
-            lucky4:   { head: 'Is Hafte Ki Top 4 Lucky Rashi', yt: 'Is Hafte 4 Rashi Ki Chamkegi Kismat 🍀 | Saptahik Rashifal {r}', badge: '🍀 4 Lucky Rashi', say: 'Is hafte ki top chaar lucky rashi hain: {l}.' },
-            savdhan3: { head: 'Is Hafte Savdhan Rahe Ye 3 Rashi', yt: '⚠️ Is Hafte 3 Rashi Savdhan Rahe | Saptahik Rashifal {r}', badge: '⚠️ 3 Rashi Savdhan', say: 'Is hafte in teen rashiyon ko thoda savdhan rehna hai: {l}. Ghabraiye mat, har rashi ke liye aasan upay bhi batayenge.' },
-            dhan3:    { head: 'Is Hafte Dhan Labh — Top 3 Rashi', yt: '💰 Is Hafte 3 Rashi Ko Dhan Labh | Saptahik Rashifal {r}', badge: '💰 Dhan Labh', say: 'Is hafte dhan labh ke sabse achhe yog in teen rashiyon ke liye hain: {l}.' },
-            jodi3:    { head: 'Is Hafte Ki Best Jodi', yt: '🤝 Is Hafte Ki Best Jodi | Saptahik Rashifal {r}', badge: '🤝 Best Jodi', say: 'Is hafte ki best jodi hai: {l}.' },
-            fest:     { head: '{f} — 4 Rashi Par Vishesh Kripa', yt: '🪔 {f} Wala Hafta — 4 Rashi Par Kripa | Saptahik Rashifal {r}', badge: '🪔 {f} Special', say: '{f} wale is hafte in chaar rashiyon par vishesh kripa rahegi: {l}.' },
-            outro: 'Ab jaante hain har rashi ka vistaar se rashifal.', chapter: '⭐ Is hafte ka special',
-            hint: 'Har rashi ka poora rashifal aage dekho ⏩', and: 'aur',
-        },
-    };
-    const SP_ROTATION = ['lucky4', 'savdhan3', 'dhan3', 'jodi3'];
-
-    let weekItems = [], weekLang = 'gujarati', weekStart = '', weekEnd = '', weekFest = '';
-    const wt = () => WEEK_I18N[weekLang] || WEEK_I18N.gujarati;
-    const wl = () => I18N[weekLang] || I18N.gujarati;
-    const wnum = n => String(n ?? '').replace(/\d/g, d => wl().digits[d]);
+    let weekItems = [], weekLang = 'gujarati', weekStart = '', weekEnd = '', weekFest = '', currentWeekPlan = null;
     const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     function mondayOf(ds) {
         const d = new Date(ds + 'T00:00:00');
         d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
         return ymd(d);
     }
-    const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-    const dayIdx = s => DAY_KEYS.indexOf(String(s || '').toLowerCase().trim());
-    const wDays = it => (Array.isArray(it.lucky_days) ? it.lucky_days : String(it.lucky_days || '').split(/[,/]/))
-        .map(dayIdx).filter(i => i >= 0).slice(0, 2);
-    const wDayNames = (it, long = false) => wDays(it).map(i => (long ? wt().daysLong : wt().days)[i]).join(', ');
-    const wCareful = it => { const i = dayIdx(it.careful_day); return i >= 0 ? wt().days[i] : '—'; };
-    const wScore = (it, k) => Math.max(1, Math.min(10, parseInt(it[k], 10) || 6));
-    const wRating = it => Math.max(1, Math.min(5, parseInt(it.rating, 10) || 3));
-    const wShort = it => K.str(it.short).trim() || K.str(it.overview).split(/[.।]/)[0];
-    const endDot = s => { s = K.str(s).trim(); return s === '' || /[.।!?]$/.test(s) ? s : s + '.'; };
-
-    function weekRangeLabel() {
-        try {
-            const L = wl();
-            const a = new Date(weekStart + 'T00:00:00'), b = new Date(weekEnd + 'T00:00:00');
-            const f = d => d.toLocaleDateString(L.locale, { day: 'numeric', month: 'long' });
-            return wnum(f(a) + ' – ' + f(b) + ' ' + b.getFullYear());
-        } catch (e) { return weekStart + ' – ' + weekEnd; }
-    }
-
-    /**
-     * Is hafte ka special: tyohar ho to 'fest', warna 4 hafton ka chakra (lucky4 → savdhan3 → dhan3 → jodi3).
-     * Chakra Somvar ki tarikh se — har hafte apne aap badalta hai, ek hafte me dobara banao to wahi rahe.
-     * Return {key, head, yt, badge, say, emoji, chips:[{glyph, name, line, pair}], names}
-     */
-    function weekSpecial() {
-        const L = wl(), T = WEEK_SP[weekLang] || WEEK_SP.gujarati;
-        const fname = weekFest ? ((THEME_TXT[weekLang] || THEME_TXT.gujarati).festNames[weekFest] || '') : '';
-        const weekNo = Math.floor(Date.parse(weekStart + 'T00:00:00Z') / (7 * 864e5));
-        const key = fname ? 'fest' : SP_ROTATION[((weekNo % 4) + 4) % 4];
-        const txt = T[key];
-        const total = it => wRating(it) * 100 + ['love', 'career', 'money', 'health'].reduce((s, k) => s + wScore(it, k + '_score'), 0);
-        const byDesc = f => (a, b) => (f(b) - f(a)) || a._idx - b._idx;
-        let chips, list;
-
-        if (key === 'jodi3') {
-            // Mel khate tatva: Agni+Vayu, Prithvi+Jal (index ki same parity)
-            const pairs = [];
-            for (let a = 0; a < weekItems.length; a++) {
-                for (let b = a + 1; b < weekItems.length; b++) {
-                    const x = weekItems[a], y = weekItems[b];
-                    if (x._idx % 2 !== y._idx % 2) continue;
-                    pairs.push([x, y, (wRating(x) + wRating(y)) * 20 + wScore(x, 'love_score') + wScore(y, 'love_score')]);
-                }
-            }
-            pairs.sort((p, q) => (q[2] - p[2]) || (p[0]._idx - q[0]._idx) || (p[1]._idx - q[1]._idx));
-            const used = new Set(), best = [];
-            for (const [x, y] of pairs) {
-                if (used.has(x._idx) || used.has(y._idx)) continue;
-                used.add(x._idx); used.add(y._idx);
-                best.push([x, y]);
-                if (best.length === 3) break;
-            }
-            chips = best.map(([x, y]) => ({
-                glyph: SYMBOLS[x._idx] + '︎' + SYMBOLS[y._idx] + '︎', pair: true,
-                name: L.names[x._idx] + ' + ' + L.names[y._idx],
-                line: '💕 ' + wnum(Math.round((wScore(x, 'love_score') + wScore(y, 'love_score')) * 5)) + '%',
-            }));
-            list = best.map(([x, y]) => L.names[x._idx] + ' ' + T.and + ' ' + L.names[y._idx]).join(', ');
+    const fmtSec = sec => {
+        const s = Math.max(0, Math.round(sec));
+        return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+    };
+    function setWeekProgress(pct, text) {
+        const wrap = el('weekProgWrap'), bar = el('weekProgBar');
+        if (pct === null) {
+            wrap?.classList.add('hidden');
+            if (bar) bar.style.width = '0%';
         } else {
-            const picks = key === 'savdhan3' ? [...weekItems].sort((a, b) => (total(a) - total(b)) || a._idx - b._idx).slice(0, 3)
-                : key === 'dhan3' ? [...weekItems].sort(byDesc(it => wScore(it, 'money_score') * 10 + wRating(it))).slice(0, 3)
-                : [...weekItems].sort(byDesc(total)).slice(0, 4);
-            chips = picks.map(it => ({
-                glyph: SYMBOLS[it._idx] + '︎', pair: false, name: L.names[it._idx],
-                line: key === 'savdhan3' ? wt().careful + ': ' + wCareful(it)
-                    : key === 'dhan3' ? wt().money + ' ' + wnum(wScore(it, 'money_score') * 10) + '%'
-                    : wt().luckyDays + ': ' + (wDayNames(it) || '—'),
-            }));
-            list = picks.map(it => L.names[it._idx]).join(', ');
+            wrap?.classList.remove('hidden');
+            if (bar) bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
         }
-
-        return {
-            key,
-            head: fill(txt.head, { f: fname }),
-            yt: txt.yt.replace('{f}', fname),
-            badge: fill(txt.badge, { f: fname }),
-            say: fill(txt.say, { l: list, f: fname }) + ' ' + T.outro,
-            chapter: T.chapter, hint: T.hint,
-            emoji: key === 'fest' ? '🪔' : ({ lucky4: '🍀', savdhan3: '⚠️', dhan3: '💰', jodi3: '🤝' })[key],
-            names: chips.map(c => c.name).join(', '),
-            chips, rank: key !== 'savdhan3',
-        };
+        if (text !== undefined) el('weekStatus').textContent = text;
     }
 
-    // ---------- Animated 16:9 Weekly Video Helpers (seamless 8s loop) ----------
-    const WEEK_LOOP = 8.0;
-    const W_STARS = Array.from({ length: 120 }, (_, i) => ({
-        x: ((i * 211 + 17) % 1920) / 1920, y: ((i * 157 + 29) % 1080) / 1080,
-        r: 0.9 + (i % 4) * 0.75, ph: (i * 0.73) % (Math.PI * 2), sp: 1 + (i % 3),
-    }));
-    const W_PTS = Array.from({ length: 36 }, (_, i) => ({
-        x: ((i * 227 + 41) % 1920) / 1920, y: ((i * 179 + 53) % 1080) / 1080,
-        s: 0.6 + (i % 4) * 0.28, ph: (i * 0.91) % (Math.PI * 2), sp: 1 + (i % 2),
-    }));
-    const symFont = px => `${px}px "Segoe UI Symbol", "Noto Sans Symbols 2", ${K.STACK}`;
-    function wSky(ctx, idx, colors = null, t = 1.2, elem = null) {
-        const TAU = Math.PI * 2, wp = (t / WEEK_LOOP) * TAU;
-        const sky = colors || (idx < 12 ? dz().sky(idx) : dz().skyAlt);
-        const g = ctx.createLinearGradient(0, 0, VW, VH);
-        g.addColorStop(0, sky[0]); g.addColorStop(0.55, sky[1]); g.addColorStop(1, sky[2]);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, VW, VH);
-
-        ctx.save();
-        for (let i = 0; i < Math.round(W_STARS.length * Math.min(1.5, dz().starCount)); i++) {
-            const st = W_STARS[i % W_STARS.length];
-            ctx.globalAlpha = 0.25 + 0.65 * Math.abs(Math.sin(wp * st.sp + st.ph));
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(st.x * VW, st.y * VH, st.r, 0, TAU); ctx.fill();
-        }
-        ctx.restore();
-
-        // Tattva ambient motion (periodic on WEEK_LOOP so -stream_loop has zero jump)
-        const el = elem !== null ? elem : (idx < 12 ? idx % 4 : 2);
-        ctx.save();
-        if (el === 0) { // 🔥 Agni rising embers
-            W_PTS.forEach((p, k) => {
-                const ph = ((t / WEEK_LOOP) * p.sp + p.y) % 1, y = VH * (1 - ph), x = p.x * VW + Math.sin(wp + p.ph) * 28;
-                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.72;
-                ctx.fillStyle = k % 3 ? '#fb923c' : '#fde047';
-                ctx.beginPath(); ctx.arc(x, y, 2.5 + p.s * 3.8, 0, TAU); ctx.fill();
-            });
-        } else if (el === 1) { // 🌿 Prithvi drifting leaves/petals
-            W_PTS.slice(0, 22).forEach((p, k) => {
-                const ph = ((t / WEEK_LOOP) * p.sp + p.y) % 1, y = -40 + ph * (VH + 80), x = p.x * VW + Math.sin(wp + p.ph) * 44;
-                ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(x, y); ctx.rotate(wp * (k % 2 ? 1 : -1) + p.ph);
-                ctx.fillStyle = k % 3 ? '#86efac' : '#facc15';
-                ctx.beginPath(); ctx.ellipse(0, 0, 10 + p.s * 8, 4.5 + p.s * 3.5, 0, 0, TAU); ctx.fill();
-                ctx.restore();
-            });
-        } else if (el === 2) { // 🌬 Vayu golden cosmic breeze streaks
-            ctx.lineCap = 'round';
-            W_PTS.slice(0, 20).forEach(p => {
-                const ph = ((t / WEEK_LOOP) * p.sp + p.x) % 1, x = -220 + ph * (VW + 440), y = p.y * VH;
-                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.30;
-                ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3 + p.s * 2.5;
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 90, y - 16, x + 210, y); ctx.stroke();
-            });
-        } else { // 💧 Jal shimmering water bubbles
-            W_PTS.slice(0, 26).forEach(p => {
-                const ph = ((t / WEEK_LOOP) * p.sp + p.y) % 1, y = VH + 40 - ph * (VH + 80), x = p.x * VW + Math.sin(wp + p.ph) * 24;
-                ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.5;
-                ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 2.5;
-                ctx.beginPath(); ctx.arc(x, y, 5 + p.s * 10, 0, TAU); ctx.stroke();
-            });
-        }
-        ctx.restore();
-        drawDeco(ctx, VW, VH, idx);
-    }
-    function wGold(ctx, x, y, r, glyph, font) {
-        if (r >= 120) drawMedalBack(ctx, x, y, r);
-        ctx.save();
-        ctx.shadowColor = dz().a(0.7); ctx.shadowBlur = r / 3;
-        const g = ctx.createRadialGradient(x, y, r / 7, x, y, r + 8);
-        g.addColorStop(0, dz().medal[0]); g.addColorStop(1, dz().medal[1]);
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        ctx.save();
-        ctx.fillStyle = dz().ink; ctx.font = font;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(glyph, x, y + r / 19);
-        ctx.restore();
-    }
-    function wPanel(ctx, x, y, w, h, fill = 'rgba(255,255,255,0.10)', stroke = dz().a(0.45)) {
-        ctx.save();
-        ctx.fillStyle = fill;
-        ctx.beginPath(); ctx.roundRect(x, y, w, h, 28); ctx.fill();
-        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.stroke(); }
-        ctx.restore();
-    }
-    function wText(ctx, text, x, cy, maxW, maxH, size, min, color = '#ffffff', align = 'left', lh = 1.3) {
-        ctx.save();
-        ctx.fillStyle = color; ctx.textAlign = align;
-        const f = K.fit(ctx, K.str(text), { maxW, maxH, size, minSize: min, lineHeight: lh });
-        K.drawLines(ctx, f.lines, x, cy, f.lh);
-        ctx.restore();
-    }
-    /** Fixed size dabba, beech me ek line (rang ka gola optional). */
-    function wBox(ctx, x, y, w, h, bg, text, color, size, swatch = null) {
-        ctx.save();
-        ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
-        ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const dot = swatch ? 24 : 0, gap = swatch ? 14 : 0;
-        const s = K.fitOneLine(ctx, text, w - 50 - dot * 2 - gap, size, 20);
-        const tw = ctx.measureText(text).width;
-        const left = x + w / 2 - (dot * 2 + gap + tw) / 2;
-        if (swatch) {
-            ctx.fillStyle = swatch; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.arc(left + dot, y + h / 2, dot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = color; ctx.font = K.font(s);
-        }
-        ctx.fillText(text, left + dot * 2 + gap + tw / 2, y + h / 2 + 2);
-        ctx.restore();
-    }
-    function wPill(ctx, text, cx, cy, size, bg, color, maxW) {
-        ctx.save();
-        const s = K.fitOneLine(ctx, text, maxW - 70, size, 22);
-        const w = ctx.measureText(text).width + 80, h = s + 44;
-        ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18;
-        ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = dz().accent; ctx.lineWidth = 4; ctx.stroke();
-        ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(text, cx, cy + 2);
-        ctx.restore();
-    }
-    function wStars(ctx, n, cx, cy, size = 62, step = 72, t = 1.2) {
-        const wp = (t / WEEK_LOOP) * Math.PI * 2;
-        ctx.save();
-        ctx.font = `${size}px "Segoe UI Symbol", ${K.STACK}`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        for (let k = 0; k < 5; k++) {
-            const on = k < n;
-            const pulse = on ? (1 + 0.10 * Math.sin(wp * 2 - k * 0.8)) : 1;
-            ctx.save();
-            ctx.translate(cx + (k - 2) * step, cy);
-            ctx.scale(pulse, pulse);
-            if (on) { ctx.shadowColor = dz().accent; ctx.shadowBlur = 12; }
-            ctx.fillStyle = on ? dz().accent : 'rgba(255,255,255,0.22)';
-            ctx.fillText('★', 0, 0);
-            ctx.restore();
-        }
-        ctx.restore();
-    }
-    /** 12 rashi ka chakra — beech me bada emoji gola (smoothly spinning). */
-    function wWheel(ctx, cx, cy, R, centerGlyph, t = 1.2) {
-        const rot = (t / WEEK_LOOP) * Math.PI * 2;
-        ctx.save();
-        ctx.strokeStyle = dz().a(0.35); ctx.lineWidth = 3;
-        [R + 72, R - 72].forEach(rad => { ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke(); });
-        ctx.restore();
-        SYMBOLS.forEach((s, k) => {
-            const a = -Math.PI / 2 + k * Math.PI / 6 + rot * 0.25;
-            wGold(ctx, cx + R * Math.cos(a), cy + R * Math.sin(a), 54, s + '︎', symFont(60));
-        });
-        const bob = Math.sin(rot * 2) * 10;
-        wGold(ctx, cx, cy + bob, R * 0.5, centerGlyph, `${Math.round(R * 0.55)}px ${EMOJI}`);
-    }
-
-    /** Upar ki patti: "Saptahik Rashifal • tarikh" + daayi taraf chhota text + patli progress line. */
-    function wTopBar(ctx, right, progress) {
-        const T = wt();
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.fillRect(0, 0, VW, 84);
-        ctx.save();
-        ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = dz().accent;
-        const top = T.head + '  •  ' + weekRangeLabel();
-        K.fitOneLine(ctx, top, 1400, 40, 24);
-        ctx.fillText(top, 48, 44);
-        ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff';
-        K.fitOneLine(ctx, right, 420, 40, 24);
-        ctx.fillText(right, VW - 48, 44);
-        ctx.restore();
-        ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(0, 84, VW, 6);
-        ctx.fillStyle = dz().accent; ctx.fillRect(0, 84, VW * progress, 6);
-    }
-
-    /** Sunehre gole + ranking badge + naam (outline) — special frame aur thumbnail dono me. */
-    function wChip(ctx, ch, x, cy, r, nameSize, rank = null) {
-        wGold(ctx, x, cy, r, ch.glyph, symFont(Math.round(r * (ch.pair ? 0.62 : 1.0))));
-        ctx.save();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-        if (rank) {
-            const bx = x + r * 0.74, by = cy - r * 0.74, br = Math.max(30, r * 0.27);
-            ctx.save();
-            ctx.fillStyle = '#16a34a'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
-            ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#ffffff'; ctx.font = K.font(Math.round(br * 0.95));
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('#' + wnum(rank), bx, by + 3);
-            ctx.restore();
-        }
-        ctx.save();
-        const ns = K.fitOneLine(ctx, ch.name, r * 2.6, nameSize, 26);
-        strokedLines(ctx, [ch.name], cy + r + ns * 0.9, ns, '#ffffff', 10, x);
-        ctx.restore();
-    }
-
-    /** ⭐ Is hafte ka special: bada title, 3-4 rashi ke gole + naam + chhoti line (animated float & sparkles). */
-    function drawWeekSpecial(cOrCtx, sp, t = 1.2) {
-        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
-        const wp = (t / WEEK_LOOP) * Math.PI * 2;
-        drawLang = weekLang;
-        K.reset(ctx);
-        wSky(ctx, 98, dz().skySpecial, t, 0);
-        wTopBar(ctx, '⭐ ' + sp.badge, 0);
-        const f = K.fit(ctx, sp.head, { maxW: 1700, maxH: 230, size: 112, minSize: 60, lineHeight: 1.12 });
-        strokedLines(ctx, f.lines, 240, f.lh, dz().accent, Math.max(10, Math.round(f.size / 8)), VW / 2);
-        const n = sp.chips.length, step = n === 4 ? 430 : 540, r = n === 4 ? 135 : 150, cy = 545;
-        sp.chips.forEach((ch, k) => {
-            const x = VW / 2 + (k - (n - 1) / 2) * step;
-            const dy = Math.sin(wp * 2 + k * 1.4) * 10;
-            wChip(ctx, ch, x, cy + dy, r, 58, sp.rank ? k + 1 : null);
-            wBox(ctx, x - (step - 60) / 2, cy + r + 100 + dy * 0.3, step - 60, 66, 'rgba(0,0,0,0.42)', ch.line, dz().medal[0], 32);
-        });
-        wText(ctx, sp.hint, VW / 2, 1000, 1600, 60, 40, 26, dz().soft, 'center');
-    }
-
-    function drawWeekIntro(cOrCtx, t = 1.2) {
-        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
-        const wp = (t / WEEK_LOOP) * Math.PI * 2;
-        drawLang = weekLang;
-        const T = wt();
-        K.reset(ctx);
-        wSky(ctx, 99, null, t, 2);
-        wWheel(ctx, 480, 560, 300, '🔮', t);
-        const tx = 1330;
-        const sc = 1 + 0.025 * Math.sin(wp * 2);
-        ctx.save(); ctx.translate(tx, 330); ctx.scale(sc, sc); ctx.translate(-tx, -330);
-        const f = K.fit(ctx, T.head, { maxW: 980, maxH: 330, size: 150, minSize: 80, lineHeight: 1.12 });
-        strokedLines(ctx, f.lines, 330, f.lh, dz().accent, Math.max(12, Math.round(f.size / 8)), tx);
-        ctx.restore();
-        wPill(ctx, weekRangeLabel(), tx, 590, 52, '#dc2626', '#ffffff', 980);
-        wText(ctx, T.sub, tx, 730, 980, 70, 46, 28, '#ffffff', 'center');
-        wText(ctx, T.hint, tx, 880 + Math.sin(wp * 2) * 5, 980, 60, 36, 24, dz().soft, 'center');
-    }
-
-    function drawWeekRashi(cOrCtx, it, pos, t = 1.2) {
-        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
-        const wp = (t / WEEK_LOOP) * Math.PI * 2;
-        drawLang = weekLang;
-        const L = wl(), T = wt();
-        const i = it._idx;
-        K.reset(ctx);
-        wSky(ctx, i, null, t, i % 4);
-
-        wTopBar(ctx, wnum(pos) + ' / ' + wnum(12), pos / 12);
-
-        // Baayi taraf: rotating chakra ring + LIVE multi-style animated RashiMascot (fallback wGold)
-        const lx = 360;
-        ctx.save();
-        ctx.translate(lx, 315); ctx.rotate(wp * 0.5);
-        ctx.strokeStyle = dz().a(0.30); ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(0, 0, 215, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 180, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-
-        if (window.RashiMascots) {
-            const stStyle = typeof it._style === 'number' ? it._style : (i % (window.RashiMascots.STYLE_COUNT || 5));
-            window.RashiMascots.draw(ctx, i, lx, 505, 385, {
-                t, mood: wRating(it), style: stStyle, wave: true,
-                talk: 0.25 + 0.65 * Math.abs(Math.sin(wp * 6 + i)),
-            });
-        } else {
-            wGold(ctx, lx, 320, 175, SYMBOLS[i] + '︎', symFont(190));
-        }
-
-        ctx.save();
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
-        K.fitOneLine(ctx, L.names[i], 620, 100, 60);
-        ctx.fillText(L.names[i], lx, 580);
-        if (L.letters) {
-            ctx.fillStyle = dz().soft;
-            K.fitOneLine(ctx, '(' + L.letters[i] + ')', 620, 38, 22, '400');
-            ctx.fillText('(' + L.letters[i] + ')', lx, 648);
-        }
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        K.fitOneLine(ctx, T.week, 600, 36, 24, '400');
-        ctx.fillText(T.week, lx, 722);
-        ctx.restore();
-        wStars(ctx, wRating(it), lx, 790, 62, 72, t);
-        wBox(ctx, 80, 862, 560, 78, dz().a(0.95), L.num + ': ' + wnum(it.lucky_number), dz().ink, 38);
-        wBox(ctx, 80, 960, 560, 78, dz().a(0.95), L.color + ': ' + K.str(it.lucky_color), dz().ink, 38, colorHex(it.lucky_color));
-
-        // Daayi taraf: hafte ka saar
-        const x0 = 720, rw = 1140;
-        wPanel(ctx, x0, 112, rw, 330);
-        ctx.save();
-        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = dz().accent;
-        K.fitOneLine(ctx, T.overview, rw - 64, 38, 26);
-        ctx.fillText(T.overview, x0 + 32, 160);
-        ctx.restore();
-        wText(ctx, K.str(it.overview) || wShort(it), x0 + 32, 312, rw - 64, 225, 44, 24);
-
-        // Prem / Kaam / Dhan / Swasthya — % meter + shimmering light sheen
-        const boxes = [['love', T.love, '#ec4899'], ['career', T.career, '#38bdf8'], ['money', T.money, dz().accent], ['health', T.health, '#22c55e']];
-        const shinePos = (t * 2 / WEEK_LOOP) % 1;
-        boxes.forEach(([k, label, col], j) => {
-            const bx = x0 + (j % 2) * 575, by = 468 + Math.floor(j / 2) * 188, bw = 565, bh = 176;
-            wPanel(ctx, bx, by, bw, bh, 'rgba(255,255,255,0.10)', null);
-            const sc = wScore(it, k + '_score');
-            const barW = (bw - 48) * sc / 10;
-            ctx.save();
-            ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = dz().medal[0]; ctx.font = K.font(32);
-            ctx.fillText(label, bx + 24, by + 36);
-            ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff';
-            ctx.fillText(wnum(sc * 10) + '%', bx + bw - 24, by + 36);
-            ctx.fillStyle = 'rgba(255,255,255,0.2)';
-            ctx.beginPath(); ctx.roundRect(bx + 24, by + 62, bw - 48, 14, 7); ctx.fill();
-            ctx.save();
-            ctx.beginPath(); ctx.roundRect(bx + 24, by + 62, barW, 14, 7); ctx.clip();
-            ctx.fillStyle = col;
-            ctx.fillRect(bx + 24, by + 62, barW, 14);
-            const sx = bx + 24 + shinePos * (barW + 60) - 30;
-            const sg = ctx.createLinearGradient(sx - 25, 0, sx + 25, 0);
-            sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.65)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.fillStyle = sg; ctx.fillRect(sx - 25, by + 62, 50, 14);
-            ctx.restore();
-            ctx.restore();
-            wText(ctx, K.str(it[k]), bx + 24, by + 126, bw - 48, 84, 30, 20);
-        });
-
-        // Shubh din / Savdhan din / Upay
-        wBox(ctx, x0, 852, 565, 70, 'rgba(22, 163, 74, 0.9)', T.luckyDays + ': ' + (wDayNames(it) || '—'), '#ffffff', 32);
-        wBox(ctx, x0 + 575, 852, 565, 70, 'rgba(217, 119, 6, 0.9)', T.careful + ': ' + wCareful(it), '#ffffff', 32);
-        wPanel(ctx, x0, 938, rw, 104, dz().a(0.95), null);
-        wText(ctx, T.upay + ': ' + K.str(it.upay), x0 + rw / 2, 990, rw - 60, 90, 34, 22, dz().ink, 'center', 1.25);
-    }
-
-    function drawWeekEnd(cOrCtx, t = 1.2) {
-        const ctx = cOrCtx.getContext ? cOrCtx.getContext('2d') : cOrCtx;
-        const wp = (t / WEEK_LOOP) * Math.PI * 2;
-        drawLang = weekLang;
-        const T = wt(), S = SHORT_I18N[weekLang] || SHORT_I18N.gujarati;
-        K.reset(ctx);
-        wSky(ctx, 55, null, t, 2);
-        const f = K.fit(ctx, T.endLine, { maxW: 1500, maxH: 220, size: 96, minSize: 56, lineHeight: 1.15 });
-        strokedLines(ctx, f.lines, 210, f.lh, dz().accent, 12, VW / 2);
-        [['👍', S.like, '#2563eb', 420], ['↗️', S.share, '#16a34a', 960], ['🔔', S.subscribe, '#dc2626', 1500]].forEach(([icon, label, color, x], idx) => {
-            const bw = 470, bh = 150, y = 480;
-            const pulse = 1 + 0.055 * Math.sin(wp * 2 - idx * 1.1);
-            ctx.save();
-            ctx.translate(x, y); ctx.scale(pulse, pulse); ctx.translate(-x, -y);
-            ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 24;
-            ctx.fillStyle = color;
-            ctx.beginPath(); ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, bh / 2); ctx.fill();
-            ctx.restore();
-            ctx.save();
-            ctx.translate(x, y); ctx.scale(pulse, pulse); ctx.translate(-x, -y);
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
-            ctx.font = `70px ${EMOJI}`;
-            ctx.fillText(icon, x - bw / 2 + 90, y + 4);
-            K.fitOneLine(ctx, label, bw - 200, 60, 30);
-            ctx.fillText(label, x + 45, y + 4);
-            ctx.restore();
-        });
-        wText(ctx, T.endShorts, VW / 2, 690, 1500, 80, 54, 30, dz().soft, 'center');
-        wText(ctx, S.endAsk, VW / 2, 800, 1500, 70, 46, 28, '#ffffff', 'center');
-        ctx.save();
-        ctx.font = symFont(64); ctx.fillStyle = dz().a(0.68);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        SYMBOLS.forEach((s, k) => ctx.fillText(s + '︎', VW / 2 + (k - 5.5) * 140, 960 + Math.sin(wp * 2 + k * 0.5) * 14));
-        ctx.restore();
-    }
-
-    /**
-     * Thumbnail (cover): baayi taraf special ki laal pill + bada "Saptahik Rashifal" + tarikh;
-     * daayi taraf us hafte ke special ki 3-4 rashi ke bade gole. 1920×1080 par, save 1280×720.
-     */
-    function drawWeekThumb(c, sp) {
-        const ctx = c.getContext('2d'); drawLang = weekLang;
-        const T = wt();
-        K.reset(ctx);
-        wSky(ctx, 5, dz().skyThumb);
-        [[560, 470], [1450, 540]].forEach(([gx, gy]) => {
-            const glow = ctx.createRadialGradient(gx, gy, 40, gx, gy, 640);
-            glow.addColorStop(0, dz().a(0.20)); glow.addColorStop(1, dz().a(0));
-            ctx.fillStyle = glow; ctx.fillRect(0, 0, VW, VH);
-        });
-
-        wPill(ctx, sp.badge, 560, 150, 66, '#dc2626', '#ffffff', 1020);
-        const f = K.fit(ctx, T.head, { maxW: 1020, maxH: 470, size: 210, minSize: 100, lineHeight: 1.08 });
-        strokedLines(ctx, f.lines, 470, f.lh, dz().accent, Math.max(14, Math.round(f.size / 7)), 560);
-        wPill(ctx, weekRangeLabel(), 560, 805, 56, dz().deep(0.92), '#ffffff', 1020);
-        ctx.save();
-        K.fitOneLine(ctx, T.sub, 1020, 48, 28);
-        strokedLines(ctx, [T.sub], 940, 56, '#ffffff', 10, 560);
-        ctx.restore();
-
-        // Daayi taraf: 4 = 2×2, 3 = trikon
-        const pos = sp.chips.length === 4
-            ? [[1270, 300], [1650, 300], [1270, 690], [1650, 690]]
-            : [[1460, 280], [1250, 690], [1670, 690]];
-        sp.chips.forEach((ch, k) => {
-            const [x, y] = pos[k] || pos[0];
-            wChip(ctx, ch, x, y, 135, 54, sp.rank ? k + 1 : null);
-        });
-    }
-
-    /** Video ke frames + YouTube title/description ([CHAPTERS] server bharta hai). */
-    function weekPlan() {
-        const L = wl(), T = wt(), S = SHORT_I18N[weekLang] || SHORT_I18N.gujarati;
-        const range = weekRangeLabel();
-        const sp = weekSpecial();
-        const frames = [
-            { label: T.start, text: fill(T.introSay, { r: range }), draw: cv => drawWeekIntro(cv, 1.2), drawAt: (ctx, t) => drawWeekIntro(ctx, t) },
-            { label: sp.chapter, text: sp.say, draw: cv => drawWeekSpecial(cv, sp, 1.2), drawAt: (ctx, t) => drawWeekSpecial(ctx, sp, t) },
-        ];
-        weekItems.forEach((it, k) => frames.push({
-            label: SYMBOLS[it._idx] + ' ' + L.names[it._idx],
-            text: fill(T.rashiSay, {
-                n: L.names[it._idx], o: endDot(it.overview), l: endDot(it.love), c: endDot(it.career),
-                m: endDot(it.money), h: endDot(it.health), d: wDayNames(it, true) || '—', u: endDot(it.upay),
-            }),
-            draw: cv => drawWeekRashi(cv, it, k + 1, 1.2),
-            drawAt: (ctx, t) => drawWeekRashi(ctx, it, k + 1, t),
-        }));
-        frames.push({ label: null, text: T.endSay, draw: cv => drawWeekEnd(cv, 1.2), drawAt: (ctx, t) => drawWeekEnd(ctx, t) });
-        // Title har hafte special ke hisaab se (search ke liye "Saptahik Rashifal" + tarikh bani rehti hai)
-        const title = fill(sp.yt, { r: range });
-        const lines = weekItems.map(it => SYMBOLS[it._idx] + ' ' + L.names[it._idx] + ': ' + wShort(it)).join('\n');
-        return {
-            title, special: sp,
-            caption: `${title}\n\n${sp.emoji} ${sp.head}: ${sp.names}\n\n${fill(T.descIntro, { r: range })}\n\n[CHAPTERS]\n\n${lines}\n\n${S.endAsk}\n\n${T.tags}`,
-            frames,
-        };
-    }
-
-    let weekAnimStop = null;
-    function openWeekAnimPreview(frame) {
+    let activePreviewPlan = null;
+    function openWeekAnimPreview(startAt = 0, singleSegIdx = null, planOverride = null) {
+        if (planOverride) activePreviewPlan = planOverride;
+        const plan = activePreviewPlan || currentWeekPlan;
+        if (!plan) return;
         if (weekAnimStop) { weekAnimStop(); weekAnimStop = null; }
         let modal = el('weekAnimModal');
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'weekAnimModal';
-            modal.className = 'fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4';
-            modal.innerHTML = `<div class="bg-slate-900 rounded-xl p-3 max-w-4xl w-full border border-slate-700 shadow-2xl space-y-2">
+            modal.className = 'fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4';
+            modal.innerHTML = `<div class="bg-slate-950 rounded-2xl p-4 max-w-5xl w-full border border-indigo-500/40 shadow-2xl space-y-3">
                 <div class="flex items-center justify-between text-white text-xs font-bold px-1">
-                    <span id="weekAnimLabel">▶ Live Animation Preview (16:9)</span>
-                    <button type="button" id="weekAnimClose" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-red-600 text-white">✕ Band karein</button>
+                    <span id="weekAnimLabel">▶ Live 16:9 Animation Preview</span>
+                    <button type="button" id="weekAnimClose" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-white transition">✕ Band karein</button>
                 </div>
-                <canvas id="weekAnimCanvas" width="1280" height="720" class="w-full aspect-video rounded-lg bg-black"></canvas>
+                <canvas id="weekAnimCanvas" width="1280" height="720" class="w-full aspect-video rounded-xl bg-black border border-slate-800"></canvas>
+                <div id="weekAnimChapters" class="flex gap-1.5 overflow-x-auto pb-1"></div>
             </div>`;
             document.body.appendChild(modal);
-            modal.addEventListener('click', e => { if (e.target === modal || e.target.id === 'weekAnimClose') { if (weekAnimStop) { weekAnimStop(); weekAnimStop = null; } modal.classList.add('hidden'); } });
+            modal.addEventListener('click', e => {
+                if (e.target === modal || e.target.id === 'weekAnimClose') {
+                    if (weekAnimStop) { weekAnimStop(); weekAnimStop = null; }
+                    modal.classList.add('hidden');
+                }
+            });
         }
-        el('weekAnimLabel').textContent = '▶ ' + (frame.label || 'Outro') + ' — Live 16:9 Animation';
+
+        const chRow = el('weekAnimChapters');
+        chRow.innerHTML = '';
+        plan.frames.forEach((seg, idx) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-indigo-600 text-slate-200 transition';
+            b.textContent = seg.label || 'Outro';
+            b.addEventListener('click', () => openWeekAnimPreview(seg.at, null, plan));
+            chRow.appendChild(b);
+        });
+
         modal.classList.remove('hidden');
         const cv = el('weekAnimCanvas'), enc = window.ReelEncoder;
-        if (enc && frame.drawAt) {
-            const player = enc.play({ canvas: cv, total: 600, designWidth: VW, draw: (ctx, t) => frame.drawAt(ctx, t) });
+        if (!enc) return;
+
+        if (singleSegIdx !== null) {
+            const seg = plan.frames[singleSegIdx];
+            el('weekAnimLabel').textContent = `▶ ${seg.label || 'Outro'} — Live Animation (${fmtSec(seg.dur)})`;
+            const player = enc.play({
+                canvas: cv, total: seg.dur, designWidth: WV.VW,
+                draw: (ctx, t) => WV.drawScene(ctx, plan, singleSegIdx, t, seg.dur, seg.at + t),
+            });
+            weekAnimStop = player.stop;
+        } else {
+            const rem = Math.max(5, plan.total - startAt);
+            const player = enc.play({
+                canvas: cv, total: rem, designWidth: WV.VW,
+                draw: (ctx, t) => {
+                    const seg = WV.drawMovie(ctx, plan, startAt + t);
+                    if (seg) el('weekAnimLabel').textContent = `▶ Poora Video Preview — ${seg.label || 'Outro'} (${fmtSec(startAt + t)} / ${fmtSec(plan.total)})`;
+                },
+            });
             weekAnimStop = player.stop;
         }
     }
 
     function renderWeekPreview() {
-        const p = weekPlan();
+        currentWeekPlan = WV.buildPlan({
+            mode: 'week', items: weekItems, lang: weekLang, weekStart, weekEnd, festival: weekFest,
+        });
+        const p = currentWeekPlan;
         el('weekTitle').textContent = p.title;
+
         const th = document.createElement('canvas');
-        th.width = VW; th.height = VH;
-        th.className = 'w-80 max-w-full rounded-lg border border-slate-200';
-        drawWeekThumb(th, p.special);
+        th.width = WV.VW; th.height = WV.VH;
+        th.className = 'w-80 max-w-full rounded-xl border border-slate-200 shadow-sm';
+        WV.drawThumb(th, p);
         el('weekThumb').replaceChildren(th);
+
         const row = el('weekFrames');
         row.innerHTML = '';
-        p.frames.forEach(f => {
+        p.frames.forEach((seg, idx) => {
             const wrap = document.createElement('div');
             wrap.className = 'relative shrink-0 cursor-pointer group';
-            wrap.title = 'Click karke live animation dekho';
+            wrap.title = 'Click karke is scene ki live animation dekho';
             const cv = document.createElement('canvas');
-            cv.width = VW; cv.height = VH;
-            cv.className = 'h-36 w-auto aspect-video rounded border border-slate-200';
-            f.draw(cv);
+            cv.width = WV.VW; cv.height = WV.VH;
+            cv.className = 'h-36 w-auto aspect-video rounded-xl border border-slate-200 shadow-sm';
+            WV.drawScene(cv.getContext('2d'), p, idx, Math.min(2.2, seg.dur * 0.35), seg.dur, seg.at + Math.min(2.2, seg.dur * 0.35));
+
+            const lbl = document.createElement('span');
+            lbl.className = 'absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-bold';
+            lbl.textContent = seg.label || 'Outro';
+
             const badge = document.createElement('span');
-            badge.className = 'absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold group-hover:bg-red-600 transition';
+            badge.className = 'absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold group-hover:bg-rose-600 transition';
             badge.textContent = '▶ Live';
-            wrap.append(cv, badge);
-            wrap.addEventListener('click', () => openWeekAnimPreview(f));
+
+            wrap.append(cv, lbl, badge);
+            wrap.addEventListener('click', () => openWeekAnimPreview(seg.at, null, p));
             row.appendChild(wrap);
         });
         el('weekPreview').classList.remove('hidden');
     }
+
+    el('weekFullPreviewBtn')?.addEventListener('click', () => openWeekAnimPreview(0, null, currentWeekPlan));
+
+    /** Shared 1-saath 16:9 MP4 encoder + saver (Weekly + Daily Full Video dono isi se bante hain). */
+    async function encodeAndSaveWideVideo({ mode = 'week', date = '', weekStart: ws = '', weekEnd: we = '', lang = 'gujarati', items: listItems = [], festival = '', devta = null, audioMode = 'voice_music' }, onStep) {
+        await K.ensureFonts();
+        const R = window.ReelEncoder;
+        if (!R) throw new Error('ReelEncoder load nahi hua.');
+        if (!(window.VideoEncoder && window.Mp4Muxer)) {
+            throw new Error('Poora 1-saath fast MP4 encoding ke liye Chrome ya Edge browser use karo.');
+        }
+
+        const basePlan = WV.buildPlan({ mode, items: listItems, lang, weekStart: ws, weekEnd: we, date, festival, devta });
+
+        onStep && onStep(5, audioMode === 'voice_music'
+            ? '🎙 Step 1/3: AI Voice-over aur timing tayyar ho rahi hai…'
+            : '🎵 Step 1/3: Video timeline tayyar ho rahi hai…');
+
+        const voiceData = await postJson(WEEK_VOICE_URL, {
+            language: lang,
+            audio: audioMode,
+            texts: basePlan.frames.map(f => f.text),
+        });
+        if (audioMode !== 'music' && (!voiceData.with_voice || !(voiceData.voices || []).length)) {
+            throw new Error('🎙 AI Voice tayyar nahi ho paayi' + (voiceData.voice_error ? ': ' + voiceData.voice_error : '') + ' — bina awaaz video save nahi kiya.');
+        }
+
+        const plan = WV.buildPlan({
+            mode, items: listItems, lang, weekStart: ws, weekEnd: we, date, festival, devta,
+            durations: voiceData.durations,
+        });
+
+        const off = document.createElement('canvas');
+        off.width = WV.VW; off.height = WV.VH;
+        WV.drawThumb(off, plan);
+        const small = document.createElement('canvas');
+        small.width = 1280; small.height = 720;
+        const sctx = small.getContext('2d');
+        sctx.drawImage(off, 0, 0, 1280, 720);
+
+        const fd = new FormData();
+        fd.append('mode', mode);
+        fd.append('week_start', date || ws);
+        fd.append('language', lang);
+        fd.append('audio', audioMode);
+        fd.append('caption', plan.caption);
+        fd.append('chapter_head', plan.chapterHead || '');
+        fd.append('thumbnail', small.toDataURL('image/jpeg', 0.9));
+        fd.append('durations', JSON.stringify(plan.durations));
+        fd.append('voices', JSON.stringify(voiceData.voices || []));
+        fd.append('with_voice', voiceData.with_voice ? '1' : '0');
+
+        plan.frames.forEach((seg, i) => {
+            WV.drawScene(off.getContext('2d'), plan, i, Math.min(2.2, seg.dur * 0.35), seg.dur, seg.at + Math.min(2.2, seg.dur * 0.35));
+            sctx.drawImage(off, 0, 0, 1280, 720);
+            fd.append(`frames[${i}][text]`, seg.text);
+            if (seg.label) fd.append(`frames[${i}][label]`, seg.label);
+            fd.append(`frames[${i}][image]`, small.toDataURL('image/jpeg', 0.82));
+        });
+
+        const safeBitrate = Math.min(2_300_000, Math.max(950_000, Math.floor((88 * 8 * 1024 * 1024) / Math.max(60, plan.total))));
+        let lastSceneLabel = plan.frames[0]?.label || 'Intro';
+        const videoBlob = await R.encode({
+            total: plan.total,
+            draw: (ctx, t) => {
+                const seg = WV.drawMovie(ctx, plan, t);
+                if (seg) lastSceneLabel = seg.label || 'Outro';
+            },
+            fps: 24, width: 1280, height: 720, designWidth: WV.VW, bitrate: safeBitrate,
+        }, (pct, curT = 0) => {
+            onStep && onStep(10 + Math.round(pct * 0.82), `🎬 Step 2/3: Poora MP4 Video — ${pct}% (${lastSceneLabel} • ${fmtSec(curT)} / ${fmtSec(plan.total)})`);
+        });
+
+        fd.append('video', videoBlob, `${mode}-${date || ws}.` + (videoBlob.type.includes('webm') ? 'webm' : 'mp4'));
+
+        onStep && onStep(95, '💾 Step 3/3: Awaaz jod kar final MP4 save ho raha hai…');
+        const r = await fetch(WEEK_SAVE_URL, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            body: fd,
+        });
+        let d;
+        try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
+        if (!d.ok) throw new Error(K.saveError(d));
+        return { ...d, plan };
+    }
+
+    // ---------- Roz ka 12-Rashi Full 16:9 Video Preview + Standalone Save ----------
+    let currentDailyFullPlan = null;
+    const wantDailyFull = () => !!el('makeDailyFull') && el('makeDailyFull').checked && !!window.ReelEncoder;
+    try {
+        const df = localStorage.getItem('rashifal.makeDailyFull');
+        if (df !== null && el('makeDailyFull')) el('makeDailyFull').checked = df === '1';
+    } catch (e) {}
+    el('makeDailyFull')?.addEventListener('change', () => {
+        try { localStorage.setItem('rashifal.makeDailyFull', el('makeDailyFull').checked ? '1' : '0'); } catch (e) {}
+        if (items.length) renderDailyFullPreview();
+    });
+
+    function renderDailyFullPreview() {
+        const box = el('dailyFullPreview');
+        if (!box) return;
+        if (!items.length || !wantDailyFull()) { box.classList.add('hidden'); return; }
+        currentDailyFullPlan = WV.buildPlan({
+            mode: 'daily', items, lang: itemsLang, date: itemsDate,
+            festival: itemsFestival || '', devta: devtaInfo(itemsDate, itemsLang),
+        });
+        el('dailyFullTitle').textContent = currentDailyFullPlan.title;
+        const th = document.createElement('canvas');
+        th.width = WV.VW; th.height = WV.VH;
+        th.className = 'w-72 max-w-full rounded-xl border border-slate-200 shadow-sm';
+        WV.drawThumb(th, currentDailyFullPlan);
+        el('dailyFullThumb').replaceChildren(th);
+        box.classList.remove('hidden');
+    }
+
+    el('dailyFullPreviewBtn')?.addEventListener('click', () => {
+        if (!currentDailyFullPlan) renderDailyFullPreview();
+        if (currentDailyFullPlan) openWeekAnimPreview(0, null, currentDailyFullPlan);
+    });
+
+    el('dailyFullSaveBtn')?.addEventListener('click', async () => {
+        if (!items.length) return;
+        const btn = el('dailyFullSaveBtn');
+        btn.disabled = true;
+        try {
+            const res = await encodeAndSaveWideVideo({
+                mode: 'daily', date: itemsDate, lang: itemsLang, items,
+                festival: itemsFestival || '', devta: devtaInfo(itemsDate, itemsLang),
+                audioMode: el('dailyFullAudio')?.value || 'voice_music',
+            }, (pct, txt) => { el('dailyFullStatus').textContent = txt; });
+            el('dailyFullStatus').textContent = '✅ Daily 12-Rashi Full MP4 save ho gaya!';
+            setTimeout(() => { window.location = res.redirect; }, 500);
+        } catch (e) {
+            el('dailyFullStatus').textContent = '⚠ Error: ' + e.message;
+            btn.disabled = false;
+        }
+    });
 
     // Hafte ki tarikh: Somvar–Budhvar ho to yahi hafta, warna agla Somvar
     (function initWeekDate() {
@@ -2719,7 +2385,7 @@
         const date = el('weekDate').value;
         if (!date) { alert('Hafta chuno'); return; }
         btn.disabled = true;
-        el('weekStatus').textContent = '⏳ AI is hafte ka rashifal likh raha hai… (30-90 sec)';
+        setWeekProgress(null, '⏳ AI is hafte ka naya rashifal likh raha hai… (30-90 sec)');
         try {
             const d = await postJson(WEEK_GEN_URL, { date, language: el('language').value });
             const its = orderItems(Array.isArray(d.items) ? d.items : []);
@@ -2731,67 +2397,31 @@
             weekFest = d.festival || '';
             await K.ensureFonts();
             renderWeekPreview();
-            el('weekStatus').textContent = '✅ Frames ready — check karke "💾 Video Save karo" dabao.'
-                + (d.exists ? ' (Is hafte ka video pehle se saved hai — save karne par naya wala lagega.)' : '');
+            setWeekProgress(null, '✅ Naya animated design ready — preview check karke "🎬 Poora MP4 Banao & Save karo" dabao.'
+                + (d.exists ? ' (Is hafte ka purana video badal jaayega.)' : ''));
         } catch (e) {
-            el('weekStatus').textContent = '⚠ ' + e.message;
+            setWeekProgress(null, '⚠ ' + e.message);
         }
         btn.disabled = false;
     });
 
     el('weekSaveBtn')?.addEventListener('click', async () => {
         if (!weekItems.length) return;
-        const btn = el('weekSaveBtn');
+        const btn = el('weekSaveBtn'), genBtn = el('weekGenBtn');
         btn.disabled = true;
+        if (genBtn) genBtn.disabled = true;
         try {
-            await K.ensureFonts();
-            const p = weekPlan(), R = window.ReelEncoder;
-            const off = document.createElement('canvas');
-            off.width = VW; off.height = VH;
-            drawWeekThumb(off, p.special);
-            const small = document.createElement('canvas');
-            small.width = 1280; small.height = 720;
-            small.getContext('2d').drawImage(off, 0, 0, 1280, 720);
-
-            const fd = new FormData();
-            fd.append('week_start', weekStart);
-            fd.append('language', weekLang);
-            fd.append('audio', el('weekAudio').value);
-            fd.append('caption', p.caption);
-            fd.append('chapter_head', wt().chapterHead || '');
-            fd.append('thumbnail', small.toDataURL('image/jpeg', 0.9));
-
-            const total = p.frames.length;
-            for (let i = 0; i < total; i++) {
-                const f = p.frames[i];
-                f.draw(off);
-                fd.append(`frames[${i}][text]`, f.text);
-                if (f.label) fd.append(`frames[${i}][label]`, f.label);
-                fd.append(`frames[${i}][image]`, off.toDataURL('image/webp', 0.85));
-                if (R && f.drawAt) {
-                    const blob = await R.encode({
-                        total: WEEK_LOOP, draw: f.drawAt, fps: 25,
-                        width: 1280, height: 720, designWidth: VW, bitrate: 2_200_000,
-                    }, pct => {
-                        el('weekStatus').textContent = `🎬 Animated Clip ${i + 1}/${total} (${f.label || 'Outro'}) — ${pct}%`;
-                    });
-                    fd.append(`clips[${i}]`, blob, `week-${i}.` + (blob.type.includes('webm') ? 'webm' : 'mp4'));
-                }
-            }
-            el('weekStatus').textContent = '💾 Server par save ho raha hai…';
-            const r = await fetch(WEEK_SAVE_URL, {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                body: fd,
-            });
-            let d;
-            try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
-            if (!d.ok) throw new Error(K.saveError(d));
-            el('weekStatus').textContent = '✅ Animated Weekly Video save ho gaya!';
+            const d = await encodeAndSaveWideVideo({
+                mode: 'week', weekStart, weekEnd, lang: weekLang, items: weekItems,
+                festival: weekFest, audioMode: el('weekAudio').value,
+            }, (pct, txt) => setWeekProgress(pct, txt));
+            currentWeekPlan = d.plan;
+            setWeekProgress(100, '✅ Poora Animated Saptahik MP4 Video tayyar aur save ho gaya!');
             setTimeout(() => { window.location = d.redirect; }, 500);
         } catch (e) {
-            el('weekStatus').textContent = '⚠ Save error: ' + e.message;
+            setWeekProgress(null, '⚠ Save error: ' + e.message);
             btn.disabled = false;
+            if (genBtn) genBtn.disabled = false;
         }
     });
 
@@ -2859,9 +2489,10 @@
         hinglish: { names: ['Surya Dev', 'Mahadev', 'Hanuman Ji', 'Ganesh Ji', 'Bhagwan Vishnu', 'Maa Durga', 'Shani Dev'],
                     days: ['Ravivar', 'Somvar', 'Mangalvar', 'Budhvar', 'Guruvar', 'Shukravar', 'Shanivar'], line: (d, n) => `Aaj ${d} — ${n} ka din` },
     };
-    function devtaInfo() {
-        const d = new Date(itemsDate + 'T00:00:00'), w = d.getDay(), T = DEVTA[itemsLang] || DEVTA.hindi;
-        const day = T.days ? T.days[w] : d.toLocaleDateString(tr().locale, { weekday: 'long' });
+    function devtaInfo(dateStr = itemsDate, lang = itemsLang) {
+        const d = new Date(dateStr + 'T00:00:00'), w = d.getDay(), T = DEVTA[lang] || DEVTA.hindi;
+        const L = I18N[lang] || I18N.gujarati;
+        const day = T.days ? T.days[w] : d.toLocaleDateString(L.locale, { weekday: 'long' });
         return { key: DEVTA_KEYS[w], line: T.line(day, T.names[w]) };
     }
 
@@ -3097,12 +2728,26 @@
             if (wantVideos() && d.cards) {
                 const res = await makeVideos(d.cards, (text, f) => {
                     el('progressText').textContent = text;
-                    el('progressBar').style.width = Math.round(10 + 88 * f) + '%';
+                    el('progressBar').style.width = Math.round(10 + 70 * f) + '%';
                 });
                 const msgs = [];
                 if (res.failed.length) msgs.push(`🎬 ${res.ok} video bani. Ye rashi card (image) ki tarah hi post hongi:\n${res.failed.join('\n')}`);
                 if (res.noVoice.length) msgs.push(`🎙 In rashi ki awaaz nahi bani — video bina awaaz (sirf sound effect) bani:\n${res.noVoice.join('\n')}`);
                 if (msgs.length) alert(msgs.join('\n\n'));
+            }
+            if (wantDailyFull()) {
+                try {
+                    await encodeAndSaveWideVideo({
+                        mode: 'daily', date: itemsDate, lang: itemsLang, items,
+                        festival: itemsFestival || '', devta: devtaInfo(itemsDate, itemsLang),
+                        audioMode: el('dailyFullAudio')?.value || 'voice_music',
+                    }, (pct, txt) => {
+                        el('progressText').textContent = `📺 Daily Full MP4: ${txt}`;
+                        el('progressBar').style.width = Math.round(80 + 0.19 * pct) + '%';
+                    });
+                } catch (dfErr) {
+                    alert('12 cards save ho gaye, lekin Daily Full MP4 save nahi hua: ' + dfErr.message);
+                }
             }
             el('progressBar').style.width = '100%';
             setTimeout(() => window.location = d.redirect, 400);
@@ -3123,16 +2768,19 @@
             d.setDate(d.getDate() + i);
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         });
-        const vids = wantVideos();
-        if (!confirm(`${days[0]} se ${days[6]} tak 7 din ka rashifal banake save karein?` + (vids ? (videoMode() === 'card'
-                ? `\n\n🖼 Har din ki 12 card video (${cardSeconds()} sec, bina awaaz) bhi banegi — tab khula rakhein.`
-                : '\n\n🎭 Har din ki 12 animated video AI awaaz ke saath bhi banegi (kaafi samay lagega) — tab khula rakhein.') : ''))) return;
+        const vids = wantVideos(), dailyFull = wantDailyFull();
+        if (!confirm(`${days[0]} se ${days[6]} tak 7 din ka rashifal banake save karein?`
+            + (vids ? (videoMode() === 'card'
+                ? `\n\n🖼 Har din ki 12 card video (${cardSeconds()} sec, bina awaaz) bhi banegi.`
+                : '\n\n🎭 Har din ki 12 animated video AI awaaz ke saath bhi banegi.') : '')
+            + (dailyFull ? '\n\n📺 Har din ka 16:9 Daily 12-Rashi Full MP4 video bhi ek saath banega.' : '')
+            + (vids || dailyFull ? '\n\n⏳ Tab khula rakhein.' : ''))) return;
 
         const btns = ['weekBtn', 'genBtn', 'saveBtn'].map(el);
         btns.forEach(b => b.disabled = true);
         el('progressBox').classList.remove('hidden');
-        const done = [], skipped = [], failed = [], videoFailed = [], voiceFailed = [];
-        let videoOk = 0;
+        const done = [], skipped = [], failed = [], videoFailed = [], voiceFailed = [], dailyFullFailed = [];
+        let videoOk = 0, dailyFullOk = 0;
 
         for (const [i, day] of days.entries()) {
             el('progressText').textContent = `Din ${i + 1}/7 (${day}) — AI likh raha hai…`;
@@ -3154,11 +2802,27 @@
                 if (vids && saved && saved.cards) {
                     const res = await makeVideos(saved.cards, (text, f) => {
                         el('progressText').textContent = `Din ${i + 1}/7 (${day}) — ${text}`;
-                        el('progressBar').style.width = Math.round(((i + f) / 7) * 100) + '%';
+                        el('progressBar').style.width = Math.round(((i + f * (dailyFull ? 0.6 : 1)) / 7) * 100) + '%';
                     });
                     videoOk += res.ok;
                     res.failed.forEach(x => videoFailed.push(day + ' · ' + x));
                     res.noVoice.forEach(x => voiceFailed.push(day + ' · ' + x));
+                }
+                if (dailyFull) {
+                    try {
+                        await encodeAndSaveWideVideo({
+                            mode: 'daily', date: day, lang, items,
+                            festival: itemsFestival || '', devta: devtaInfo(day, lang),
+                            audioMode: el('dailyFullAudio')?.value || 'voice_music',
+                        }, (pct, txt) => {
+                            el('progressText').textContent = `Din ${i + 1}/7 (${day}) — Daily Full MP4: ${txt}`;
+                            const base = vids ? 0.6 : 0.1;
+                            el('progressBar').style.width = Math.round(((i + base + (1 - base) * (pct / 100)) / 7) * 100) + '%';
+                        });
+                        dailyFullOk++;
+                    } catch (dfErr) {
+                        dailyFullFailed.push(day + ': ' + dfErr.message);
+                    }
                 }
             } catch (e) {
                 failed.push(day + ': ' + e.message);
@@ -3168,8 +2832,9 @@
         el('progressBar').style.width = '100%';
         alert(
             `✅ Save hua: ${done.length} din` +
-            (vids ? `\n🎬 Video bani: ${videoOk}` + (videoFailed.length ? `\n⚠ Video nahi bani (card image ki tarah post hoga):\n${videoFailed.slice(0, 12).join('\n')}` : '')
+            (vids ? `\n🎬 Card Video bani: ${videoOk}` + (videoFailed.length ? `\n⚠ Video nahi bani (card image ki tarah post hoga):\n${videoFailed.slice(0, 12).join('\n')}` : '')
                 + (voiceFailed.length ? `\n🎙 Awaaz nahi bani (bina awaaz bani): ${voiceFailed.length}\n${voiceFailed.slice(0, 6).join('\n')}` : '') : '') +
+            (dailyFull ? `\n📺 Daily 12-Rashi Full MP4 bani: ${dailyFullOk}` + (dailyFullFailed.length ? `\n⚠ Daily Full Fail:\n${dailyFullFailed.join('\n')}` : '') : '') +
             (skipped.length ? `\n⏭ Pehle se tha (skip): ${skipped.join(', ')}` : '') +
             (failed.length ? `\n⚠ Fail (dobara try karo):\n${failed.join('\n')}` : '')
         );

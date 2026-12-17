@@ -68,6 +68,44 @@ class EdgeTtsService
     }
 
     /**
+     * Server par Edge TTS kyun ready nahi hai — saaf Hindi/Hinglish error message.
+     */
+    public function unavailableReason(): string
+    {
+        if (! is_file(base_path('bin/edge-tts.mjs'))) {
+            return 'bin/edge-tts.mjs file missing hai';
+        }
+        if (! is_dir(base_path('node_modules/msedge-tts'))) {
+            return 'server par Node.js aur `npm install` (msedge-tts package) install nahi hai';
+        }
+
+        return 'Node.js binary nahi mili';
+    }
+
+    /**
+     * Apache/PHP-FPM me minimal PATH hone par common Node binary paths check karo.
+     */
+    public function resolveNodeBinary(): string
+    {
+        $cfg = trim((string) config('services.video_studio.node', 'node'));
+        if ($cfg !== '' && $cfg !== 'node' && @is_file($cfg)) {
+            return $cfg;
+        }
+        foreach ([
+            '/usr/local/bin/node',
+            '/usr/bin/node',
+            '/opt/homebrew/bin/node',
+            'C:\\Program Files\\nodejs\\node.exe',
+        ] as $cand) {
+            if (@is_file($cand)) {
+                return $cand;
+            }
+        }
+
+        return $cfg !== '' ? $cfg : 'node';
+    }
+
+    /**
      * Language + persona + style se sahi Edge Neural voice aur prosody chuno.
      *
      * @return array{voice:string, rate:string, pitch:string}
@@ -126,7 +164,7 @@ class EdgeTtsService
         try {
             file_put_contents($txtAbs, $text);
 
-            $node = (string) config('services.video_studio.node', 'node');
+            $node = $this->resolveNodeBinary();
             $res  = Process::timeout(90)->run([
                 $node,
                 $script,

@@ -107,8 +107,9 @@
                 ✓ <b>Microsoft Edge Neural TTS ready hai</b> (<code>msedge-tts</code> via Node.js).
             </div>
         @else
-            <div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800">
-                ⚠️ <code>msedge-tts</code> package nahi mila — terminal me <code>npm install msedge-tts</code> chalayein.
+            <div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 space-y-1">
+                <div>⚠️ <b>Edge Neural TTS server par install nahi hai:</b> <code>node_modules/msedge-tts</code> missing hai.</div>
+                <div>Server SSH / terminal me project folder ke andar <code>npm install msedge-tts</code> chalayein (Node.js 18+ hona chahiye).</div>
             </div>
         @endif
 

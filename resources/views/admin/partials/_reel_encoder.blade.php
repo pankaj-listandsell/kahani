@@ -50,7 +50,7 @@ window.ReelEncoder = (function () {
                     enc.encode(vf, { keyFrame: i % (fps * 2) === 0 });
                     vf.close();
                     while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 0));
-                    if (i % 15 === 0) { onProgress && onProgress(Math.round(100 * i / n)); await new Promise(r => setTimeout(r, 0)); }
+                    if (i % 15 === 0) { onProgress && onProgress(Math.round(100 * i / n), i / fps); await new Promise(r => setTimeout(r, 0)); }
                 }
                 await enc.flush();
                 enc.close();

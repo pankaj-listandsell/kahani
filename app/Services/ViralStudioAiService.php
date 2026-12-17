@@ -389,8 +389,8 @@ Rules:
 - Each sign must feel different (no repeated sentences). Practical, hopeful, relatable tone. Talk about the WHOLE week (start, middle, weekend).
 - No fear-mongering, no death/accident/disease predictions, no paid remedies, no gemstone selling, no harmful superstition.
 - `rashi`: the English key exactly as in the list above.
-- `overview`: 55-75 words — how the week goes overall, the best part of the week and one thing to be careful about.
-- `love`, `career`, `money`, `health`: 12-20 words each, about this week.
+- `overview`: 40-50 words (never more — the whole video must stay under 15 minutes) — how the week goes overall, the best part of the week and one thing to be careful about.
+- `love`, `career`, `money`, `health`: 10-14 words each, about this week.
 - `love_score`, `career_score`, `money_score`, `health_score`: integers 3-10 matching the text (shown as % meters).
 - `rating`: how good the week is, integer 1-5. Exactly 3 signs get 5, the rest 2-4 (never 1).
 - `lucky_days`: array of 1-2 English weekday names (e.g. ["Tuesday","Friday"]). `careful_day`: one English weekday name, different from lucky_days.

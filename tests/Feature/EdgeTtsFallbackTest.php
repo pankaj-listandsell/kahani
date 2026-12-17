@@ -145,4 +145,29 @@ class EdgeTtsFallbackTest extends TestCase
         $this->assertSame('edge', $tts->engineOf($res['path']));
         Http::assertNothingSent();
     }
+
+    public function test_edge_default_never_falls_back_to_gemini_or_blames_gemini_when_edge_unavailable(): void
+    {
+        config()->set('services.gemini.key', 'AIzaSyFakeKeyForTesting12345');
+        config()->set('services.tts.provider', 'edge');
+        Http::fake();
+
+        $this->mock(EdgeTtsService::class, function ($mock) {
+            $mock->shouldReceive('isAvailable')->andReturn(false);
+            $mock->shouldReceive('unavailableReason')->andReturn('server par Node.js aur `npm install` (msedge-tts package) install nahi hai');
+        });
+
+        $tts = app(GeminiTtsService::class);
+        $this->assertFalse($tts->isConfigured());
+
+        try {
+            $tts->speak('नमस्ते दुनिया।', null, 'rashifal', 'hindi');
+            $this->fail('Expected RuntimeException when Edge TTS unavailable');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Edge Neural TTS ready nahi hai', $e->getMessage());
+            $this->assertStringNotContainsString('Gemini API key set nahi', $e->getMessage());
+        }
+
+        Http::assertNothingSent();
+    }
 }

@@ -24,6 +24,10 @@ class GeminiTtsService
 
     public function isConfigured(): bool
     {
+        if ($this->provider() === 'edge') {
+            return app(EdgeTtsService::class)->isAvailable();
+        }
+
         if (GeminiClient::hasKeys()) {
             return true;
         }
@@ -81,12 +85,15 @@ class GeminiTtsService
         if ($text === '') {
             throw new \RuntimeException('Voice ke liye text khaali hai.');
         }
+        $provider = $this->provider();
         if (! $this->isConfigured()) {
-            throw new \RuntimeException('Gemini API key set nahi (Settings ya .env GEMINI_API_KEY me daalo).');
+            if ($provider === 'edge') {
+                throw new \RuntimeException('Edge Neural TTS ready nahi hai: ' . app(EdgeTtsService::class)->unavailableReason() . '.');
+            }
+            throw new \RuntimeException('Gemini API key ya Edge Neural TTS configured nahi hai (Settings check karo).');
         }
 
         $voice = $voice ?: (string) config('services.gemini.tts_voice', 'Kore');
-        $provider = $this->provider();
         $disk  = Storage::disk('public');
 
         // Edge-only mode alag cache key rakhta hai taaki switch karte hi nayi natural awaaz mile
@@ -129,7 +136,7 @@ class GeminiTtsService
     protected function edgeOrFreePcm(string $text, string $language, ?string $persona, string $style, string $voice, bool $edgeReady): array
     {
         if (! $edgeReady) {
-            throw new \RuntimeException('Gemini API key set nahi aur Edge TTS available nahi.');
+            throw new \RuntimeException('Edge Neural TTS ready nahi hai: ' . app(EdgeTtsService::class)->unavailableReason() . '.');
         }
 
         try {

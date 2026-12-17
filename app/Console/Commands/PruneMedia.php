@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Part;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -10,6 +12,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * Sirf ye folders (sab regenerate ho jaate hain ya kahin use nahi hote):
  *   reels/, yt/   — reel/short MP4 (post karte waqt zaroorat ho to phir ban jaati hai)
+ *                   (aaj/aage ke Saptahik + Daily Full video nahi hatte — browser me bane, server waisa dobara nahi bana sakta)
  *   tts/tmp/      — TTS ke adhoore chunks
  *   tts/*.wav     — voice cache (hatane par dobara banegi → Gemini quota lagega, isliye lamba time)
  *   temp/, videos/ — purane code ki bachi files, ab koi use nahi karta
@@ -45,6 +48,7 @@ class PruneMedia extends Command
         ];
 
         $disk = Storage::disk('public');
+        $keep = $this->upcomingWideVideos();
         $dry = (bool) $this->option('dry-run');
         $count = 0;
         $bytes = 0;
@@ -63,7 +67,7 @@ class PruneMedia extends Command
                 if ($ext !== null && strtolower(pathinfo($file, PATHINFO_EXTENSION)) !== $ext) {
                     continue;
                 }
-                if ($now - $disk->lastModified($file) < $maxAge) {
+                if ($now - $disk->lastModified($file) < $maxAge || isset($keep[$file])) {
                     continue;
                 }
 
@@ -79,5 +83,16 @@ class PruneMedia extends Command
         $this->info(($dry ? '[dry-run] ' : '') . "{$count} file(s), {$mb} MB " . ($dry ? 'hategi' : 'hata di'));
 
         return self::SUCCESS;
+    }
+
+    /** Jin 16:9 video ka din / hafta abhi baaki hai, unki MP4 ("Agle 7 din" wali 3 din se purani ho jaati hai). */
+    private function upcomingWideVideos(): array
+    {
+        return Part::whereHas('story', fn ($q) => $q
+            ->where(fn ($w) => $w->where('type', 'rashifal_daily_video')->where('category', '>=', now()->toDateString()))
+            ->orWhere(fn ($w) => $w->where('type', 'rashifal_week')->where('category', '>=', now()->startOfWeek(Carbon::MONDAY)->toDateString())))
+            ->pluck('id')
+            ->mapWithKeys(fn ($id) => ["yt/week-{$id}.mp4" => true])
+            ->all();
     }
 }

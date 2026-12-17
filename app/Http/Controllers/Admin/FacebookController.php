@@ -39,7 +39,7 @@ class FacebookController extends Controller
 
         return view('admin.facebook.index', [
             'settings'   => $settings,
-            'stories'    => $storiesQuery->get()->filter(fn (Story $s) => $s->targetsPlatform('facebook'))->values(), // sirf Facebook wale (YouTube Shorts ke frames nahi)
+            'stories'    => $storiesQuery->get()->filter(fn (Story $s) => $s->targetsPlatform('facebook') && $s->type !== 'rashifal_daily_video')->values(), // sirf Facebook wale (video ke frames nahi — wo Rashifal page se post hota hai)
             'configured' => $this->facebook->isConfigured(),
         ]);
     }

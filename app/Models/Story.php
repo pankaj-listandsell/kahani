@@ -116,10 +116,47 @@ class Story extends Model
     public static function nextRashifalWeekPart(int $userId, string $statusCol = 'yt_status'): ?Part
     {
         $monday = now()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
+
+        return static::nextPendingWidePart($userId, 'rashifal_week', [$monday], $statusCol);
+    }
+
+    /**
+     * 🎬 Roz ka 12-Rashi Full 16:9 Video (type 'rashifal_daily_video', category = Y-m-d):
+     * hamesha aaj ka, aur 'rashi_advance_from' (kal ka aaj) samay ke baad kal ki date ka bhi.
+     */
+    public static function nextRashifalDailyVideoPart(int $userId, string $statusCol = 'yt_status'): ?Part
+    {
+        return static::nextPendingWidePart($userId, 'rashifal_daily_video', static::rashifalPostDays($userId), $statusCol);
+    }
+
+    /**
+     * YouTube / Facebook ke is slot ka agla rashifal: Part = Daily full video, PartCard = ek rashi (ya Panchang).
+     * "Kal nu aaj" ka samay ho chuka ho to PEHLE kal ka poora set, phir aaj ka bacha. In platforms par slots kam
+     * hote hain — aaj ka bacha pehle bhejne par wo saare slots kha jaata tha aur kal ka kabhi shuru hi nahi hota tha.
+     *
+     * @param  callable(Part): bool|null  $wideReady  false = full video abhi ruke, rashi cards jaane do
+     */
+    public static function nextRashifalForSlot(int $userId, string $platform, string $statusCol, ?callable $wideReady = null): Part|PartCard|null
+    {
+        foreach (array_reverse(static::rashifalPostDays($userId)) as $day) {
+            $wide = static::nextPendingWidePart($userId, 'rashifal_daily_video', [$day], $statusCol);
+            if ($wide && (! $wideReady || $wideReady($wide))) {
+                return $wide;
+            }
+            if ($card = static::nextRashifalCard($userId, $platform, $statusCol, [$day])) {
+                return $card;
+            }
+        }
+
+        return null;
+    }
+
+    private static function nextPendingWidePart(int $userId, string $type, array $categories, string $statusCol): ?Part
+    {
         $stories = static::where('status', 'published')->where('user_id', $userId)
-            ->where('type', 'rashifal_week')->where('category', $monday)
+            ->where('type', $type)->whereIn('category', $categories)
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
-            ->orderBy('id')->get();
+            ->orderBy('category')->orderBy('id')->get();
 
         foreach ($stories as $story) {
             foreach ($story->parts as $part) {
@@ -139,7 +176,9 @@ class Story extends Model
     public static function rashiShortLabel(?string $body): string
     {
         if (str_starts_with(ltrim((string) $body), '{')) {
-            return '🎬 Saptahik Video (16:9)';
+            $meta = json_decode((string) $body, true);
+
+            return ($meta['kind'] ?? '') === 'daily' ? '🎬 Daily 12-Rashi Video (16:9)' : '🎬 Saptahik Video (16:9)';
         }
         $kind = str_starts_with((string) $body, 'short:') ? substr((string) $body, 6) : '';
 
@@ -177,15 +216,17 @@ class Story extends Model
         return null;
     }
 
-    public static function nextRashifalCard(int $userId, string $platform, string $statusCol): ?PartCard
+    /** @param  list<string>|null  $days  sirf in dino ka (null = rashifalPostDays); Panchang sirf aaj ka */
+    public static function nextRashifalCard(int $userId, string $platform, string $statusCol, ?array $days = null): ?PartCard
     {
-        $today = now()->toDateString();
+        $days ??= static::rashifalPostDays($userId);
+        $panchangDays = array_values(array_intersect($days, [now()->toDateString()]));
         $stories = static::where('status', 'published')
             ->where('user_id', $userId)
             // 📅 Panchang hamesha sirf usi din — rashifal se pehle. ⏰ Rashifal: aaj ka, aur
             // (rashi_advance_from ke baad) kal ka bhi — aaj ka bacha pehle, phir kal ka.
-            ->where(fn ($q) => $q->where(fn ($p) => $p->where('type', 'panchang')->where('category', $today))
-                ->orWhere(fn ($r) => $r->where('type', 'rashifal')->whereIn('category', static::rashifalPostDays($userId))))
+            ->where(fn ($q) => $q->where(fn ($p) => $p->where('type', 'panchang')->whereIn('category', $panchangDays))
+                ->orWhere(fn ($r) => $r->where('type', 'rashifal')->whereIn('category', $days)))
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
             ->orderBy('category')
             ->orderByRaw("CASE WHEN type = 'panchang' THEN 0 ELSE 1 END")

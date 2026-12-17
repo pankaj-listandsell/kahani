@@ -107,7 +107,7 @@ class YoutubeController extends Controller
         $pending = Story::where('user_id', $uid)->where('status', 'published')
             ->withCount(['cards as yt_pending' => fn ($q) => $q->whereNull('yt_status')])
             ->get()
-            ->filter(fn (Story $s) => $s->targetsPlatform('youtube') && ! in_array($s->type, ['rashifal_short', 'rashifal_week'], true)) // video ke frames card nahi
+            ->filter(fn (Story $s) => $s->targetsPlatform('youtube') && ! in_array($s->type, ['rashifal_short', 'rashifal_week', 'rashifal_daily_video'], true)) // video ke frames card nahi
             ->sum('yt_pending');
         $rows[] = [$pending > 0, 'Post karne ke liye cards', $pending > 0
             ? "{$pending} cards baaki hain." : 'Koi pending card nahi (sab post ho chuke, ya collections me YouTube unchecked hai).'];
@@ -125,6 +125,40 @@ class YoutubeController extends Controller
                 . (($byStatus['posting'] ?? 0) ? ', ' . $byStatus['posting'] . ' abhi upload ho raha' : '')
                 . (($byStatus['failed'] ?? 0) ? ', ' . $byStatus['failed'] . ' fail (neeche ❌ dekho)' : '')
                 . ' — kul ' . $shortParts->count() . '. Baaki wale agle time slots me jayenge.'];
+
+        // 🎬 Aaj ka Daily 12-Rashi Full video (16:9)
+        $dailyFirst = Story::where('user_id', $uid)->where('status', 'published')
+            ->where('type', 'rashifal_daily_video')->where('category', $now->toDateString())
+            ->with(['parts.cards' => fn ($q) => $q->orderBy('sort_order')])->latest('id')->first()
+            ?->parts->first()?->cards->first();
+        $dailyAhead = Story::where('user_id', $uid)->where('type', 'rashifal_daily_video')
+            ->where('status', 'published')->where('category', '>', $now->toDateString())->count();
+        $rows[] = [
+            $dailyFirst ? $dailyFirst->yt_status !== 'failed' : null,
+            'Aaj ka Daily 12-Rashi Video',
+            (! $dailyFirst
+                ? 'Aaj (' . $now->format('d M') . ') ka full video save nahi hai — Rashifal page se banao.'
+                : match ($dailyFirst->yt_status) {
+                    'posted'  => '✅ Upload ho gaya (' . $dailyFirst->yt_video_id . ').',
+                    'posting' => '⏳ Abhi upload ho raha hai.',
+                    'failed'  => '❌ Fail: ' . Str::limit((string) $dailyFirst->yt_error, 160),
+                    default   => '⏳ Saved — agle time slot me upload hoga.',
+                })
+            . " Aage ke {$dailyAhead} din ke video ready.",
+        ];
+
+        // ⏰ "Kal nu aaj": setting, us samay ke baad window, aur kal ka rashifal saved hai ya nahi
+        $adv = trim((string) Setting::getFor($uid, Story::RASHI_ADVANCE_KEY, ''));
+        $advMin = $this->hhmm($adv);
+        $advWindow = $advMin !== null && collect($windows)->contains(fn ($w) => ($this->hhmm($w['end'] ?? '') ?? -1) >= $advMin);
+        $tomorrow = $now->copy()->addDay();
+        $kalSaved = Story::where('user_id', $uid)->where('status', 'published')
+            ->whereIn('type', ['rashifal', 'rashifal_daily_video'])->where('category', $tomorrow->toDateString())->exists();
+        $rows[] = [$advMin === null ? null : ($advWindow && $kalSaved), 'Kal nu aaj', $advMin === null
+            ? 'Band hai — rashifal sirf usi din jaata hai (Rashifal page par ⏰ tick karo).'
+            : "Roz {$adv} ke baad kal ka rashifal. "
+                . ($advWindow ? '' : "❌ {$adv} ke baad koi time window nahi — Settings me window jodo. ")
+                . 'Kal (' . $tomorrow->format('d M') . ') ka: ' . ($kalSaved ? '✅ saved.' : '❌ save nahi hai — Rashifal page se banao.')];
 
         // 🎬 Is hafte ka Saptahik video
         $monday = $now->copy()->startOfWeek(Carbon::MONDAY);

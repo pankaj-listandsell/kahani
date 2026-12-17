@@ -221,6 +221,7 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashifal/short/{part}/facebook', [RashifalController::class, 'facebookShort'])->name('rashifal.short.facebook');
     Route::post('rashifal/{story}/facebook', [RashifalController::class, 'facebookAlbum'])->name('rashifal.facebook');
     Route::post('rashifal/week/generate', [RashifalController::class, 'generateWeek'])->name('rashifal.week.generate');
+    Route::post('rashifal/week/voice', [RashifalController::class, 'weekVoice'])->name('rashifal.week.voice');
     Route::post('rashifal/week/save', [RashifalController::class, 'saveWeek'])->name('rashifal.week.save');
     Route::get('rashifal/{story}', [RashifalController::class, 'show'])->name('rashifal.show');
     Route::delete('rashifal/{story}', [RashifalController::class, 'destroy'])->name('rashifal.destroy');

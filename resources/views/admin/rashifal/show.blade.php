@@ -17,12 +17,21 @@
         </form>
     </div>
 
-    @if (in_array($story->type, ['rashifal_short', 'rashifal_week'], true))
-        @php $isWeek = $story->type === 'rashifal_week'; @endphp
-        {{-- 📺 YouTube Shorts / 🎬 Saptahik video — har part = ek video (sirf YouTube) --}}
+    @if (in_array($story->type, ['rashifal_short', 'rashifal_week', 'rashifal_daily_video'], true))
+        @php
+            $isWeek = in_array($story->type, ['rashifal_week', 'rashifal_daily_video'], true);
+            $isDailyWide = $story->type === 'rashifal_daily_video';
+        @endphp
+        {{-- 📺 YouTube Shorts / 🎬 Saptahik & Daily Full video — har part = ek video --}}
         <div class="space-y-4 mb-6">
             @foreach ($story->parts->sortBy('sort_order') as $part)
-                @php $first = $part->cards->sortBy('sort_order')->first(); @endphp
+                @php
+                    $first = $part->cards->sortBy('sort_order')->first();
+                    $weekMp4Rel = $isWeek ? 'yt/week-' . $part->id . '.mp4' : null;
+                    $hasWeekMp4 = $weekMp4Rel && \Illuminate\Support\Facades\Storage::disk('public')->exists($weekMp4Rel);
+                    // Browser me bana animated video — server ise dobara waisa nahi bana sakta, isliye button nahi
+                    $browserMade = $hasWeekMp4 && (json_decode((string) \Illuminate\Support\Facades\Storage::disk('public')->get('yt/week-' . $part->id . '.json'), true)['source'] ?? '') === 'browser';
+                @endphp
                 <div class="bg-white rounded-xl border border-red-200 p-4 shadow-sm">
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                         <div class="flex items-center gap-3">
@@ -32,13 +41,18 @@
                                 </a>
                             @endif
                             <div>
-                            <h3 class="font-bold">{{ \App\Models\Story::rashiShortLabel($part->body) }} — {{ $isWeek ? 'YouTube Video' : 'YouTube Short' }}</h3>
+                            <h3 class="font-bold">{{ \App\Models\Story::rashiShortLabel($part->body) }} — {{ $isWeek ? 'YouTube Video (1 Saath MP4)' : 'YouTube Short' }}</h3>
                             <p class="text-xs text-slate-500 mt-0.5">
-                                {{ $part->cards->count() }} frames •
+                                {{ $part->cards->count() }} scenes •
+                                @if ($hasWeekMp4)
+                                    <span class="text-emerald-700 font-semibold">🎬 Poora MP4 Ready</span> •
+                                @endif
                                 @if ($first?->yt_status === 'posted')
                                     ✅ Upload ho gaya{{ $first->yt_video_id ? ' (' . $first->yt_video_id . ')' : '' }}
                                 @elseif ($first?->yt_status === 'failed')
                                     ❌ Fail: {{ \Illuminate\Support\Str::limit($first->yt_error, 120) }}
+                                @elseif ($isDailyWide)
+                                    ⏳ Auto-post {{ \Illuminate\Support\Carbon::parse($story->category)->format('d M') }} ko ("Kal nu aaj" setting ke hisaab se)
                                 @elseif ($isWeek)
                                     ⏳ Auto-post {{ \Illuminate\Support\Carbon::parse($story->category)->format('d M') }} (Somvar) se pehle time slot me upload karega
                                 @else
@@ -59,12 +73,29 @@
                             </p>
                             </div>
                         </div>
-                        <div class="flex gap-2">
-                            <button type="button" class="short-preview text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-3 py-1.5"
-                                    data-url="{{ route('admin.rashifal.short.preview', $part) }}" data-slot="short-video-{{ $part->id }}" data-wide="{{ $isWeek ? 1 : 0 }}">▶ Video dekho</button>
+                        <div class="flex flex-wrap gap-2">
+                            @if ($hasWeekMp4)
+                                <a href="{{ asset('storage/' . $weekMp4Rel) }}" download="{{ $isDailyWide ? 'daily-rashifal' : 'saptahik' }}-{{ $story->category }}.mp4"
+                                   class="text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-3 py-1.5">⬇ Poora MP4 Download</a>
+                                @unless ($browserMade)
+                                    <button type="button" class="short-preview text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-3 py-1.5"
+                                            data-confirm="Server video ko dobara banayega aur abhi wala video badal jaayega — animation ki jagah still photos aa sakti hain. Banayein?"
+                                            data-url="{{ route('admin.rashifal.short.preview', $part) }}?rebuild=1" data-slot="short-video-{{ $part->id }}" data-wide="1">🔄 Dobara server par banao</button>
+                                @endunless
+                            @else
+                                <button type="button" class="short-preview text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-3 py-1.5"
+                                        data-url="{{ route('admin.rashifal.short.preview', $part) }}" data-slot="short-video-{{ $part->id }}" data-wide="{{ $isWeek ? 1 : 0 }}">▶ Video dekho</button>
+                            @endif
+                            @if ($isWeek && $first?->yt_status === 'posted')
+                                <form method="POST" action="{{ route('admin.rashifal.short.upload', $part) }}"
+                                      onsubmit="if(!confirm('YouTube ne video reject kiya ho (jaise Video is too long) ya aapne delete kiya ho, tabhi dobara upload hoga. Aage badhein?')) return false; this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Check ho raha hai…'">
+                                    @csrf
+                                    <button class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-3 py-1.5">🔁 YouTube ne reject kiya? Dobara upload</button>
+                                </form>
+                            @endif
                             @if ($first?->yt_status !== 'posted')
                                 <form method="POST" action="{{ route('admin.rashifal.short.upload', $part) }}"
-                                      onsubmit="if(!confirm('Ye Short abhi YouTube par upload karein?')) return false; this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Upload ho raha hai…'">
+                                      onsubmit="if(!confirm('Ye {{ $isDailyWide ? 'Daily 12-Rashi Video' : ($isWeek ? 'Saptahik Video' : 'Short') }} abhi YouTube par upload karein?')) return false; this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Upload ho raha hai…'">
                                     @csrf
                                     <button class="text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg px-3 py-1.5">⬆ Abhi YouTube par upload karo</button>
                                 </form>
@@ -78,7 +109,14 @@
                             @endif
                         </div>
                     </div>
-                    <div id="short-video-{{ $part->id }}" class="mt-3"></div>
+                    <div id="short-video-{{ $part->id }}" class="mt-3">
+                        @if ($hasWeekMp4)
+                            <video controls playsinline preload="metadata"
+                                   @if ($part->image_path) poster="{{ asset('storage/' . $part->image_path) }}" @endif
+                                   class="w-full max-w-3xl rounded-xl border border-slate-200 shadow-sm"
+                                   src="{{ asset('storage/' . $weekMp4Rel) }}?v={{ \Illuminate\Support\Facades\Storage::disk('public')->lastModified($weekMp4Rel) }}"></video>
+                        @endif
+                    </div>
                 </div>
             @endforeach
         </div>
@@ -215,6 +253,7 @@
     // 📺 Short ka video banake dikhao (upload nahi)
     document.querySelectorAll('.short-preview').forEach(btn => {
         btn.addEventListener('click', async () => {
+            if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
             const lbl = btn.textContent, slot = document.getElementById(btn.dataset.slot);
             const wide = btn.dataset.wide === '1';
             btn.disabled = true; btn.textContent = wide ? '⏳ Video ban raha hai… (3-8 min, page band mat karo)' : '⏳ Video ban raha hai… (1-2 min)';

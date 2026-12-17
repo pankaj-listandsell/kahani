@@ -1143,16 +1143,313 @@ class YoutubeService
      |  🎬 SAPTAHIK RASHIFAL — lamba 16:9 video (Short nahi)
      * =================================================================== */
 
-    /** Frame ka samay (bina voice): intro 10s (YouTube chapter kam se kam 10s), rashi 22s, aakhri 8s. */
-    protected const WEEK_BASE = ['intro' => 10.0, 'rashi' => 22.0, 'end' => 8.0];
+    /** Frame ka samay (bina voice): intro 10.5s (YouTube chapter kam se kam 10s), rashi 16s, aakhri 8s. */
+    protected const WEEK_BASE = ['intro' => 10.5, 'rashi' => 16.0, 'end' => 8.0];
+
+    /** Bina phone-verify channel par YouTube 15 min se lamba video "Processing abandoned" kar deta hai (5s margin). */
+    protected const LONG_UPLOAD_SECONDS = 895;
+
+    /** 15 min+ video aur channel verified nahi → upload se pehle hi saaf error (YouTube baad me chupchaap reject karta hai). */
+    protected function assertLengthAllowed(float $seconds): void
+    {
+        if ($seconds <= self::LONG_UPLOAD_SECONDS) {
+            return;
+        }
+
+        $status = null;
+        try {
+            $status = Http::withToken($this->accessToken())->timeout(20)
+                ->get('https://www.googleapis.com/youtube/v3/channels', ['part' => 'status', 'mine' => 'true'])
+                ->json('items.0.status.longUploadsStatus');
+        } catch (\Throwable $e) {
+            Log::warning('YT longUploadsStatus check nahi hua', ['error' => $e->getMessage()]);
+        }
+
+        // Pata na chale to mat roko — sirf pakka "allowed nahi" par
+        if (in_array($status, ['eligible', 'disallowed'], true)) {
+            throw new \RuntimeException(sprintf(
+                'Video %d:%02d lamba hai — channel phone se verify nahi hai, isliye YouTube 15 min tak hi leta hai. youtube.com/verify par verify karke dobara upload karo, ya video dobara (chhota) banao.',
+                intdiv((int) $seconds, 60), (int) $seconds % 60
+            ));
+        }
+    }
 
     /**
-     * Frames (1920×1080) → 720p video. Voice mode me awaaz 1 + 4 Gemini calls me banti hai
-     * (intro, phir 3-3 rashi) — free plan ki ~10/din limit me rahe. Har group ke frames ka samay
-     * text ki lambai ke hisaab se baanta jaata hai. Koi bhi voice fail ho to poora video sirf music par.
+     * "Posted" lamba video YouTube ne baad me reject kar diya (jaise "Video is too long") ya Studio se delete
+     * ho gaya → status saaf karo taaki dobara upload / dobara banana ho sake. Video theek ho to false.
+     */
+    public function clearIfRejected(Part $part): bool
+    {
+        $part->loadMissing('story');
+        $this->forUser($part->story?->user_id);
+        $videoId = $part->cards()->orderBy('sort_order')->value('yt_video_id');
+        if (! $videoId) {
+            return false;
+        }
+
+        $res = Http::withToken($this->accessToken())->timeout(20)
+            ->get('https://www.googleapis.com/youtube/v3/videos', ['part' => 'status', 'id' => $videoId]);
+        if (! $res->successful() || ! is_array($res->json('items'))) {
+            throw new \RuntimeException('YouTube se video ka status nahi mila: ' . ($res->json('error.message') ?? 'HTTP ' . $res->status()));
+        }
+
+        $status = $res->json('items.0.status.uploadStatus');
+        if ($res->json('items') !== [] && ! in_array($status, ['rejected', 'failed', 'deleted'], true)) {
+            return false;
+        }
+
+        $part->cards()->where('yt_status', 'posted')
+            ->update(['yt_status' => null, 'yt_video_id' => null, 'yt_posted_at' => null, 'yt_error' => null]);
+        $part->unsetRelation('cards');
+
+        return true;
+    }
+
+    /**
+     * Saptahik video ke liye voice-over + har frame ka duration / start time tayyar karo.
+     * Intro aur Special alag, phir 3-3 rashi, phir outro (max 7 TTS calls, outro cache se — quota safe).
+     *
+     * @param  array<int, string>  $texts
+     * @return array{durations: array<int, float>, starts: array<int, float>, total: float, voices: array<int, array{path: string, first: int, seconds: float}>, with_voice: bool}
+     */
+    public function buildWeekVoicePlan(array $texts, string $lang = 'gujarati', string $audioMode = 'voice_music', ?int $userId = null): array
+    {
+        $n = count($texts);
+        $kindOf = fn (int $i) => $i === 0 ? 'intro' : ($i === $n - 1 ? 'end' : 'rashi');
+        $durs = [];
+        for ($i = 0; $i < $n; $i++) {
+            $durs[$i] = self::WEEK_BASE[$kindOf($i)];
+        }
+
+        $voices = [];
+        $voiceError = null;
+        $disk = Storage::disk('public');
+        $uid = $userId ?? $this->settingsUserId;
+
+        if ($audioMode !== 'music') {
+            \App\Support\GeminiClient::withUser($uid, function () use (&$voices, &$durs, &$voiceError, $n, $texts, $lang) {
+                $tts = new GeminiTtsService();
+                if (! $tts->isConfigured()) {
+                    $voiceError = $tts->provider() === 'edge'
+                        ? 'Edge Neural TTS ready nahi hai (' . app(\App\Services\EdgeTtsService::class)->unavailableReason() . ').'
+                        : 'AI Voice configured nahi hai (Settings me TTS provider ya API Key check karo).';
+                    return;
+                }
+
+                // [0] (Intro), [1] (Special, agar 15 frames), baaki 3-3 rashi -> har section ki awaaz alag & sync me
+                $middle = range(1, $n - 2);
+                $groups = [[0]];
+                if (count($middle) % 3 === 1) {
+                    $groups[] = [array_shift($middle)];
+                }
+                foreach (array_chunk($middle, 3) as $g) {
+                    $groups[] = $g;
+                }
+                $groups[] = [$n - 1]; // outro (like/share) — text hamesha wahi, isliye voice cache se aati hai
+
+                $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
+                $newDurs = $durs;
+
+                try {
+                    foreach ($groups as $g) {
+                        $gTexts = array_map(fn ($i) => trim((string) ($texts[$i] ?? '')), $g);
+                        $res = $tts->speak(implode("\n\n", $gTexts), $voice, 'rashifal', $lang);
+                        $wavSec = (float) $res['seconds'];
+                        $total = $wavSec + 1.0;
+
+                        if (count($g) === 1) {
+                            $idx = $g[0];
+                            $min = $idx === 0 ? 10.5 : ($idx === $n - 1 ? self::WEEK_BASE['end'] : 11.0);
+                            $newDurs[$idx] = max($min, round($total, 2));
+                        } else {
+                            $splits = $this->splitWeekGroupByPause(Storage::disk('public')->path($res['path']), $gTexts, $wavSec);
+                            foreach ($g as $k => $idx) {
+                                $segLen = ($k + 1 < count($g) ? $splits[$k + 1] : $total) - ($k === 0 ? 0.0 : $splits[$k]);
+                                $newDurs[$idx] = max(12.0, round($segLen, 2));
+                            }
+                        }
+
+                        $voices[] = [
+                            'path'    => $res['path'],
+                            'first'   => $g[0],
+                            'seconds' => round($wavSec, 3),
+                        ];
+                    }
+                    $durs = $newDurs;
+                } catch (\Throwable $e) {
+                    $voiceError = $e->getMessage();
+                    Log::warning('Weekly video voice fail — sirf music', ['error' => $voiceError]);
+                    $voices = [];
+                }
+            });
+        }
+
+        $starts = [];
+        $t = 0.0;
+        foreach ($durs as $i => $d) {
+            $starts[$i] = round($t, 3);
+            $t += $d;
+        }
+
+        return [
+            'durations'   => array_values($durs),
+            'starts'      => array_values($starts),
+            'total'       => round($t, 3),
+            'voices'      => $voices,
+            'with_voice'  => $voices !== [],
+            'voice_error' => $voiceError,
+        ];
+    }
+
+    /** Group WAV ke andar 3 rashiyon ke beech ke pause (silencedetect) par split points dhoondho. */
+    protected function splitWeekGroupByPause(string $wavAbs, array $texts, float $wavSec): array
+    {
+        $weights = array_map(fn ($t) => max(1, mb_strlen($t)) + 6, $texts);
+        $sum = array_sum($weights);
+        $splits = [0.0];
+        $acc = 0;
+
+        $silences = [];
+        try {
+            $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
+            $res = Process::timeout(60)->run([$ffmpeg, '-hide_banner', '-i', $wavAbs, '-af', 'silencedetect=noise=-35dB:d=0.18', '-f', 'null', '-']);
+            $log = $res->errorOutput() . $res->output();
+            preg_match_all('/silence_start: ([\d.]+)/', $log, $s);
+            preg_match_all('/silence_end: ([\d.]+)/', $log, $e);
+            foreach ($s[1] as $i => $st) {
+                if (isset($e[1][$i])) {
+                    $silences[] = ((float) $st + (float) $e[1][$i]) / 2;
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        $n = count($texts);
+        for ($i = 1; $i < $n; $i++) {
+            $acc += $weights[$i - 1];
+            $guess = $wavSec * $acc / $sum;
+            $best = $guess;
+            $bestDist = 2.6;
+            foreach ($silences as $mid) {
+                $d = abs($mid - $guess);
+                if ($d < $bestDist && $mid > ($splits[$i - 1] + 5.0)) {
+                    $bestDist = $d;
+                    $best = $mid;
+                }
+            }
+            $splits[] = round($best, 2);
+        }
+
+        return $splits;
+    }
+
+    /**
+     * Single 16:9 MP4 video + voice WAVs + subtle transition SFX (+ optional yt_music with ducking) → final MP4.
+     * `-c:v copy` use hota hai isliye kuch seconds me complete!
+     *
+     * @param  array<int, array{path: string, first: int}>  $voices
+     * @param  array<int, float>  $starts
+     * @param  array<int, float>  $sfxTimes
+     */
+    public function muxWeekAudio(
+        string $videoAbs,
+        string $outAbs,
+        float $total,
+        array $voices,
+        array $starts,
+        ?string $music,
+        bool $withVoice,
+        array $sfxTimes = [],
+        bool $withSfx = true
+    ): void {
+        $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
+        $disk = Storage::disk('public');
+        $cmd = [$ffmpeg, '-y', '-i', $videoAbs];
+        $filters = [];
+        $voiceMix = [];
+        $fxMix = [];
+        $idx = 1;
+        $fmt = 'aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo';
+
+        foreach ($voices as $k => $v) {
+            // Path browser se wapas aata hai — sirf apni TTS file (tts/*.wav), koi aur file nahi
+            $wavRel = is_string($v['path'] ?? null) ? $v['path'] : '';
+            $first = (int) ($v['first'] ?? 0);
+            if (! preg_match('~\Atts/[A-Za-z0-9_-]+\.wav\z~', $wavRel) || ! $disk->exists($wavRel)) {
+                throw new \RuntimeException('Voice-over audio file disk par nahi mili — dobara voice generate karke save karo.');
+            }
+            $wavAbs = $disk->path($wavRel);
+            $cmd[] = '-i';
+            $cmd[] = $wavAbs;
+            $ms = (int) round(($starts[$first] ?? 0.0) * 1000) + 250;
+            $filters[] = "[{$idx}:a]{$fmt},adelay={$ms}|{$ms}[v{$k}]";
+            $voiceMix[] = "[v{$k}]";
+            $idx++;
+        }
+
+        if ($withVoice && $voiceMix === []) {
+            throw new \RuntimeException('Voice-over audio files disk par nahi mili — dobara voice generate karke save karo.');
+        }
+
+        if ($withSfx) {
+            $ding = public_path('audio/sfx/ding.wav');
+            if (is_file($ding)) {
+                $cmd[] = '-i';
+                $cmd[] = $ding;
+                $filters[] = "[{$idx}:a]{$fmt},volume=0.45,adelay=150|150[ding0]";
+                $fxMix[] = '[ding0]';
+                $idx++;
+            }
+            foreach (array_values($sfxTimes) as $k => $tSec) {
+                $ms = max(0, (int) round(((float) $tSec - 0.15) * 1000));
+                $filters[] = "anoisesrc=d=0.45:c=white:a=0.35,bandpass=f=1300:width_type=o:w=2.0,afade=t=in:st=0:d=0.22,afade=t=out:st=0.22:d=0.23,volume=0.55,{$fmt},adelay={$ms}|{$ms}[sw{$k}]";
+                $fxMix[] = "[sw{$k}]";
+            }
+        }
+
+        $tot = $this->fnum(max(1.0, $total));
+        $silence = "anullsrc=channel_layout=stereo:sample_rate=44100,atrim=duration={$tot}";
+        $filters[] = "{$silence}[base]";
+        $finalMix = ['[base]', ...$fxMix];
+
+        if ($music && is_file($music)) {
+            $cmd = array_merge($cmd, ['-stream_loop', '-1', '-i', $music]);
+            $vol = $withVoice ? '0.18' : '0.85';
+            $filters[] = "[{$idx}:a]{$fmt},volume={$vol},atrim=duration={$tot}[mus0]";
+            $idx++;
+
+            if ($voiceMix) {
+                $filters[] = "{$silence}[vbase]";
+                $filters[] = '[vbase]' . implode('', $voiceMix) . 'amix=inputs=' . (count($voiceMix) + 1) . ':duration=longest:normalize=0,asplit=2[vox][voxsc]';
+                $filters[] = '[mus0][voxsc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400[mus]';
+                $finalMix[] = '[vox]';
+                $finalMix[] = '[mus]';
+            } else {
+                $finalMix[] = '[mus0]';
+            }
+        } else {
+            $finalMix = array_merge($finalMix, $voiceMix);
+        }
+
+        $filters[] = implode('', $finalMix) . 'amix=inputs=' . count($finalMix) . ":duration=longest:normalize=0,apad,atrim=duration={$tot},alimiter=limit=0.95[a]";
+
+        $res = Process::timeout(600)->run(array_merge($cmd, [
+            '-filter_complex', implode(';', $filters),
+            '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
+            '-t', $tot, '-movflags', '+faststart', $outAbs,
+        ]));
+
+        if (! $res->successful() || ! is_file($outAbs) || filesize($outAbs) < 10000) {
+            throw new \RuntimeException('Video me awaaz nahi jud paayi. ' . $this->ffTail($res->errorOutput()));
+        }
+    }
+
+    /**
+     * Frames (1920×1080) → 720p video. Agar browser ne pehle hi poora single MP4 bana kar save kar diya hai
+     * (prebuilt: true) to turant wahi return karta hai — bina 5 minute wait kiye.
      * Return: ['mp4' => rel path, 'durations' => [sec, …]] (durations chapters ke liye json me bhi).
      */
-    public function mp4ForWeekVideo(Part $part): array
+    public function mp4ForWeekVideo(Part $part, bool $forceRebuild = false): array
     {
         // Ek video ek waqt me ek hi jagah bane ("▶ Video dekho" + "⬆ Upload" / cron ek saath dabe to)
         $lock = \Illuminate\Support\Facades\Cache::lock('yt-week-build-' . $part->id, 1800);
@@ -1161,14 +1458,28 @@ class YoutubeService
         }
 
         try {
-            return $this->buildWeekVideo($part);
+            return $this->buildWeekVideo($part, $forceRebuild);
         } finally {
             $lock->release();
         }
     }
 
-    protected function buildWeekVideo(Part $part): array
+    protected function buildWeekVideo(Part $part, bool $forceRebuild = false): array
     {
+        $disk = Storage::disk('public');
+        $mp4 = 'yt/week-' . $part->id . '.mp4';
+        $metaFile = 'yt/week-' . $part->id . '.json';
+
+        if ($disk->exists($mp4) && $disk->exists($metaFile)) {
+            $meta = json_decode((string) $disk->get($metaFile), true) ?: [];
+            if ($forceRebuild && ($meta['source'] ?? '') === 'browser') {
+                throw new \RuntimeException('Ye animated video browser me bana hai — server ise sirf still photos se bana sakta hai. Rashifal page se dobara banao.');
+            }
+            if (! $forceRebuild && ! empty($meta['prebuilt']) && ! empty($meta['durations'])) {
+                return ['mp4' => $mp4, 'durations' => $meta['durations']];
+            }
+        }
+
         $story = $part->story;
         $this->withAudioMode($story?->tts_mode);
         $this->withVoice($story?->tts_voice);
@@ -1179,67 +1490,23 @@ class YoutubeService
             throw new \RuntimeException('Video ke liye frames kam hain.');
         }
 
-        $disk = Storage::disk('public');
         $disk->makeDirectory('yt');
-        // Har build ka apna temp folder — koi doosra build iski files nahi mita sakta
         $tmpDir = 'yt/week-' . $part->id . '-tmp-' . Str::lower(Str::random(8));
         $disk->makeDirectory($tmpDir);
-        $mp4 = 'yt/week-' . $part->id . '.mp4';
         $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
 
-        $kindOf = fn (int $i) => $i === 0 ? 'intro' : ($i === $n - 1 ? 'end' : 'rashi');
-        $durs = [];
-        for ($i = 0; $i < $n; $i++) {
-            $durs[$i] = self::WEEK_BASE[$kindOf($i)];
+        $texts = $cards->map(fn ($c) => (string) $c->text)->all();
+        $plan = $this->buildWeekVoicePlan($texts, $story?->language ?: 'gujarati', $this->ttsMode(), $this->settingsUserId ?? $story?->user_id);
+        $durs = $plan['durations'];
+        $starts = $plan['starts'];
+        $total = $plan['total'];
+        $voices = $plan['voices'];
+        $withVoice = $plan['with_voice'];
+
+        // Haath se dobara banate waqt awaaz fail ho to purana (awaaz wala) video mat badlo
+        if ($forceRebuild && ! $withVoice && $this->ttsMode() !== 'music') {
+            throw new \RuntimeException('AI Voice tayyar nahi hui' . ($plan['voice_error'] ? ': ' . $plan['voice_error'] : '') . ' — purana video waisa hi rakha hai.');
         }
-
-        // ---- Voice-over (groups: [intro], [1,2,3], [4,5,6], …; aakhri frame bina voice) ----
-        $voices = []; // [[absWav, firstIndex], …]
-        $uid = $this->settingsUserId ?? $story?->user_id;
-        \App\Support\GeminiClient::withUser($uid, function () use (&$voices, &$durs, $n, $cards, $kindOf, $disk, $story, $part) {
-            if ($this->ttsMode() === 'music' || ! (new GeminiTtsService())->isConfigured()) {
-                return;
-            }
-            // Intro + (special frame ho to wo bhi) ek call me, baaki 3-3 — 15 frames par bhi 5 calls
-            $middle = range(1, $n - 2);
-            $groups = [count($middle) % 3 === 1 ? [0, array_shift($middle)] : [0]];
-            foreach (array_chunk($middle, 3) as $g) {
-                $groups[] = $g;
-            }
-            $tts   = new GeminiTtsService();
-            $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
-            $lang  = $story?->language ?: 'hindi';
-            $newDurs = $durs;
-
-            try {
-                foreach ($groups as $g) {
-                    $texts = array_map(fn ($i) => trim((string) $cards[$i]->text), $g);
-                    $res   = $tts->speak(implode("\n\n", $texts), $voice, 'rashifal', $lang);
-                    $total = $res['seconds'] + 1.2;
-                    $weights = array_map(fn ($t) => max(1, mb_strlen($t)), $texts);
-                    $sum = array_sum($weights);
-                    foreach ($g as $k => $i) {
-                        $min = $kindOf($i) === 'intro' ? 10.0 : 12.0;
-                        $newDurs[$i] = max($min, round($total * $weights[$k] / $sum, 2));
-                    }
-                    $voices[] = [$disk->path($res['path']), $g[0]];
-                }
-                $durs = $newDurs;
-            } catch (\Throwable $e) {
-                Log::warning('Weekly video voice fail — sirf music', ['part' => $part->id, 'error' => $e->getMessage()]);
-                $voices = [];
-            }
-        });
-        $withVoice = $voices !== [];
-
-        // Har frame kab shuru hota hai
-        $starts = [];
-        $t = 0.0;
-        foreach ($durs as $i => $d) {
-            $starts[$i] = $t;
-            $t += $d;
-        }
-        $total = $t;
 
         $vencStill = [
             '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'stillimage', '-threads', '1',
@@ -1253,7 +1520,6 @@ class YoutubeService
         ];
 
         try {
-            // ---- 1) Har frame ka chhota (bina awaaz) clip — animated MP4 clip ho to loop, warna still image ----
             $list = [];
             $lastErr = '';
             foreach ([[1280, 720], [854, 480]] as [$w, $h]) {
@@ -1305,44 +1571,12 @@ class YoutubeService
                 throw new \RuntimeException('Video ke clips jud nahi paaye. ' . $this->ffTail($res->errorOutput()));
             }
 
-            // ---- 2) Awaaz: voice (apne samay par) + music (voice ho to halka) ----
-            $music = ReelMusic::path($this->settingsUserId, 'yt_music');
-            $cmd = [$ffmpeg, '-y', '-i', $joined];
-            $filters = [];
-            $mixIn = [];
-            $idx = 1;
-            foreach ($voices as $k => [$wav, $first]) {
-                $cmd = array_merge($cmd, ['-i', $wav]);
-                $ms = (int) round($starts[$first] * 1000) + 300;
-                $filters[] = "[{$idx}:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo,adelay={$ms}|{$ms}[v{$k}]";
-                $mixIn[] = "[v{$k}]";
-                $idx++;
-            }
-            if ($music) {
-                $cmd = array_merge($cmd, ['-stream_loop', '-1', '-i', $music]);
-                $vol = $withVoice ? '0.12' : '0.9';
-                $filters[] = "[{$idx}:a]volume={$vol},aformat=sample_rates=44100:channel_layouts=stereo[m]";
-                $mixIn[] = '[m]';
-                $idx++;
-            }
-            if (! $mixIn) {
-                $cmd = array_merge($cmd, ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']);
-                $filters[] = "[{$idx}:a]anull[s]";
-                $mixIn[] = '[s]';
-            }
-            $tot = $this->fnum($total);
-            $filters[] = implode('', $mixIn) . 'amix=inputs=' . count($mixIn) . ":duration=longest:normalize=0,apad,atrim=duration={$tot}[a]";
-
-            // Pehle temp me banao, poora ban jaye tab asli naam par — adhoora video kabhi upload na ho
+            $uid = $this->settingsUserId ?? $story?->user_id;
+            $music = ReelMusic::path($uid, 'yt_music');
+            $withSfx = (string) Setting::getFor($uid, 'quiz_sfx_enabled', '1') !== '0';
             $out = $disk->path("{$tmpDir}/final.mp4");
-            $res = Process::timeout(600)->run(array_merge($cmd, [
-                '-filter_complex', implode(';', $filters),
-                '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2',
-                '-t', $tot, '-movflags', '+faststart', $out,
-            ]));
-            if (! $res->successful() || ! is_file($out)) {
-                throw new \RuntimeException('Video me awaaz nahi jud paayi. ' . $this->ffTail($res->errorOutput()));
-            }
+            $this->muxWeekAudio($joined, $out, $total, $voices, $starts, $music, $withVoice, array_slice($starts, 1), $withSfx);
+
             $disk->delete($mp4);
             if (! @rename($out, $disk->path($mp4))) {
                 throw new \RuntimeException('Bana hua video save nahi hua (file rename).');
@@ -1351,7 +1585,7 @@ class YoutubeService
             $disk->deleteDirectory($tmpDir);
         }
 
-        $disk->put('yt/week-' . $part->id . '.json', json_encode(['durations' => $durs, 'voice' => $withVoice]));
+        $disk->put($metaFile, json_encode(['durations' => $durs, 'voice' => $withVoice, 'prebuilt' => true]));
 
         return ['mp4' => $mp4, 'durations' => $durs];
     }
@@ -1416,6 +1650,7 @@ class YoutubeService
 
         try {
             $built = $this->buildWeekVideo($part);
+            $this->assertLengthAllowed((float) array_sum($built['durations']));
             $caption = trim((string) $first->yt_caption);
             $chapters = $this->weekChapters($part, $built['durations']);
             $description = str_contains($caption, '[CHAPTERS]')

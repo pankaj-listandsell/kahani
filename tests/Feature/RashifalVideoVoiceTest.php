@@ -370,7 +370,7 @@ class RashifalVideoVoiceTest extends TestCase
             $out = end($pending->command);
             if (is_string($out) && str_contains($out, '.mp4')) {
                 @mkdir(dirname($out), 0777, true);
-                file_put_contents($out, 'FAKEMP4');
+                file_put_contents($out, str_repeat('M', 12000));
             }
             return Process::result('', '');
         });
@@ -426,5 +426,262 @@ class RashifalVideoVoiceTest extends TestCase
 
         $this->actingAs($user)->delete(route('admin.rashifal.destroy', $story));
         Storage::disk('local')->assertMissing("rashifal/{$story->id}.json");
+    }
+
+    public function test_week_voice_and_save_week_never_silently_drop_voice_when_voice_music_requested(): void
+    {
+        Storage::fake('public');
+        $user = $this->adminUser();
+
+        // Failing/empty TTS must return 422 instead of silently returning with_voice=false
+        config([
+            'services.gemini.key'       => '',
+            'services.gemini.keys'      => '',
+            'services.tts.provider'     => 'gemini',
+            'services.tts.edge_fallback'=> false,
+        ]);
+
+        $this->actingAs($user)->postJson(route('admin.rashifal.week.voice'), [
+            'language' => 'gujarati',
+            'audio'    => 'voice_music',
+            'texts'    => ['Intro', 'Mesh rashi', 'End'],
+        ])->assertStatus(422)->assertJsonPath('ok', false);
+
+        // Saving an MP4 with audio=voice_music and empty voices must fail cleanly (422)
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        $frames = [
+            ['text' => 'Intro line', 'label' => 'Intro', 'image' => $png],
+            ['text' => 'Mesh rashi', 'label' => 'Mesh', 'image' => $png],
+            ['text' => 'End line', 'label' => '', 'image' => $png],
+        ];
+        $this->actingAs($user)->post(route('admin.rashifal.week.save'), [
+            'week_start' => '2026-12-21',
+            'language'   => 'gujarati',
+            'audio'      => 'voice_music',
+            'caption'    => 'Saptahik [CHAPTERS]',
+            'thumbnail'  => $png,
+            'frames'     => $frames,
+            'durations'  => json_encode([10.5, 16.0, 8.0]),
+            'voices'     => json_encode([]),
+            'with_voice' => '0',
+            'video'      => UploadedFile::fake()->createWithContent('week.mp4', str_repeat('V', 5000)),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('ok', false);
+    }
+
+    public function test_save_week_muxes_voice_tracks_into_youtube_mp4(): void
+    {
+        Storage::fake('public');
+        $user = $this->adminUser();
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        $wav0 = 'tts/wk-v0.wav';
+        $wav1 = 'tts/wk-v1.wav';
+        Storage::disk('public')->put($wav0, 'RIFFfakewav0');
+        Storage::disk('public')->put($wav1, 'RIFFfakewav1');
+
+        $muxCmd = null;
+        Process::fake(function ($pending) use (&$muxCmd) {
+            $c = $pending->command;
+            $out = end($c);
+            if (is_string($out) && str_contains($out, '.mp4')) {
+                @mkdir(dirname($out), 0777, true);
+                file_put_contents($out, str_repeat('M', 12000));
+            }
+            $joined = implode(' ', array_map('strval', $c));
+            if (str_contains($joined, 'amix=')) {
+                $muxCmd = $joined;
+            }
+            return Process::result('', '');
+        });
+
+        $frames = [
+            ['text' => 'Intro line', 'label' => 'Intro', 'image' => $png],
+            ['text' => 'Mesh rashi', 'label' => 'Mesh', 'image' => $png],
+            ['text' => 'End line', 'label' => '', 'image' => $png],
+        ];
+        $res = $this->actingAs($user)->post(route('admin.rashifal.week.save'), [
+            'week_start' => '2026-12-28',
+            'language'   => 'gujarati',
+            'audio'      => 'voice_music',
+            'caption'    => 'Saptahik [CHAPTERS]',
+            'thumbnail'  => $png,
+            'frames'     => $frames,
+            'durations'  => json_encode([10.5, 16.0, 8.0]),
+            'voices'     => json_encode([
+                ['path' => $wav0, 'first' => 0, 'seconds' => 8.2],
+                ['path' => $wav1, 'first' => 1, 'seconds' => 14.0],
+            ]),
+            'with_voice' => '1',
+            'video'      => UploadedFile::fake()->createWithContent('week.mp4', str_repeat('V', 5000)),
+        ], ['Accept' => 'application/json']);
+
+        $res->assertOk()->assertJsonPath('ok', true);
+        $this->assertNotNull($muxCmd);
+        $this->assertStringContainsString('wk-v0.wav', $muxCmd);
+        $this->assertStringContainsString('wk-v1.wav', $muxCmd);
+        $this->assertStringContainsString('adelay=250|250', $muxCmd);
+        $this->assertStringContainsString('adelay=10750|10750', $muxCmd);
+    }
+
+    /** Daily 16:9 video (3 frame) jiska MP4 pehle se bana hua hai. */
+    private function dailyWide(User $user, string $date, array $meta = []): Part
+    {
+        $story = Story::create(['user_id' => $user->id, 'title' => 'Daily', 'type' => 'rashifal_daily_video', 'category' => $date,
+            'language' => 'hindi', 'status' => 'published', 'platforms' => ['youtube', 'facebook'], 'tts_mode' => 'voice_music']);
+        $part = $story->parts()->create(['sort_order' => 1, 'body' => json_encode(['kind' => 'daily'])]);
+        foreach ([1, 2, 3] as $i) {
+            Storage::disk('public')->put("cards/d{$part->id}-{$i}.png", 'x');
+            $part->cards()->create(['sort_order' => $i, 'image_path' => "cards/d{$part->id}-{$i}.png", 'text' => "Line {$i}"]);
+        }
+        Storage::disk('public')->put("yt/week-{$part->id}.mp4", 'ORIGINAL');
+        Storage::disk('public')->put("yt/week-{$part->id}.json", json_encode($meta + ['durations' => [10, 10, 10], 'voice' => true, 'prebuilt' => true]));
+
+        return $part;
+    }
+
+    private function saveDaily(User $user, string $date, array $voices)
+    {
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+        return $this->actingAs($user)->post(route('admin.rashifal.week.save'), [
+            'mode' => 'daily', 'week_start' => $date, 'language' => 'hindi', 'audio' => 'voice_music', 'caption' => 'Daily', 'thumbnail' => $png,
+            'frames' => array_map(fn ($x) => ['text' => $x, 'label' => $x, 'image' => $png], ['a', 'b', 'c']),
+            'durations' => '[10,10,10]', 'voices' => json_encode($voices), 'with_voice' => '1',
+            'video' => UploadedFile::fake()->createWithContent('d.mp4', str_repeat('V', 5000)),
+        ], ['Accept' => 'application/json']);
+    }
+
+    public function test_prune_keeps_upcoming_wide_videos(): void
+    {
+        Storage::fake('public');
+        $user = $this->adminUser();
+        $disk = Storage::disk('public');
+        $future = $this->dailyWide($user, now()->addDays(5)->toDateString());
+        $past = $this->dailyWide($user, now()->subDays(2)->toDateString());
+        foreach ([$future, $past] as $p) {
+            touch($disk->path("yt/week-{$p->id}.mp4"), time() - 4 * 86400);
+        }
+
+        $this->artisan('media:prune')->assertSuccessful();
+
+        $disk->assertExists("yt/week-{$future->id}.mp4");
+        $disk->assertMissing("yt/week-{$past->id}.mp4");
+    }
+
+    public function test_rebuild_never_replaces_good_video_with_worse_one(): void
+    {
+        Storage::fake('public');
+        Process::fake();
+        $user = $this->adminUser();
+        config(['services.tts.provider' => 'edge']);
+        $this->mock(\App\Services\EdgeTtsService::class, function ($m) {
+            $m->shouldReceive('isAvailable')->andReturn(false);
+            $m->shouldReceive('unavailableReason')->andReturn('node nahi hai');
+        });
+
+        // Browser wala animated video, aur server wala jab awaaz na bane — dono me purana bacha rahe
+        foreach ([['source' => 'browser'], []] as $meta) {
+            $part = $this->dailyWide($user, now()->toDateString(), $meta);
+            $this->actingAs($user)->postJson(route('admin.rashifal.short.preview', $part) . '?rebuild=1')->assertJsonPath('ok', false);
+            $this->assertSame('ORIGINAL', Storage::disk('public')->get("yt/week-{$part->id}.mp4"));
+            $page = $this->get(route('admin.rashifal.show', $part->story))->assertOk();
+            $meta ? $page->assertDontSee('rebuild=1', false) : $page->assertSee('rebuild=1', false);
+        }
+    }
+
+    public function test_failed_save_keeps_old_video_and_success_replaces_it(): void
+    {
+        Storage::fake('public');
+        $user = $this->adminUser();
+        $disk = Storage::disk('public');
+        $old = $this->dailyWide($user, '2026-12-28');
+        Process::fake(function ($pending) {
+            file_put_contents(last($pending->command), str_repeat('M', 12000));
+
+            return Process::result('', '');
+        });
+
+        // Gayab file, aur tts/ ke bahar ki file (maujood hone par bhi) — dono mana
+        $disk->put('audio/secret.wav', 'x');
+        foreach (['tts/none.wav', 'audio/secret.wav', 'tts/../audio/secret.wav', $disk->path('audio/secret.wav')] as $bad) {
+            $this->saveDaily($user, '2026-12-28', [['path' => $bad, 'first' => 0]])->assertStatus(500)->assertJsonPath('ok', false);
+            $this->assertSame([$old->story_id], Story::pluck('id')->all());
+            $this->assertSame('ORIGINAL', $disk->get("yt/week-{$old->id}.mp4"));
+        }
+        Process::assertNothingRan();
+
+        $disk->put('tts/ok.wav', 'x');
+        $res = $this->saveDaily($user, '2026-12-28', [['path' => 'tts/ok.wav', 'first' => 0]])->assertOk();
+        $this->assertSame([$res->json('story')], Story::where('status', 'published')->pluck('id')->all());
+        $this->assertSame(1, Story::count());
+        $disk->assertMissing("yt/week-{$old->id}.mp4");
+        $newPart = Part::where('story_id', $res->json('story'))->firstOrFail();
+        $this->assertSame('browser', json_decode($disk->get("yt/week-{$newPart->id}.json"), true)['source']);
+
+        // Upload chal raha ho to badalna mana
+        $newPart->cards()->orderBy('sort_order')->first()->update(['yt_status' => 'posting']);
+        $this->saveDaily($user, '2026-12-28', [['path' => 'tts/ok.wav', 'first' => 0]])->assertStatus(422);
+        $this->assertSame(1, Story::count());
+    }
+
+    public function test_daily_wide_frames_are_not_offered_as_single_cards(): void
+    {
+        Storage::fake('public');
+        $user = $this->adminUser();
+        $part = $this->dailyWide($user, now()->toDateString());
+        $card = $part->cards()->first();
+
+        $this->actingAs($user)->get(route('admin.youtube.index'))->assertOk()
+            ->assertDontSee(route('admin.youtube.card.short', $card), false)
+            ->assertSee(route('admin.rashifal.short.upload', $part), false);
+        $this->get(route('admin.facebook.index'))->assertOk()
+            ->assertDontSee(route('admin.facebook.card.photo', $card), false)
+            ->assertDontSee(route('admin.facebook.part.reels', $part), false);
+    }
+
+    /** 15 min+ video: bina verify channel par upload se pehle ruko; YouTube ne reject kiya ho to dobara upload ho sake. */
+    public function test_too_long_wide_video_is_stopped_and_rejected_one_can_be_reuploaded(): void
+    {
+        Storage::fake('public');
+        Schema::table('part_cards', function (Blueprint $table) {
+            $table->string('yt_video_id')->nullable();
+            $table->text('yt_error')->nullable();
+        });
+        $user = $this->adminUser();
+        foreach (['yt_client_id' => 'c', 'yt_client_secret' => 's', 'yt_refresh_token' => 'r', 'yt_access_token' => 't', 'yt_token_expires' => (string) (time() + 3600)] as $k => $v) {
+            \App\Models\Setting::putFor($user->id, $k, $v);
+        }
+        config(['services.youtube.client_id' => 'c', 'services.youtube.client_secret' => 's']);
+
+        $part = $this->dailyWide($user, now()->toDateString(), ['durations' => [320, 320, 320]]);
+        $part->cards()->update(['yt_status' => 'posted', 'yt_video_id' => 'OLD']);
+        $upload = 'processed';
+        $long = 'eligible';
+        Http::fake(function ($req) use (&$upload, &$long) {
+            return match (true) {
+                str_contains($req->url(), '/upload/youtube/v3/videos') => Http::response([], 200, ['Location' => 'https://up.test/x']),
+                str_contains($req->url(), 'up.test')     => Http::response(['id' => 'NEW']),
+                str_contains($req->url(), '/v3/videos')  => Http::response(['items' => [['id' => 'OLD', 'status' => ['uploadStatus' => $upload]]]]),
+                str_contains($req->url(), '/v3/channels') => Http::response(['items' => [['status' => ['longUploadsStatus' => $long]]]]),
+                default => Http::response([], 200),
+            };
+        });
+        $url = route('admin.rashifal.short.upload', $part);
+        $first = fn () => $part->cards()->orderBy('sort_order')->first();
+
+        // Video theek hai → duplicate upload nahi
+        $this->actingAs($user)->post($url)->assertSessionHas('error');
+        $this->assertSame('OLD', $first()->yt_video_id);
+
+        // Reject hua, par channel verified nahi → upload se pehle saaf error
+        $upload = 'rejected';
+        $this->post($url)->assertSessionHas('error');
+        $this->assertSame('failed', $first()->yt_status);
+        $this->assertStringContainsString('youtube.com/verify', $first()->yt_error);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/upload/youtube/v3/videos'));
+
+        // Verify ke baad → upload
+        $long = 'allowed';
+        $this->post($url)->assertSessionHas('success');
+        $this->assertSame(['posted', 'NEW'], [$first()->yt_status, $first()->yt_video_id]);
     }
 }
