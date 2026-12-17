@@ -151,6 +151,7 @@
 @include('admin.toon._storybook')
 @include('admin.toon._cutout_storybook')
 @include('admin.toon._designer')
+@include('admin.partials._reel_encoder')
 @include('admin.toon._engine')
 <script>
 (function () {
@@ -742,7 +743,7 @@
         try {
             if (!it.voice) {
                 it._status('🎙 AI awaaz ban rahi hai… (20–60 sec)');
-                const d = await post(VOICE_URL, { language: it.lang, segments: E.segments(it), persona: it.persona || null });   // 🎙 kahani ke hisaab se aawaz
+                const d = await window.ReelEncoder.turn('voice', () => post(VOICE_URL, { language: it.lang, segments: E.segments(it), persona: it.persona || null }));   // 🎙 kahani ke hisaab se aawaz
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
             }
             await K.ensureFonts();
@@ -764,7 +765,7 @@
             fd.append('text', E.segments(it).join('\n\n'));
             fd.append('caption', caption(it));
             fd.append('hashtags', K.str(it.hashtags));
-            const d = await post(SAVE_URL, fd);
+            const d = await window.ReelEncoder.turn('save', () => post(SAVE_URL, fd));
 
             it.videoUrl = d.url;
             it._status('✅ Video save ho gayi — auto-post me shamil');
@@ -783,10 +784,10 @@
         el('makeAllBtn').disabled = true;
         const todo = items.filter(it => !it.videoUrl);
         let ok = 0;
-        for (const [n, it] of todo.entries()) {
+        await window.ReelEncoder.pool(todo, async (it, n) => {
             progress(`Video ${n + 1}/${todo.length}: ${it.title} (${LANG_TAG[it.lang]})…`, 100 * n / todo.length);
             try { await makeVideo(it); ok++; } catch (e) { /* card par error dikh raha hai — agli */ }
-        }
+        });
         progress(`✅ ${ok}/${todo.length} video ban gayi`, 100);
         setTimeout(() => progress(null), 4000);
         busy = false;

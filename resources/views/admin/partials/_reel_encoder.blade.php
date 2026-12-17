@@ -27,8 +27,32 @@ window.ReelEncoder = (function () {
         return () => new Promise(r => { waiting.push(r); ch.port2.postMessage(0); });
     })();
 
-    /** Poori video → Blob. total = second, draw(ctx, t). */
-    async function encode({ total, draw, fps = 30, width = 720, height = 1280, designWidth = DW, bitrate = 5_000_000 }, onProgress) {
+    /**
+     * Ek naam ka kaam ek waqt me ek hi — baaki line me. Studios: turn('voice' | 'save', fn); encode khud line me lagta hai.
+     * (Server par kai ffmpeg / TTS ek saath = memory khatam, signal 9 — isliye har kism ka sirf ek.)
+     */
+    const lines = {};
+    function turn(name, fn) {
+        const job = (lines[name] || Promise.resolve()).then(fn);
+        lines[name] = job.catch(() => {});
+        return job;
+    }
+
+    /**
+     * Kai video: ek ki awaaz ban rahi ho, doosri encode ho rahi ho aur teesri save — teeno saath (turn ke sahare).
+     * fn(item, index) khud apni galti sambhale; kram wahi rehta hai.
+     */
+    async function pool(list, fn, size = 3) {
+        let next = 0;
+        const worker = async () => { while (next < list.length) { const i = next++; await fn(list[i], i); } };
+        await Promise.all(Array.from({ length: Math.min(size, list.length) }, worker));
+    }
+
+    /** Poori video → Blob. total = second, draw(ctx, t). Ek waqt me ek hi encode. */
+    const encode = (opts, onProgress) => turn('encode', () => encodeNow(opts, onProgress));
+
+    // Server ab dobara encode nahi karta (copy) — yahi bitrate final file ka size hai
+    async function encodeNow({ total, draw, fps = 30, width = 720, height = 1280, designWidth = DW, bitrate = 2_000_000 }, onProgress) {
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
         const ctx = canvas.getContext('2d', { alpha: false });
@@ -158,6 +182,6 @@ window.ReelEncoder = (function () {
         return { stop };
     }
 
-    return { prep, encode, play };
+    return { prep, encode, play, turn, pool };
 })();
 </script>

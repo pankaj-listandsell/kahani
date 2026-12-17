@@ -1159,69 +1159,10 @@ window.KundliEngine = (function () {
 
     /** Poori video → Blob (MP4 via WebCodecs; warna webm via MediaRecorder). Awaaz server jodta hai. */
     async function encode(it, timing, onProgress) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 720; canvas.height = 1280;
-        const ctx = canvas.getContext('2d', { alpha: false });
-        const total = COVER_LEAD + timing.seconds + 0.9;
-        const n = Math.ceil(total * FPS);
-
-        if (window.VideoEncoder && window.Mp4Muxer) {
-            let cfg = null;
-            for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.42001f']) {
-                const c = { codec, width: 720, height: 1280, bitrate: 5_000_000, framerate: FPS, avc: { format: 'avc' } };
-                try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break; } } catch (e) {}
-            }
-            if (cfg) {
-                const muxer = new Mp4Muxer.Muxer({
-                    target: new Mp4Muxer.ArrayBufferTarget(),
-                    video: { codec: 'avc', width: 720, height: 1280, frameRate: FPS },
-                    fastStart: 'in-memory',
-                });
-                let err = null;
-                const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { err = e; } });
-                enc.configure(cfg);
-                for (let i = 0; i < n; i++) {
-                    if (err) throw err;
-                    prep(ctx, canvas);
-                    videoFrame(ctx, it, timing, i / FPS);
-                    const vf = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-                    enc.encode(vf, { keyFrame: i % (FPS * 2) === 0 });
-                    vf.close();
-                    while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 0));
-                    if (i % 15 === 0) { onProgress && onProgress(Math.round(100 * i / n)); await new Promise(r => setTimeout(r, 0)); }
-                }
-                await enc.flush();
-                enc.close();
-                if (err) throw err;
-                muxer.finalize();
-                onProgress && onProgress(100);
-                return new Blob([muxer.target.buffer], { type: 'video/mp4' });
-            }
-        }
-
-        // Fallback: real-time recording (video jitni lambi utna time lagega)
-        if (!canvas.captureStream || !window.MediaRecorder) throw new Error('Is browser me video nahi ban sakti — Chrome ya Edge use karo.');
-        const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-        const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: mime, videoBitsPerSecond: 5_000_000 });
-        const parts = [];
-        rec.ondataavailable = e => e.data.size && parts.push(e.data);
-        const done = new Promise(r => { rec.onstop = r; });
-        rec.start(1000);
-        const t0 = performance.now();
-        await new Promise(resolve => {
-            const loop = () => {
-                const t = (performance.now() - t0) / 1000;
-                prep(ctx, canvas);
-                videoFrame(ctx, it, timing, Math.min(t, total));
-                onProgress && onProgress(Math.min(99, Math.round(100 * t / total)));
-                if (t >= total) { resolve(); return; }
-                requestAnimationFrame(loop);
-            };
-            loop();
-        });
-        rec.stop();
-        await done;
-        return new Blob(parts, { type: 'video/webm' });
+        return window.ReelEncoder.encode({
+            total: COVER_LEAD + timing.seconds + 0.9, fps: FPS, bitrate: 3_000_000,   // painted chitra — vector se zyada baareeki
+            draw: (ctx, t) => videoFrame(ctx, it, timing, t),
+        }, onProgress);
     }
 
     return Object.assign(api, { COVER_LEAD, drawCoverAt, L, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });

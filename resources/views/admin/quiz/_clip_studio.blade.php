@@ -193,7 +193,7 @@ window.ClipStudio = function (cfg) {
             if (!cfg.voiceOn()) it.voice = null;
             else if (!it.voice || it.voiceSig !== voiceSig(it)) {
                 it._status('🎙 AI awaaz ban rahi hai… (10–40 sec)');
-                const d = await cfg.post(cfg.voiceUrl, { language: cfg.language, kind: cfg.kind, segments: E.speech(it) });
+                const d = await window.ReelEncoder.turn('voice', () => cfg.post(cfg.voiceUrl, { language: cfg.language, kind: cfg.kind, segments: E.speech(it) }));
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
                 it.voiceSig = voiceSig(it);
             }
@@ -213,7 +213,7 @@ window.ClipStudio = function (cfg) {
             cues.whooshes.forEach(t => fd.append('whooshes[]', t.toFixed(3)));
             fd.append('ding', cues.ding.toFixed(3));
             cfg.saveForm(it, fd);
-            const d = await cfg.post(cfg.saveUrl, fd);
+            const d = await window.ReelEncoder.turn('save', () => cfg.post(cfg.saveUrl, fd));
 
             it.videoUrl = d.url;
             it._status('✅ Video save ho gayi — auto-post me shamil');
@@ -232,10 +232,10 @@ window.ClipStudio = function (cfg) {
         // Jin par chetavni hai (aur aapne "jaanch liya" nahi dabaya) ya jo adhoori hain — chhod do
         const todo = pending().filter(it => it.confirmed && cfg.complete(it)), skipped = pending().length - todo.length;
         let ok = 0;
-        for (const [n, it] of todo.entries()) {
+        await window.ReelEncoder.pool(todo, async (it, n) => {
             say(`Video ${n + 1}/${todo.length} ban rahi hai…`);
             try { await makeVideo(it); ok++; } catch (e) { /* card par error dikh raha hai — agli */ }
-        }
+        });
         say(`✅ ${ok}/${todo.length} video ban gayi` + (skipped ? ` · ${skipped} chhodi (chetavni jaanchna baaki / adhoori script)` : ''), skipped ? 9000 : 5000);
         busy = false;
         window.StudioModes.sync();

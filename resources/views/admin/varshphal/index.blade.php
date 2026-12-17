@@ -154,6 +154,7 @@
 @include('admin.partials._canvas_kit')
 @include('admin.partials._reel_deities')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
+@include('admin.partials._reel_encoder')
 @include('admin.varshphal._kundli_engine')
 @include('admin.varshphal._series_engine')
 <script>
@@ -400,14 +401,12 @@
     }
 
     // ---------- Voice → video → save ----------
-    // Ek waqt me ek hi video: kai ek saath banne se server ka ffmpeg memory khatam karke maara jaata tha (signal 9)
-    let videoQueue = Promise.resolve();
+    // Awaaz / encode / save — har kaam ek waqt me ek hi (ReelEncoder.turn): kai ek saath chalne se server ka ffmpeg
+    // memory khatam karke maara jaata tha (signal 9)
     function makeVideo(it) {
         if (it._making) return it._making;
-        it._status('⏳ Line me hai — pichhli video poori hote hi shuru hogi…');
-        const job = videoQueue.then(() => makeVideoNow(it));
-        videoQueue = job.catch(() => {});
-        it._making = job.finally(() => { it._making = null; });
+        it._status('⏳ Line me hai — apni baari aate hi shuru hogi…');
+        it._making = makeVideoNow(it).finally(() => { it._making = null; });
         return it._making;
     }
 
@@ -416,10 +415,12 @@
         const eng = engineOf(it);
         try {
             if (!it.voice) {
-                it._status('🎙 AI awaaz ban rahi hai… (20–60 sec)');
                 const payload = { language: it.lang, segments: segments(it) };
                 if (PERSONA[it.series]) payload.persona = PERSONA[it.series];
-                const d = await post(VOICE_URL, payload);
+                const d = await window.ReelEncoder.turn('voice', () => {
+                    it._status('🎙 AI awaaz ban rahi hai… (20–60 sec)');
+                    return post(VOICE_URL, payload);
+                });
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
             }
             await K.ensureFonts();
@@ -438,7 +439,7 @@
             fd.append('text', segments(it).join('\n\n'));
             fd.append('caption', caption(it));
             fd.append('hashtags', K.str(it.hashtags));
-            const d = await post(SAVE_URL, fd);
+            const d = await window.ReelEncoder.turn('save', () => post(SAVE_URL, fd));
 
             it.videoUrl = d.url;
             it._status('✅ Video save ho gayi — auto-post me shamil');
@@ -455,10 +456,10 @@
         el('makeAllBtn').disabled = true;
         const todo = items.filter(it => !it.videoUrl);
         let ok = 0;
-        for (const [n, it] of todo.entries()) {
+        await window.ReelEncoder.pool(todo, async (it, n) => {
             progress(`Video ${n + 1}/${todo.length}: ${nameOf(it)} (${LANG_LABEL[it.lang]})…`, 100 * n / todo.length);
             try { await makeVideo(it); ok++; } catch (e) { /* card par error dikh raha hai — agli rashi */ }
-        }
+        });
         progress(`✅ ${ok}/${todo.length} video ban gayi`, 100);
         setTimeout(() => progress(null), 4000);
         busy = false;

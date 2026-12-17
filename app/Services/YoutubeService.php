@@ -1236,24 +1236,13 @@ class YoutubeService
                     return;
                 }
 
-                // [0] (Intro), [1] (Special, agar 15 frames), baaki 3-3 rashi -> har section ki awaaz alag & sync me
-                $middle = range(1, $n - 2);
-                $groups = [[0]];
-                if (count($middle) % 3 === 1) {
-                    $groups[] = [array_shift($middle)];
-                }
-                foreach (array_chunk($middle, 3) as $g) {
-                    $groups[] = $g;
-                }
-                $groups[] = [$n - 1]; // outro (like/share) — text hamesha wahi, isliye voice cache se aati hai
-
-                $voice = $this->voiceOverride ?: ($this->setting('tts_voice') ?: null);
+                $groups = $this->weekVoiceGroups($n);
                 $newDurs = $durs;
 
                 try {
                     foreach ($groups as $g) {
                         $gTexts = array_map(fn ($i) => trim((string) ($texts[$i] ?? '')), $g);
-                        $res = $tts->speak(implode("\n\n", $gTexts), $voice, 'rashifal', $lang);
+                        $res = $this->speakWeekTexts($tts, $gTexts, $lang);
                         $wavSec = (float) $res['seconds'];
                         $total = $wavSec + 1.0;
 
@@ -1299,6 +1288,46 @@ class YoutubeService
             'with_voice'  => $voices !== [],
             'voice_error' => $voiceError,
         ];
+    }
+
+    /** @return list<list<int>> [0] (Intro), [1] (Special, agar 15 frames), baaki 3-3 rashi, phir outro — har tukda ek TTS call */
+    protected function weekVoiceGroups(int $n): array
+    {
+        $middle = range(1, $n - 2);
+        $groups = [[0]];
+        if (count($middle) % 3 === 1) {
+            $groups[] = [array_shift($middle)];
+        }
+        foreach (array_chunk($middle, 3) as $g) {
+            $groups[] = $g;
+        }
+        $groups[] = [$n - 1]; // outro (like/share) — text hamesha wahi, isliye voice cache se aati hai
+
+        return $groups;
+    }
+
+    /** @param  list<string>  $texts  ek tukde ke (trim kiye hue) */
+    protected function speakWeekTexts(GeminiTtsService $tts, array $texts, string $lang): array
+    {
+        return $tts->speak(implode("\n\n", $texts), $this->voiceOverride ?: ($this->setting('tts_voice') ?: null), 'rashifal', $lang);
+    }
+
+    /**
+     * Lambi video ki awaaz ka sirf ek tukda bana kar cache me rakho (buildWeekVoicePlan baad me wahi uthata hai) —
+     * browser tukde saath-saath mangwa sakta hai aur fail hua tukda akela dobara.
+     *
+     * @return array{groups: int, parallel: int}
+     */
+    public function prepareWeekVoiceGroup(array $texts, int $group, string $lang, ?int $userId = null): array
+    {
+        $groups = $this->weekVoiceGroups(count($texts));
+        $tts = app(GeminiTtsService::class);
+
+        return \App\Support\GeminiClient::withUser($userId ?? $this->settingsUserId, function () use ($tts, $groups, $group, $texts, $lang) {
+            $this->speakWeekTexts($tts, array_map(fn ($i) => trim((string) $texts[$i]), $groups[$group] ?? throw new \RuntimeException('Awaaz ka tukda galat hai.')), $lang);
+
+            return ['groups' => count($groups), 'parallel' => $tts->provider() === 'edge' ? 2 : 1];
+        });
     }
 
     /** Group WAV ke andar 3 rashiyon ke beech ke pause (silencedetect) par split points dhoondho. */

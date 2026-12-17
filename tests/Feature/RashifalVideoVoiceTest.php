@@ -693,12 +693,18 @@ class RashifalVideoVoiceTest extends TestCase
 
             public function go(string $out): void
             {
-                $this->muxTimeline('in.mp4', $out, 10, [], [], null, 0.3, true);
+                $this->muxTimeline('in.mp4', $out, 10, [], [], null, 0.3);
+            }
+
+            public function goReel(string $out): void
+            {
+                $this->muxReel('in.mp4', 'v.wav', $out, 1.0);
             }
         };
+        $this->actingAs($this->adminUser());
         Storage::fake('public');
         $out = Storage::disk('public')->path('cards/x.mp4');
-        $ready = '  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/bt709/iec61966-2-1, progressive), 720x1280, 1857 kb/s, 30 fps, 30 tbr, 30 tbn (default)';
+        $ready = "  Duration: 00:00:32.70, start: 0.000000, bitrate: 1857 kb/s\n" . '  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/bt709/iec61966-2-1, progressive), 720x1280, 1857 kb/s, 30 fps, 30 tbr, 30 tbn (default)';
         $cases = [
             [$ready, 'copy'],
             [str_replace('h264 (High)', 'vp9 (Profile 0)', $ready), 'libx264'],
@@ -720,6 +726,42 @@ class RashifalVideoVoiceTest extends TestCase
         foreach ($cases as [$info, $codec]) {
             $o->go($out);
             $this->assertSame($codec, $mux[array_search('-c:v', $mux, true) + 1], $info);
+            $o->goReel($out);   // Katha / Varshphal / Salah wala raasta
+            $this->assertSame($codec, $mux[array_search('-c:v', $mux, true) + 1], $info);
+            $this->assertSame($codec === 'libx264', in_array('-shortest', $mux, true));
         }
+    }
+
+    /** 🎙 Lambi video: awaaz tukdon me pehle ban jaati hai, aakhri plan unhi cache wale tukdon se — dobara TTS nahi. */
+    public function test_wide_voice_groups_are_prepared_one_by_one_and_reused_by_plan(): void
+    {
+        Storage::fake('public');
+        config(['services.tts.provider' => 'edge']);
+        $said = [];
+        $this->mock(\App\Services\EdgeTtsService::class, function ($m) use (&$said) {
+            $m->shouldReceive('isAvailable')->andReturn(true);
+            $m->shouldReceive('fetchPcm')->andReturnUsing(function ($text) use (&$said) {
+                $said[] = $text;
+
+                return str_repeat("\0\0", 24000 * 40);   // 40 sec
+            });
+        });
+        Process::fake();
+        $texts = ['Intro', 'Special', ...array_map(fn ($i) => "Rashi {$i} ka hafta", range(1, 12)), 'End'];
+        $req = ['language' => 'gujarati', 'audio' => 'voice_music', 'texts' => $texts];
+        $user = $this->adminUser();
+
+        foreach (range(0, 6) as $k) {
+            $this->actingAs($user)->postJson(route('admin.rashifal.week.voice'), $req + ['group' => $k])
+                ->assertOk()->assertJson(['ok' => true, 'groups' => 7, 'parallel' => 2]);
+        }
+        $this->assertCount(7, $said);
+        $this->assertStringContainsString('Rashi 12 ka hafta', $said[5]);
+        $this->postJson(route('admin.rashifal.week.voice'), $req + ['group' => 7])->assertStatus(422);
+
+        $plan = $this->postJson(route('admin.rashifal.week.voice'), $req)->assertOk()->assertJson(['with_voice' => true]);
+        $this->assertCount(7, $said);   // plan ne kuch naya nahi banaya
+        $this->assertCount(15, $plan->json('durations'));
+        $this->assertCount(7, $plan->json('voices'));
     }
 }

@@ -412,12 +412,17 @@ class RashifalController extends Controller
             'audio'    => ['required', 'in:music,voice_music'],
             'texts'    => ['required', 'array', 'min:3', 'max:20'],
             'texts.*'  => ['required', 'string'],
+            'group'    => ['nullable', 'integer', 'between:0,20'],   // sirf ye tukda banao (cache) — plan baad me
         ]);
         @set_time_limit(300);
 
         try {
             $uid = auth()->id();
             $youtube->forUser($uid)->withAudioMode($data['audio']);
+            if (isset($data['group'])) {
+                return response()->json(['ok' => true]
+                    + $youtube->prepareWeekVoiceGroup(array_values($data['texts']), (int) $data['group'], $data['language'], $uid));
+            }
             $plan = $youtube->buildWeekVoicePlan(
                 array_values($data['texts']),
                 $data['language'],
@@ -826,7 +831,7 @@ class RashifalController extends Controller
             }
             // Awaaz ho to music dheema (aur awaaz ke neeche aur dabta hai); na ho to poori video me saaf, thoda ooncha
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'],
-                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), $voiceAbs ? 0.3 : 0.45, true);
+                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), $voiceAbs ? 0.3 : 0.45);
             $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
                 $mp4,

@@ -227,7 +227,7 @@
             if (el('voiceOn').value !== '1') it.voice = null;
             else if (!it.voice || it.voiceSig !== voiceSig(it)) {
                 it._status('🎙 AI awaaz ban rahi hai… (10–40 sec)');
-                const d = await post(VOICE_URL, { language: it.language, segments: E.speech(it) });
+                const d = await window.ReelEncoder.turn('voice', () => post(VOICE_URL, { language: it.language, segments: E.speech(it) }));
                 it.voice = { audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
                 it.voiceSig = voiceSig(it);
             }
@@ -246,7 +246,7 @@
             fd.append('title', s(it.title) || s(it.scenes[0].lines[0]).replace(/\*/g, ''));
             fd.append('text', it.scenes.filter(x => x.role !== 'cta').map(x => `${s(x.lines[0])} ${s(x.lines[1])}`).join('\n').replace(/\*/g, ''));
             fd.append('caption', s(it.caption));
-            const d = await post(SAVE_URL, fd);
+            const d = await window.ReelEncoder.turn('save', () => post(SAVE_URL, fd));
             it.videoUrl = d.url; it.cardId = d.card;
             it._status('✅ Video save ho gayi — auto-post me shamil');
             renderAll();
@@ -261,10 +261,10 @@
         busy = true; syncAll();
         const todo = pending().filter(it => it.confirmed && complete(it)), skipped = pending().length - todo.length;
         let ok = 0;
-        for (const [n, it] of todo.entries()) {
+        await window.ReelEncoder.pool(todo, async (it, n) => {
             say(`Video ${n + 1}/${todo.length} ban rahi hai…`);
             try { await make(it); ok++; } catch (e) { /* card par error dikh raha hai */ }
-        }
+        });
         busy = false;
         say(`✅ ${ok}/${todo.length} video ban gayi` + (skipped ? ` · ${skipped} chhodi (chetavni / adhoori script)` : ''), 8000);
         syncAll();

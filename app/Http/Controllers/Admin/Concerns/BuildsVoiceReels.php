@@ -144,9 +144,10 @@ trait BuildsVoiceReels
     {
         $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
         $music = ReelMusic::path(auth()->id(), 'ig_reel_music');
+        $ready = $this->reelReadySeconds($videoAbs);   // null = re-encode zaroori
 
         $cmd = [$ffmpeg, '-y', '-i', $videoAbs, '-i', $wavAbs];
-        $filter = '[0:v]scale=720:1280:flags=lanczos,fps=30,format=yuv420p[v];'
+        $filter = ($ready ? '' : '[0:v]scale=720:1280:flags=lanczos,fps=30,format=yuv420p[v];')
             . '[1:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo'
             . ($lead > 0 ? ',adelay=' . ($ms = (int) round($lead * 1000)) . '|' . $ms : '') // cover ke dauraan chup
             . ',apad[sp]';
@@ -160,12 +161,10 @@ trait BuildsVoiceReels
 
         $cmd = array_merge($cmd, [
             '-filter_complex', $filter,
-            '-map', '[v]', '-map', '[a]', '-shortest',
-            // Instagram Reels spec: H.264 High, closed GOP, yuv420p (tv range), AAC 44.1k stereo
-            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
-            '-profile:v', 'high', '-level', '4.0',
-            '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
-            '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
+            '-map', $ready ? '0:v:0' : '[v]', '-map', '[a]',
+            // Copy me -shortest bharose ka nahi (awaaz lambi reh jaati hai) — video ki lambai par kaato
+            ...($ready ? ['-t', number_format($ready, 3, '.', '')] : ['-shortest']),
+            ...$this->reelVideoCodec((bool) $ready),
             '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
             '-movflags', '+faststart',
             $outAbs,
@@ -220,11 +219,11 @@ trait BuildsVoiceReels
      * @param  array  $synth     [['kind' => 'pop'|'whoosh', 'at' => sec, 'freq' => 660], …] — ffmpeg se bane chhote sound
      * @param  string|null  $music  background music (loop) ya null
      */
-    protected function muxTimeline(string $videoAbs, string $outAbs, float $duration, array $tracks, array $synth = [], ?string $music = null, float $musicGain = 0.32, bool $copyVideo = false): void
+    protected function muxTimeline(string $videoAbs, string $outAbs, float $duration, array $tracks, array $synth = [], ?string $music = null, float $musicGain = 0.32): void
     {
         $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
         // Browser ki video pehle se Reels spec me ho to dobara encode nahi — sirf awaaz judti hai (second bhar me)
-        $copyVideo = $copyVideo && $this->isReelReady($videoAbs);
+        $copyVideo = $this->reelReadySeconds($videoAbs) !== null;
         $num = fn (float $n) => number_format($n, 3, '.', '');
         $fmt = 'aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo';
         $dur = $num(max(1.0, $duration));
@@ -293,13 +292,7 @@ trait BuildsVoiceReels
         $cmd = array_merge($cmd, [
             '-filter_complex', implode(';', $filters),
             '-map', $copyVideo ? '0:v:0' : '[v]', '-map', '[a]', '-t', $dur,
-            // Instagram Reels spec: H.264 High, closed GOP, yuv420p (tv range), AAC 44.1k stereo
-            ...($copyVideo ? ['-c:v', 'copy'] : [
-                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
-                '-profile:v', 'high', '-level', '4.0',
-                '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
-                '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
-            ]),
+            ...$this->reelVideoCodec($copyVideo),
             '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
             '-movflags', '+faststart',
             $outAbs,
@@ -312,22 +305,39 @@ trait BuildsVoiceReels
         }
     }
 
-    /** Video H.264, 720×1280, 30 fps, yuv420p (tv range) hai? — tabhi bina re-encode Instagram / Facebook / YouTube par jaa sakti hai. */
-    protected function isReelReady(string $videoAbs): bool
+    /** Instagram Reels spec: H.264 High, closed GOP, yuv420p (tv range) — ya browser ki taiyaar video seedha copy. */
+    protected function reelVideoCodec(bool $copy): array
+    {
+        return $copy ? ['-c:v', 'copy'] : [
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
+            '-profile:v', 'high', '-level', '4.0',
+            '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
+            '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
+        ];
+    }
+
+    /**
+     * Video H.264, 720×1280, 30 fps, yuv420p (tv range) ho to uski lambai (sec) — tabhi bina re-encode
+     * Instagram / Facebook / YouTube par jaa sakti hai; warna null.
+     */
+    protected function reelReadySeconds(string $videoAbs): ?float
     {
         try {
             // Bina output ke ffmpeg sirf jaankari chhapta hai (exit code 1 normal hai)
             $info = \Illuminate\Support\Facades\Process::timeout(30)
                 ->run([config('services.ffmpeg.path', 'ffmpeg'), '-hide_banner', '-i', $videoAbs])->errorOutput();
         } catch (\Throwable) {
-            return false;
+            return null;
         }
 
-        return preg_match('/Stream #0:\d+.*Video: (.+)/', $info, $m) === 1
+        $ok = preg_match('/Stream #0:\d+.*Video: (.+)/', $info, $m) === 1
             && preg_match('/^h264 \((High|Main|Constrained Baseline)\)/', $m[1]) === 1
             && preg_match('/yuv420p(?!\(pc)[(,]/', $m[1]) === 1
             && preg_match('/\b720x1280\b/', $m[1]) === 1
-            && preg_match('/\b30 fps\b/', $m[1]) === 1;
+            && preg_match('/\b30 fps\b/', $m[1]) === 1
+            && preg_match('/Duration: (\d+):(\d+):([\d.]+)/', $info, $d) === 1;
+
+        return $ok ? $d[1] * 3600 + $d[2] * 60 + (float) $d[3] : null;
     }
 
     protected function decodeDataUrl(string $dataUrl): ?array

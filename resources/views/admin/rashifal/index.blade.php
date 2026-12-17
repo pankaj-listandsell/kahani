@@ -2227,6 +2227,22 @@
 
     el('weekFullPreviewBtn')?.addEventListener('click', () => openWeekAnimPreview(0, null, currentWeekPlan));
 
+    /**
+     * Lambi video ki awaaz tukdon me (server cache me rakhta hai): 2 ek saath, "3/7" dikhta hai, aur jo tukda
+     * fail ho sirf wahi dobara. Gemini par ek-ek (uski per-minute limit hai) — server `parallel` batata hai.
+     */
+    async function prepareWideVoices(req, onStep) {
+        const one = async k => {
+            try { return await postJson(WEEK_VOICE_URL, { ...req, group: k }); }
+            catch (e) { await new Promise(r => setTimeout(r, 1500)); return postJson(WEEK_VOICE_URL, { ...req, group: k }); }
+        };
+        const first = await one(0), total = first.groups;
+        let done = 1;
+        const show = () => onStep && onStep(5 + Math.round(4 * done / total), `🎙 Step 1/3: AI Voice-over — ${done}/${total} tukde taiyaar…`);
+        show();
+        await window.ReelEncoder.pool([...Array(total - 1)].map((_, i) => i + 1), async k => { await one(k); done++; show(); }, first.parallel || 1);
+    }
+
     /** Shared 1-saath 16:9 MP4 encoder + saver (Weekly + Daily Full Video dono isi se bante hain). */
     async function encodeAndSaveWideVideo({ mode = 'week', date = '', weekStart: ws = '', weekEnd: we = '', lang = 'gujarati', items: listItems = [], festival = '', devta = null, audioMode = 'voice_music' }, onStep) {
         await K.ensureFonts();
@@ -2242,11 +2258,9 @@
             ? '🎙 Step 1/3: AI Voice-over aur timing tayyar ho rahi hai…'
             : '🎵 Step 1/3: Video timeline tayyar ho rahi hai…');
 
-        const voiceData = await postJson(WEEK_VOICE_URL, {
-            language: lang,
-            audio: audioMode,
-            texts: basePlan.frames.map(f => f.text),
-        });
+        const voiceReq = { language: lang, audio: audioMode, texts: basePlan.frames.map(f => f.text) };
+        if (audioMode !== 'music') await prepareWideVoices(voiceReq, onStep);
+        const voiceData = await postJson(WEEK_VOICE_URL, voiceReq);   // saare tukde cache me — yahan sirf timing
         if (audioMode !== 'music' && (!voiceData.with_voice || !(voiceData.voices || []).length)) {
             throw new Error('🎙 AI Voice tayyar nahi ho paayi' + (voiceData.voice_error ? ': ' + voiceData.voice_error : '') + ' — bina awaaz video save nahi kiya.');
         }
@@ -2586,10 +2600,8 @@
         const voiceOf = item => {
             if (!persona) return Promise.resolve(null);
             if (!voices.has(item)) {
-                voices.set(item, postJson(VOICE_URL, {
-                    language: itemsLang, persona,
-                    segments: V.voiceSegments(item, videoInfo(item)).map(x => x.text),
-                }).then(d => ({ audio: d.audio, seconds: d.seconds, starts: d.starts, lead: VOICE_LEAD }), e => ({ error: e.message })));
+                const payload = { language: itemsLang, persona, segments: V.voiceSegments(item, videoInfo(item)).map(x => x.text) };
+                voices.set(item, R.turn('voice', () => postJson(VOICE_URL, payload)).then(d => ({ audio: d.audio, seconds: d.seconds, starts: d.starts, lead: VOICE_LEAD }), e => ({ error: e.message })));
             }
             return voices.get(item);
         };

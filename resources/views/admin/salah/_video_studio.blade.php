@@ -76,7 +76,7 @@ window.SalahVideoStudio = function ({ kind, voiceUrl, videoUrl, lang, brand }) {
         if (!item._voice || item._voice.sig !== sigOf(v)) {
             step('🎙 AI awaaz ban rahi hai… (20–60 sec)');
             try {
-                const d = await post(voiceUrl, { language: ttsLang(), segments: v.segments });
+                const d = await R.turn('voice', () => post(voiceUrl, { language: ttsLang(), segments: v.segments }));
                 item._voice = { sig: sigOf(v), audio: d.audio, url: d.url, seconds: d.seconds, starts: d.starts };
             } catch (e) {
                 item._voice = null;
@@ -97,24 +97,24 @@ window.SalahVideoStudio = function ({ kind, voiceUrl, videoUrl, lang, brand }) {
             : v.cover(tm));
         if (item._voice) { fd.append('audio', item._voice.audio); fd.append('lead', V.LEAD); }
         fd.append('duration', total.toFixed(2));
-        return post(videoUrl.replace('__ID__', cardId), fd);
+        return R.turn('save', () => post(videoUrl.replace('__ID__', cardId), fd));
     }
 
     /** cardIds: { order: id } — order = items me index + 1. */
     async function makeAll(items, cardIds, onStep) {
         let ok = 0; const fails = [];
-        for (const [i, item] of items.entries()) {
+        await R.pool(items, async (item, i) => {
             const id = cardIds[i + 1];
-            if (!id) { fails.push(i + 1); continue; }
+            if (!id) { fails.push(i + 1); return; }
             try {
-                await makeOne(item, id, text => onStep(`Video ${i + 1}/${items.length}: ${text}`, (i + 0.5) / items.length));
+                await makeOne(item, id, text => onStep(`Video ${i + 1}/${items.length}: ${text}`, (ok + fails.length + 0.5) / items.length));
                 ok++;
             } catch (e) {
                 fails.push(i + 1);
-                onStep(`Video ${i + 1}/${items.length}: ⚠️ ${e.message}`, (i + 1) / items.length);
+                onStep(`Video ${i + 1}/${items.length}: ⚠️ ${e.message}`, (ok + fails.length) / items.length);
             }
-        }
-        return { ok, fails };
+        });
+        return { ok, fails: fails.sort((a, b) => a - b) };
     }
 
     return { mode, attach, cover, makeAll };

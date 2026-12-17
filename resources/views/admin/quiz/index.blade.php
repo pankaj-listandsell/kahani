@@ -476,7 +476,7 @@
                 it._status('🎙 AI awaaz ban rahi hai… (10–40 sec)');
                 // Sawaal (+ option) aur jawab EK hi call me — poori video me ek jaisi awaaz, aur AI ki limit bhi kam kharch
                 const segA = E.speechA(it), segB = withAnswer() ? E.speechB(it) : [];
-                const d = await post(VOICE_URL, { language: LANGUAGE, segments: [...segA, ...segB] });
+                const d = await window.ReelEncoder.turn('voice', () => post(VOICE_URL, { language: LANGUAGE, segments: [...segA, ...segB] }));
                 it.voice = splitVoice(d, segA.length);
                 it.voiceSig = voiceSig(it);
             }
@@ -509,7 +509,7 @@
             cues.pops.forEach(t => fd.append('pops[]', t.toFixed(3)));
             cues.whooshes.forEach(t => fd.append('whooshes[]', t.toFixed(3)));
             fd.append('ding', cues.ding.toFixed(3));
-            const d = await post(SAVE_URL, fd);
+            const d = await window.ReelEncoder.turn('save', () => post(SAVE_URL, fd));
 
             it.videoUrl = d.url;
             it._status('✅ Video save ho gayi — auto-post me shamil');
@@ -530,10 +530,10 @@
         // Jinke jawab par shak hai (aur aapne "dekh liya" nahi dabaya) ya jo adhoore hain — chhod do
         const todo = pending.filter(it => it.confirmed && complete(it)), skipped = pending.length - todo.length;
         let ok = 0;
-        for (const [n, it] of todo.entries()) {
+        await window.ReelEncoder.pool(todo, async (it, n) => {
             progress(`Video ${n + 1}/${todo.length}: ${it.subject_label}…`, 100 * n / Math.max(1, todo.length));
             try { await makeVideo(it); ok++; } catch (e) { /* card par error dikh raha hai — agli */ }
-        }
+        });
         progress(`✅ ${ok}/${todo.length} video ban gayi` + (skipped ? ` · ${skipped} chhodi (jawab jaanchna baaki / adhoora sawaal)` : ''), 100);
         setTimeout(() => progress(null), skipped ? 9000 : 4000);
         busy = false;
