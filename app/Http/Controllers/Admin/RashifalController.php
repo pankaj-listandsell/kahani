@@ -826,7 +826,7 @@ class RashifalController extends Controller
             }
             // Awaaz ho to music dheema (aur awaaz ke neeche aur dabta hai); na ho to poori video me saaf, thoda ooncha
             $this->muxTimeline($request->file('video')->getRealPath(), $disk->path($mp4), (float) $data['duration'],
-                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), $voiceAbs ? 0.3 : 0.45);
+                $tracks, $synth, ReelMusic::path($userId, 'ig_reel_music'), $voiceAbs ? 0.3 : 0.45, true);
             $coverProvider = app(\App\Services\ImageService::class)->saveVideoFrameCover(
                 $jpg,
                 $mp4,

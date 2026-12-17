@@ -684,4 +684,42 @@ class RashifalVideoVoiceTest extends TestCase
         $this->post($url)->assertSessionHas('success');
         $this->assertSame(['posted', 'NEW'], [$first()->yt_status, $first()->yt_video_id]);
     }
+
+    /** ⚡ Browser ki video Reels spec me ho to server sirf awaaz jodta hai (copy); warna pehle jaisa re-encode. */
+    public function test_card_video_is_not_reencoded_when_browser_mp4_is_already_reel_ready(): void
+    {
+        $o = new class {
+            use \App\Http\Controllers\Admin\Concerns\BuildsVoiceReels;
+
+            public function go(string $out): void
+            {
+                $this->muxTimeline('in.mp4', $out, 10, [], [], null, 0.3, true);
+            }
+        };
+        Storage::fake('public');
+        $out = Storage::disk('public')->path('cards/x.mp4');
+        $ready = '  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/bt709/iec61966-2-1, progressive), 720x1280, 1857 kb/s, 30 fps, 30 tbr, 30 tbn (default)';
+        $cases = [
+            [$ready, 'copy'],
+            [str_replace('h264 (High)', 'vp9 (Profile 0)', $ready), 'libx264'],
+            [str_replace('720x1280', '1080x1920', $ready), 'libx264'],
+            [str_replace('yuv420p(tv', 'yuv420p(pc', $ready), 'libx264'],
+            ['', 'libx264'],
+        ];
+        $info = '';
+        $mux = [];
+        Process::fake(function ($p) use (&$info, &$mux, $out) {
+            if (end($p->command) !== $out) {
+                return Process::result('', $info, 1);
+            }
+            $mux = $p->command;
+            file_put_contents($out, str_repeat('M', 12000));
+
+            return Process::result();
+        });
+        foreach ($cases as [$info, $codec]) {
+            $o->go($out);
+            $this->assertSame($codec, $mux[array_search('-c:v', $mux, true) + 1], $info);
+        }
+    }
 }

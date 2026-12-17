@@ -2571,6 +2571,8 @@
         };
     }
 
+    const VIDEO_BITRATE = 1_200_000;   // server ab dobara encode nahi karta — isi size me upload + save hoti hai
+
     /** Save ho chuke 12 cards ki animated video: browser me encode → server music jod kar card ko MP4 bana deta hai. */
     async function makeVideos(cardIds, onStep, mode = videoMode()) {
         const V = window.RashifalVideo, R = window.ReelEncoder, off = document.createElement('canvas');
@@ -2592,13 +2594,31 @@
             return voices.get(item);
         };
         const todo = items.filter(item => cardIds[item._idx + 1]);
+        // 💾 Save peeche chalta hai: ek video upload ho rahi hoti hai tab tak agli banna shuru (ek waqt me max 2 upload)
+        const saving = new Set();
+        const saveVideo = async (id, name, fd) => {
+            while (saving.size >= 2) await Promise.race(saving);
+            const job = (async () => {
+                try {
+                    const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
+                    let d;
+                    try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
+                    if (!d.ok) throw new Error(K.saveError(d));
+                    ok++;
+                } catch (e) {
+                    failed.push(name + ': ' + e.message);   // ye rashi card (image) ki tarah hi post hogi
+                }
+            })();
+            saving.add(job);
+            job.finally(() => saving.delete(job));
+        };
         for (const [n, item] of todo.entries()) {
             const id = cardIds[item._idx + 1];
             const name = tr().names[item._idx];
             try {
                 if (mode === 'card') {
                     drawRashi(off, item);   // video + cover = wahi rashi card
-                    const blob = await R.encode(cardClip(off, secs),
+                    const blob = await R.encode({ ...cardClip(off, secs), bitrate: VIDEO_BITRATE },
                         pct => onStep(`🖼 Card video ${n + 1}/${todo.length} — ${name}… ${pct}%`, (n + pct / 100) / todo.length));
                     const fd = new FormData();
                     fd.append('video', blob, 'rashi.' + (blob.type.includes('webm') ? 'webm' : 'mp4'));
@@ -2606,19 +2626,16 @@
                     fd.append('duration', secs.toFixed(3));
                     fd.append('ding', '0.300');
                     onStep(`💾 Card video ${n + 1}/${todo.length} — ${name}: save…`, (n + 1) / todo.length);
-                    const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
-                    let d;
-                    try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
-                    if (!d.ok) throw new Error(K.saveError(d));
-                    ok++;
+                    await saveVideo(id, name, fd);
                     continue;
                 }
                 if (persona) onStep(`🎙 Awaaz ${n + 1}/${todo.length} — ${name}…`, n / todo.length);
-                if (todo[n + 1]) voiceOf(todo[n + 1]);
+                voiceOf(item);
+                todo.slice(n + 1, n + 3).forEach(voiceOf);   // agli 2 ki awaaz pehle se
                 let voice = await voiceOf(item);
                 if (voice && voice.error) { noVoice.push(name + ': ' + voice.error); voice = null; }   // bina awaaz — pehle jaisi video
                 const info = videoInfo(item), tl = V.timeline(item, info, voice), cues = V.cues(tl);
-                const blob = await R.encode({ total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t) },
+                const blob = await R.encode({ total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t), bitrate: VIDEO_BITRATE },
                     pct => onStep(`🎬 Video ${n + 1}/${todo.length} — ${name}… ${pct}%`, (n + pct / 100) / todo.length));
                 drawRashi(off, item);   // cover = wahi rashi card
                 const fd = new FormData();
@@ -2630,15 +2647,13 @@
                 fd.append('ding', cues.ding.toFixed(3));
                 if (voice) { fd.append('audio', voice.audio); fd.append('voice_at', voice.lead.toFixed(3)); }
                 onStep(`💾 Video ${n + 1}/${todo.length} — ${name}: ${voice ? 'awaaz + ' : ''}sound jod kar save…`, (n + 1) / todo.length);
-                const r = await fetch(VIDEO_URL.replace('__ID__', id), { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
-                let d;
-                try { d = await r.json(); } catch (e) { throw new Error('Server error (HTTP ' + r.status + ')'); }
-                if (!d.ok) throw new Error(K.saveError(d));
-                ok++;
+                await saveVideo(id, name, fd);
             } catch (e) {
                 failed.push(name + ': ' + e.message);   // ye rashi card (image) ki tarah hi post hogi
             }
         }
+        if (saving.size) onStep('💾 Aakhri video save ho rahi hain…', 1);
+        await Promise.all(saving);
         return { ok, failed, noVoice };
     }
 

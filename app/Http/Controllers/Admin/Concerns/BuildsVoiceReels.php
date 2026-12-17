@@ -220,9 +220,11 @@ trait BuildsVoiceReels
      * @param  array  $synth     [['kind' => 'pop'|'whoosh', 'at' => sec, 'freq' => 660], …] — ffmpeg se bane chhote sound
      * @param  string|null  $music  background music (loop) ya null
      */
-    protected function muxTimeline(string $videoAbs, string $outAbs, float $duration, array $tracks, array $synth = [], ?string $music = null, float $musicGain = 0.32): void
+    protected function muxTimeline(string $videoAbs, string $outAbs, float $duration, array $tracks, array $synth = [], ?string $music = null, float $musicGain = 0.32, bool $copyVideo = false): void
     {
         $ffmpeg = config('services.ffmpeg.path', 'ffmpeg');
+        // Browser ki video pehle se Reels spec me ho to dobara encode nahi — sirf awaaz judti hai (second bhar me)
+        $copyVideo = $copyVideo && $this->isReelReady($videoAbs);
         $num = fn (float $n) => number_format($n, 3, '.', '');
         $fmt = 'aresample=44100,aformat=sample_rates=44100:channel_layouts=stereo';
         $dur = $num(max(1.0, $duration));
@@ -230,7 +232,10 @@ trait BuildsVoiceReels
         $silence = "anullsrc=channel_layout=stereo:sample_rate=44100,atrim=duration={$dur}";
 
         $cmd = [$ffmpeg, '-y', '-i', $videoAbs];
-        $filters = ['[0:v]scale=720:1280:flags=lanczos,fps=30,format=yuv420p[v]', "{$silence}[base]"];
+        $filters = ["{$silence}[base]"];
+        if (! $copyVideo) {
+            array_unshift($filters, '[0:v]scale=720:1280:flags=lanczos,fps=30,format=yuv420p[v]');
+        }
         $voice = [];            // awaaz ki bus (music isi se dabta hai)
         $mix = ['[base]'];      // baaki sab
         $idx = 1;
@@ -287,12 +292,14 @@ trait BuildsVoiceReels
 
         $cmd = array_merge($cmd, [
             '-filter_complex', implode(';', $filters),
-            '-map', '[v]', '-map', '[a]', '-t', $dur,
+            '-map', $copyVideo ? '0:v:0' : '[v]', '-map', '[a]', '-t', $dur,
             // Instagram Reels spec: H.264 High, closed GOP, yuv420p (tv range), AAC 44.1k stereo
-            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
-            '-profile:v', 'high', '-level', '4.0',
-            '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
-            '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
+            ...($copyVideo ? ['-c:v', 'copy'] : [
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-threads', '2',
+                '-profile:v', 'high', '-level', '4.0',
+                '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', '30',
+                '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-flags', '+cgop',
+            ]),
             '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
             '-movflags', '+faststart',
             $outAbs,
@@ -303,6 +310,24 @@ trait BuildsVoiceReels
         if (! $res->successful() || ! is_file($outAbs) || filesize($outAbs) < 10000) {
             throw new \RuntimeException('Video jodne me dikkat (ffmpeg): ' . mb_substr(trim($res->errorOutput()), -400));
         }
+    }
+
+    /** Video H.264, 720×1280, 30 fps, yuv420p (tv range) hai? — tabhi bina re-encode Instagram / Facebook / YouTube par jaa sakti hai. */
+    protected function isReelReady(string $videoAbs): bool
+    {
+        try {
+            // Bina output ke ffmpeg sirf jaankari chhapta hai (exit code 1 normal hai)
+            $info = \Illuminate\Support\Facades\Process::timeout(30)
+                ->run([config('services.ffmpeg.path', 'ffmpeg'), '-hide_banner', '-i', $videoAbs])->errorOutput();
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return preg_match('/Stream #0:\d+.*Video: (.+)/', $info, $m) === 1
+            && preg_match('/^h264 \((High|Main|Constrained Baseline)\)/', $m[1]) === 1
+            && preg_match('/yuv420p(?!\(pc)[(,]/', $m[1]) === 1
+            && preg_match('/\b720x1280\b/', $m[1]) === 1
+            && preg_match('/\b30 fps\b/', $m[1]) === 1;
     }
 
     protected function decodeDataUrl(string $dataUrl): ?array
