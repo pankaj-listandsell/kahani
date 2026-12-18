@@ -91,7 +91,7 @@ window.ExplainerEngine = (function () {
         if (!prop || prop === 'none') return;
         ctx.save();
         ctx.translate(cx, cy);
-        glow(0, 0, 170, '255,205,95', 0.32);
+        glow(ctx, 0, 0, 170, '255,205,95', 0.32);
 
         if (prop === 'moon_no') {
             ctx.fillStyle = '#e2e8f0';
@@ -170,11 +170,13 @@ window.ExplainerEngine = (function () {
         ctx.restore();
     }
 
-    function drawAlertBadge(ctx, alert, cx, cy, t) {
+    // onDeity = bhagwan ke upar kabhi cross nahi — tab chhota 🚫 badge side me
+    function drawAlertBadge(ctx, alert, cx, cy, t, onDeity = false) {
         if (alert === 'forbidden') {
-            ctx.save(); ctx.translate(cx, cy);
-            const p = 1 + 0.05 * Math.sin(t * 5);
+            ctx.save(); ctx.translate(onDeity ? cx + 205 : cx, onDeity ? cy - 185 : cy);
+            const p = (onDeity ? 0.42 : 1) * (1 + 0.05 * Math.sin(t * 5));
             ctx.scale(p, p);
+            if (onDeity) { ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.arc(0, 0, 125, 0, TAU); ctx.fill(); }
             ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 14;
             ctx.beginPath(); ctx.arc(0, 0, 118, 0, TAU); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(-72, -72); ctx.lineTo(72, 72); ctx.stroke();
@@ -240,7 +242,7 @@ window.ExplainerEngine = (function () {
             else { lw += (lines[lines.length - 1].length ? space : 0) + ww; lines[lines.length - 1].push(i); }
         });
 
-        const yTop = 1565 - ((lines.length - 1) * 66) / 2;
+        const yTop = 1385 - ((lines.length - 1) * 66) / 2;
         ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         lines.forEach((ln, li) => {
             const lineW = ln.reduce((a, i, k) => a + ctx.measureText(words[i]).width + (k ? space : 0), 0);
@@ -264,20 +266,25 @@ window.ExplainerEngine = (function () {
         ctx.restore();
     }
 
-    function drawHeader(ctx, label) {
+    const NOTE = {
+        hindi: '* पौराणिक एवं पारंपरिक मान्यताओं पर आधारित',
+        gujarati: '* પૌરાણિક અને પરંપરાગત માન્યતાઓ પર આધારિત',
+    };
+
+    function drawHeader(ctx, label, lang) {
         ctx.save();
         ctx.fillStyle = 'rgba(18,12,38,0.78)';
         ctx.strokeStyle = 'rgba(246,196,83,0.7)'; ctx.lineWidth = 3;
         const txt = label || '✦ सनातन कथा · विशेष ✦';
         ctx.font = `800 30px ${FONT}`;
         const pw = ctx.measureText(txt).width + 64;
-        ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, 110, pw, 60, 30); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, 176, pw, 60, 30); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ffe7a6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(txt, W / 2, 141);
+        ctx.fillText(txt, W / 2, 207);
 
-        ctx.font = `600 22px ${FONT}`;
-        ctx.fillStyle = 'rgba(255,244,214,0.5)';
-        ctx.fillText('* पौराणिक एवं पारंपरिक मान्यताओं पर आधारित', W / 2, 1770);
+        ctx.font = `600 20px ${FONT}`;
+        ctx.fillStyle = 'rgba(255,244,214,0.55)';
+        ctx.fillText(NOTE[lang] || NOTE.hindi, W / 2, 1468);
         ctx.restore();
     }
 
@@ -291,11 +298,11 @@ window.ExplainerEngine = (function () {
             const cuts = voice.starts.map((s, i) => (i === 0 ? 0 : LEAD + s - 0.12));
             return { total: LEAD + voice.seconds + 0.9, cuts, voiceAt: LEAD };
         }
+        // cuts[i] = video ka samay (LEAD ke saath) — awaaz wale timeline jaisa hi
         const cuts = [0];
-        for (let i = 0; i < n - 1; i++) {
-            cuts.push(cuts[i] + Math.max(4.4, (segs[i]?.length || 30) / 14 + 0.8));
-        }
-        return { total: cuts[n - 1] + Math.max(4.5, (segs[n - 1]?.length || 30) / 14 + 1.0), cuts, voiceAt: LEAD };
+        let at = LEAD;
+        for (let i = 0; i < n - 1; i++) { at += Math.max(4.4, (segs[i]?.length || 30) / 14 + 0.8); cuts.push(at); }
+        return { total: at + Math.max(4.5, (segs[n - 1]?.length || 30) / 14 + 1.0), cuts, voiceAt: LEAD };
     }
 
     function drawCoverFrame(ctx, it) {
@@ -323,7 +330,7 @@ window.ExplainerEngine = (function () {
         ctx.fillText(it.cover_cta || 'पूरी कथा और सरल उपाय देखें 👇', W / 2, 1392);
         ctx.restore();
 
-        drawHeader(ctx, it.header_label);
+        drawHeader(ctx, it.header_label, it.language);
     }
 
     function frame(ctx, it, tl, t) {
@@ -354,13 +361,13 @@ window.ExplainerEngine = (function () {
         if (b.badge) {
             const pop = easeBack(local / 0.35);
             ctx.save();
-            ctx.translate(W / 2, 248); ctx.scale(pop, pop); ctx.translate(-W / 2, -248);
+            ctx.translate(W / 2, 300); ctx.scale(pop, pop); ctx.translate(-W / 2, -300);
             ctx.font = `800 32px ${FONT}`;
             const pw = ctx.measureText(b.badge).width + 72;
             ctx.fillStyle = 'rgba(136,24,42,0.9)'; ctx.strokeStyle = '#ffd56b'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, 214, pw, 68, 34); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, 266, pw, 68, 34); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#fff2c9'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(b.badge, W / 2, 249);
+            ctx.fillText(b.badge, W / 2, 301);
             ctx.restore();
         }
 
@@ -377,7 +384,7 @@ window.ExplainerEngine = (function () {
         } else if (hasDeity) {
             drawMandala(ctx, W / 2, cyHero, 250, t, `rgba(${rgb},0.3)`);
             window.ReelDeities.draw(ctx, b.deity, W / 2, cyHero + 275, 540, { t, aura: true, float: true, alpha: easeOut(local / 0.4) });
-            drawAlertBadge(ctx, b.alert, W / 2, cyHero, t);
+            drawAlertBadge(ctx, b.alert, W / 2, cyHero, t, true);
         } else {
             drawMandala(ctx, W / 2, cyHero, 235, t, `rgba(${rgb},0.3)`);
             drawProp(ctx, hasProp ? b.prop : 'lotus', W / 2, cyHero + Math.sin(t * 2) * 10, t);
@@ -388,24 +395,24 @@ window.ExplainerEngine = (function () {
         if (b.shloka) {
             const p = easeBack((local - 0.25) / 0.4);
             ctx.save();
-            ctx.translate(W / 2, 1210); ctx.scale(p, p); ctx.translate(-W / 2, -1210);
+            ctx.translate(W / 2, 1180); ctx.scale(p, p); ctx.translate(-W / 2, -1180);
             ctx.fillStyle = 'rgba(20,12,44,0.92)'; ctx.strokeStyle = '#ffd56b'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.roundRect(100, 1140, 880, 140, 26); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(100, 1110, 880, 140, 26); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#fde68a'; ctx.font = `800 32px ${FONT}`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(b.shloka, W / 2, 1190);
+            ctx.fillText(b.shloka, W / 2, 1160, 840);
             if (b.ref) {
                 ctx.fillStyle = '#cbd5e1'; ctx.font = `700 26px ${FONT}`;
-                ctx.fillText('📜 ' + b.ref, W / 2, 1245);
+                ctx.fillText('📜 ' + b.ref, W / 2, 1215, 840);
             }
             ctx.restore();
         } else {
-            drawHighlightedLine(ctx, b.line1, 1185, 48, 900, accent);
-            drawHighlightedLine(ctx, b.line2, 1255, 42, 880, '#e2e8f0');
+            drawHighlightedLine(ctx, b.line1, 1150, 48, 900, accent);
+            drawHighlightedLine(ctx, b.line2, 1218, 42, 880, '#e2e8f0');
         }
 
         drawSubtitles(ctx, b.say, local, dur);
-        drawHeader(ctx, it.header_label);
+        drawHeader(ctx, it.header_label, it.language);
     }
 
     function coverDataUrl(it) {
@@ -419,7 +426,10 @@ window.ExplainerEngine = (function () {
 
     function preloadDeities(it) {
         const keys = [...new Set((it.beats || []).map(b => b.deity).filter(d => d && d !== 'none'))];
-        return window.ReelDeities ? window.ReelDeities.load(keys) : Promise.resolve();
+        return Promise.all([
+            window.ReelDeities ? window.ReelDeities.load(keys) : null,
+            window.CanvasKit ? window.CanvasKit.ensureFonts() : null,
+        ]);
     }
 
     return { LEAD, speech, timeline, frame, coverDataUrl, preloadDeities };

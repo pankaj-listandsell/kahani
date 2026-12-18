@@ -24,7 +24,7 @@ class YoutubeAutoPost extends Command
     protected $description = 'Har user ke YouTube channel par next pending card/part ko Short bana ke auto-upload karo (unke time windows me)';
 
     /** "Sirf Rashifal/Varshphal" ON ho to card-pool me sirf ye types (rashifal/short/week/panchang alag raste se aate hain). */
-    private const ASTRO_TYPES = ['varshphal'];
+    private const ASTRO_TYPES = ['varshphal', 'vastu'];
 
     public function handle(YoutubeService $youtube): int
     {

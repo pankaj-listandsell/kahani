@@ -43,9 +43,8 @@ return [
         'font' => env('FFMPEG_FONT'),
     ],
 
-    // 🎨 Vector Video Studio — Remotion project (video-studio/) aur Node.js
+    // Node.js binary (Edge TTS ke liye) — env VIDEO_STUDIO_NODE purane naam se hi
     'video_studio' => [
-        'path' => env('VIDEO_STUDIO_PATH', base_path('video-studio')),
         'node' => env('VIDEO_STUDIO_NODE', 'node'),
     ],
 

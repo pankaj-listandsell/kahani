@@ -1430,6 +1430,10 @@ window.ToonEngine = (function () {
         STYLES.ai_scene = window.ToonAiSceneFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,
             effect, mandala, GOLD, imgReady, background });
     }
+    // 🏠 Vastu Video — apna alag look (6 theme), compass, sahi/galat stamp — alag file (vastu/_vastu), sirf Vastu page par
+    if (window.ToonVastuFactory) {
+        STYLES.vastu = window.ToonVastuFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, imgReady, subtitles, num });
+    }
     // 📖 Storybook Animation (@granthvani style — clean upper captions, paper grain, ambient leaves/fireflies)
     if (window.ToonStorybookFactory) {
         STYLES.storybook = window.ToonStorybookFactory({ K, W, H, Y, clamp, lerp, easeOut, easeInOut, easeBack, rgba, glowDisc, pill, textBox, card, theme,

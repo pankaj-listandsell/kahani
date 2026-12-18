@@ -28,60 +28,46 @@
     <div id="builderBox" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-                <h2 class="font-bold text-slate-800 text-base">✨ AI Viral Explainer Reel Builder</h2>
-                <p class="text-xs text-slate-500">Koi bhi Sanatan / Jyotish vishay likhein → AI beat-by-beat script, 2D animated canvas + Hindi awaaz + Cover JPG seedha Vault me banegi.</p>
+                <h2 class="font-bold text-slate-800 text-base">✨ AI Viral Explainer & YouTube → Vector Pandit Studio</h2>
+                <p class="text-xs text-slate-500">Kisi bhi language ka YouTube video link daalo → wahi content, wahi points chuni hui bhasha me — AI awaaz + 2D Vector Pandit / Deity video seedha Vault me banegi.</p>
             </div>
             <span id="exStatus" class="hidden text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
         </div>
 
-        <div class="flex flex-wrap gap-2 text-xs">
-            @foreach ([
-                'शिवलिंग पर भूलकर भी न चढ़ाएं ये 5 चीज़ें + सही विकल्प',
-                'विनायक चतुर्थी पर चाँद क्यों नहीं देखना चाहिए और 3 शुभ उपाय',
-                '12 राशियाँ, उनके स्वामी ग्रह, शुभ दिन और आराध्य भगवान',
-                'एकादशी व्रत के 5 अचूक नियम और पारण विधि',
-                '12 ज्योतिर्लिंगों के पावन नाम, स्थान और महिमा',
-            ] as $preset)
-                <button type="button" class="ex-preset px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
-                        data-topic="{{ $preset }}">{{ Str::limit($preset, 46) }}</button>
-            @endforeach
-        </div>
 
         <div class="grid sm:grid-cols-12 gap-3 text-xs items-end">
-            <div class="sm:col-span-5">
-                <label class="block font-bold text-slate-700 mb-1">📌 Topic / Vishay *</label>
-                <input id="exTopic" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="jaise: Pradosh Vrat me Shiv ji ko kya arpit karein...">
+            <div class="sm:col-span-12">
+                <label class="block font-bold text-slate-700 mb-1">🔗 YouTube Link <span class="font-normal text-slate-500">(kisi bhi language ka video / Short)</span></label>
+                <input id="exYoutubeUrl" type="url" class="w-full rounded-lg border border-indigo-300 bg-indigo-50/40 px-3 py-2 text-sm" placeholder="https://www.youtube.com/shorts/...">
             </div>
-            <div class="sm:col-span-2">
-                <label class="block font-bold text-slate-700 mb-1">🌐 Bhasha</label>
+            <div class="sm:col-span-4">
+                <label class="block font-bold text-slate-700 mb-1">🎭 Presenter</label>
+                <select id="exPresenter" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-semibold">
+                    <option value="pandit">🙏 2D Vector Pandit (Lip-Sync)</option>
+                    <option value="deity">✨ Deity / Katha Visuals</option>
+                </select>
+            </div>
+            <div class="sm:col-span-4">
+                <label class="block font-bold text-slate-700 mb-1">🌐 Output Bhasha</label>
                 <select id="exLang" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
-                    <option value="hindi">हिंदी (Hindi)</option>
                     <option value="gujarati">ગુજરાતી (Gujarati)</option>
+                    <option value="hindi" selected>हिंदी (Hindi)</option>
                 </select>
             </div>
-            <div class="sm:col-span-2">
-                <label class="block font-bold text-slate-700 mb-1">🎨 Theme</label>
-                <select id="exPalette" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
-                    <option value="royal">Royal Indigo</option>
-                    <option value="crimson">Temple Crimson</option>
-                    <option value="emerald">Emerald Vrat</option>
-                    <option value="kailash">Midnight Kailash</option>
-                    <option value="amber">Vedic Amber</option>
-                </select>
-            </div>
-            <div class="sm:col-span-1">
-                <label class="block font-bold text-slate-700 mb-1">🎞 Beats</label>
-                <select id="exBeats" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
-                    <option value="5">5</option>
-                    <option value="7" selected>7</option>
-                    <option value="9">9</option>
-                    <option value="10">10</option>
-                </select>
-            </div>
-            <div class="sm:col-span-2">
-                <button id="exGenBtn" type="button" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-4 py-2 rounded-lg text-sm shadow">
+            <div class="sm:col-span-4">
+                <button id="exGenBtn" type="button" class="w-full bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 disabled:cursor-wait text-white font-bold px-4 py-2 rounded-lg text-sm shadow transition">
                     ✨ Script Banao
                 </button>
+            </div>
+        </div>
+
+        <div id="exProgWrap" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold text-indigo-900">
+                <span id="exProgLabel">⏳ Tayyar ho raha hai...</span>
+                <span id="exProgPct">0%</span>
+            </div>
+            <div class="w-full bg-white rounded-full h-2.5 overflow-hidden border border-indigo-200">
+                <div id="exProgBar" class="h-full bg-gradient-to-r from-indigo-600 via-purple-600 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
             </div>
         </div>
 
@@ -102,8 +88,8 @@
                     </label>
                     <label class="block font-semibold text-slate-600">🔊 Audio
                         <select id="exVoiceOn" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs">
-                            <option value="1" selected>AI Awaaz + BGM</option>
-                            <option value="0">Music Only</option>
+                            <option value="1" selected>🎙 AI Awaaz</option>
+                            <option value="0">🔇 Bina awaaz</option>
                         </select>
                     </label>
                 </div>
@@ -282,10 +268,12 @@
 </div>
 
 @push('scripts')
+@include('admin.partials._canvas_kit')
 @include('admin.partials._reel_deities')
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')
 @include('admin.custom_reels._explainer_engine')
+@include('admin.custom_reels._pandit_engine')
 <script>
 document.querySelectorAll('.copy-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -314,7 +302,10 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
     const DEITIES = @json(\App\Services\ExplainerReelAiService::DEITIES);
     const PROPS = @json(\App\Services\ExplainerReelAiService::PROPS);
     const el = id => document.getElementById(id);
-    const E = window.ExplainerEngine, R = window.ReelEncoder;
+    const R = window.ReelEncoder;
+    const activeEngine = () => ((cur?.presenter || el('exPresenter')?.value) === 'pandit' && window.PanditEngine)
+        ? window.PanditEngine
+        : window.ExplainerEngine;
     let cur = null, voiceCache = null, player = null;
 
     const status = (msg, err = false) => {
@@ -326,13 +317,29 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             : 'text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200';
     };
 
+    const setProg = (pct, label) => {
+        const wrap = el('exProgWrap');
+        if (!wrap) return;
+        if (pct === null) { wrap.classList.add('hidden'); return; }
+        wrap.classList.remove('hidden');
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        el('exProgBar').style.width = clamped + '%';
+        el('exProgPct').textContent = clamped + '%';
+        if (label) el('exProgLabel').textContent = label;
+    };
+
     const redrawCover = async () => {
         if (!cur) return;
-        await E.preloadDeities(cur);
+        const eng = activeEngine();
+        await eng.preloadDeities(cur);
         const cv = el('exCanvas'), c = cv.getContext('2d');
         const img = new Image();
-        img.onload = () => { c.clearRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height); };
-        img.src = E.coverDataUrl(cur);
+        img.onload = () => {
+            if (player) return;   // preview chal raha ho to cover upar mat chadhao
+            c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+            c.clearRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+        };
+        img.src = eng.coverDataUrl(cur);
     };
 
     const renderBeatsEditor = () => {
@@ -341,8 +348,11 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
         (cur.beats || []).forEach((b, idx) => {
             const d = document.createElement('div');
             d.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5';
-            d.innerHTML = `<div class="flex items-center justify-between gap-2 font-bold text-slate-700"><span>Beat ${idx + 1}</span>
-                <div class="flex gap-1.5">
+            d.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-700"><span>Beat ${idx + 1}</span>
+                <div class="flex flex-wrap gap-1.5">
+                    <select class="b-gesture rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
+                        <option value="explain">🤲 Explain</option><option value="warn">☝️ Warning</option><option value="namaste">🙏 Namaste</option>
+                    </select>
                     <select class="b-deity rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white"></select>
                     <select class="b-prop rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white"></select>
                     <select class="b-alert rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
@@ -357,6 +367,11 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
                 <textarea rows="2" class="b-say w-full rounded border border-slate-300 px-2 py-1 text-[11px]" placeholder="Voiceover narration"></textarea>`;
             DEITIES.forEach(k => d.querySelector('.b-deity').add(new Option('Deity: ' + k, k)));
             PROPS.forEach(k => d.querySelector('.b-prop').add(new Option('Prop: ' + k, k)));
+            const isPandit = (cur.presenter || el('exPresenter').value) === 'pandit';
+            d.querySelector('.b-gesture').classList.toggle('hidden', !isPandit);
+            d.querySelector('.b-deity').classList.toggle('hidden', isPandit);
+            d.querySelector('.b-prop').classList.toggle('hidden', isPandit);
+            d.querySelector('.b-gesture').value = b.gesture || 'explain';
             d.querySelector('.b-deity').value = b.deity || 'none';
             d.querySelector('.b-prop').value = b.prop || 'lotus';
             d.querySelector('.b-alert').value = b.alert || 'none';
@@ -366,6 +381,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             d.querySelector('.b-say').value = b.say || '';
 
             const sync = () => {
+                b.gesture = d.querySelector('.b-gesture').value;
                 b.deity = d.querySelector('.b-deity').value;
                 b.prop = d.querySelector('.b-prop').value;
                 b.alert = d.querySelector('.b-alert').value;
@@ -381,30 +397,47 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
         });
     };
 
-    document.querySelectorAll('.ex-preset').forEach(btn => {
-        btn.addEventListener('click', () => { el('exTopic').value = btn.dataset.topic; });
-    });
 
-    el('exPalette').addEventListener('change', () => { if (cur) { cur.palette = el('exPalette').value; redrawCover(); } });
+    el('exPresenter').addEventListener('change', () => {
+        if (cur) { cur.presenter = el('exPresenter').value; voiceCache = null; renderBeatsEditor(); redrawCover(); }
+    });
+    el('exPersona').addEventListener('change', () => { voiceCache = null; });
     el('exTitle').addEventListener('input', () => { if (cur) cur.title = el('exTitle').value; });
     el('exCoverTitle').addEventListener('input', () => { if (cur) { cur.cover_title = el('exCoverTitle').value; redrawCover(); } });
     el('exCaption').addEventListener('input', () => { if (cur) cur.caption = el('exCaption').value; });
     el('exHashtags').addEventListener('input', () => { if (cur) cur.hashtags = el('exHashtags').value; });
 
     el('exGenBtn').addEventListener('click', async () => {
-        const topic = el('exTopic').value.trim();
-        if (!topic) return alert('Pehle topic likhein!');
-        el('exGenBtn').disabled = true;
-        status('✨ AI Explainer script ban rahi hai...');
+        const youtubeUrl = el('exYoutubeUrl').value.trim();
+        if (!youtubeUrl) return alert('Pehle YouTube video ka link daalein!');
+        const btn = el('exGenBtn'), origBtn = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳ Script ban rahi hai...';
+        const waitMsg = '📺 YouTube video dekh kar script ban rahi hai...';
+        status(waitMsg);
+        const startedAt = Date.now();
+        let pct = 8;
+        setProg(pct, waitMsg);
+        const timer = setInterval(() => {
+            const sec = Math.floor((Date.now() - startedAt) / 1000);
+            pct = Math.min(88, pct + (pct < 45 ? 5 : (pct < 72 ? 2.5 : 1)));
+            const phase = sec >= 7
+                ? `✍️ Chuni hui bhasha me script + captions likh rahe hain (${sec}s)...`
+                : `${waitMsg} (${sec}s)`;
+            setProg(pct, phase);
+        }, 700);
         try {
             const res = await fetch(GEN_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
                 body: JSON.stringify({
-                    topic, language: el('exLang').value, palette: el('exPalette').value, beats: parseInt(el('exBeats').value, 10),
+                    youtube_url: youtubeUrl,
+                    presenter: el('exPresenter').value,
+                    language: el('exLang').value,
                 }),
             });
-            const data = await res.json();
+            let data;
+            try { data = await res.json(); } catch (_) { throw new Error('Server timeout / error (HTTP ' + res.status + ')'); }
             if (!data.ok) throw new Error(data.error || 'Failed');
             cur = data.script; voiceCache = null;
             el('exTitle').value = cur.title;
@@ -414,25 +447,30 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             el('exWorkspace').classList.remove('hidden');
             renderBeatsEditor();
             await redrawCover();
+            setProg(100, '✅ Script & Preview ready! Ab neeche "Build & Save to Vault" dabao.');
             status('✅ Script ready! Preview ya Build karein.');
         } catch (e) {
+            setProg(null);
             status('❌ ' + e.message, true);
         } finally {
-            el('exGenBtn').disabled = false;
+            clearInterval(timer);
+            btn.disabled = false;
+            btn.textContent = origBtn;
         }
     });
 
     el('exPreviewBtn').addEventListener('click', async () => {
         if (!cur) return;
         if (player) { player.stop(); return; }
-        await E.preloadDeities(cur);
-        const tl = E.timeline(cur, voiceCache);
+        const eng = activeEngine();
+        await eng.preloadDeities(cur);
+        const tl = eng.timeline(cur, voiceCache);
         el('exPreviewBtn').textContent = '■ Stop';
         player = R.play({
             canvas: el('exCanvas'),
             total: tl.total,
             sounds: voiceCache ? [{ url: voiceCache.url, at: tl.voiceAt }] : [],
-            draw: (ctx, t) => E.frame(ctx, cur, tl, t),
+            draw: (ctx, t) => eng.frame(ctx, cur, tl, t),
             onEnd: () => { player = null; el('exPreviewBtn').textContent = '▶ Preview'; redrawCover(); },
         });
     });
@@ -441,31 +479,48 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
         if (!cur) return;
         if (player) player.stop();
         el('exBuildBtn').disabled = true;
+        const origBuildTxt = el('exBuildBtn').textContent;
+        el('exBuildBtn').textContent = '⏳ Video ban rahi hai...';
+        const eng = activeEngine();
         try {
-            await E.preloadDeities(cur);
+            await eng.preloadDeities(cur);
             if (el('exVoiceOn').value === '1' && !voiceCache) {
-                status('🎙 Hindi voiceover generate ho raha hai...');
+                status('🎙 AI voiceover (Edge Neural) generate ho raha hai...');
+                setProg(12, '🎙 AI Voiceover (Edge Neural) + Lip-Sync tayyar ho raha hai...');
                 const vr = await fetch(VOICE_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                    body: JSON.stringify({ language: cur.language || 'hindi', persona: el('exPersona').value, segments: E.speech(cur) }),
+                    body: JSON.stringify({ language: cur.language || 'hindi', persona: el('exPersona').value, segments: eng.speech(cur) }),
                 });
                 const vd = await vr.json();
                 if (!vd.ok) throw new Error(vd.error || 'Voice error');
+                // 👄 lip-sync asli awaaz se: server ka envelope (20fps, 0–100), na mile to browser me WAV se
+                if (Array.isArray(vd.envelope) && vd.envelope.length) {
+                    const peak = [...vd.envelope].sort((a, b) => a - b)[Math.floor(vd.envelope.length * 0.95)] || 100;
+                    vd.env = { fps: 20, values: vd.envelope.map(v => Math.min(1, v / Math.max(1, peak))) };
+                } else if (eng.envelope) {
+                    vd.env = await eng.envelope(vd.url);
+                }
                 voiceCache = vd;
             }
             const voice = el('exVoiceOn').value === '1' ? voiceCache : null;
-            const tl = E.timeline(cur, voice);
+            const tl = eng.timeline(cur, voice);
             const blob = await R.encode({
                 total: tl.total,
-                draw: (ctx, t) => E.frame(ctx, cur, tl, t),
-            }, pct => status(`🎬 Rendering MP4 frames: ${pct}%`));
+                draw: (ctx, t) => eng.frame(ctx, cur, tl, t),
+            }, pct => {
+                const m = `🎬 Video frames render ho rahe hain: ${pct}%`;
+                status(m);
+                setProg(22 + pct * 0.70, m);
+            });
 
-            status('☁️ Server par BGM + Whoosh mux ho raha hai...');
+            status('☁️ Server par audio + music mux ho raha hai...');
+            setProg(95, '☁️ Server par final MP4 + Cover save ho raha hai...');
             const fd = new FormData();
             fd.append('video', blob, 'explainer.mp4');
-            fd.append('cover', E.coverDataUrl(cur));
+            fd.append('cover', eng.coverDataUrl(cur));
             fd.append('duration', String(tl.total));
+            fd.append('presenter', cur.presenter || el('exPresenter').value || 'deity');
             fd.append('title', el('exTitle').value || cur.title);
             fd.append('caption', el('exCaption').value || '');
             fd.append('hashtags', el('exHashtags').value || '');
@@ -478,12 +533,15 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             const br = await fetch(BUILD_URL, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
             const bd = await br.json();
             if (!bd.ok) throw new Error(bd.error || 'Build error');
+            setProg(100, '✅ Video Vault me save ho gayi!');
             status('✅ Vault me save ho gayi! Reloading...');
             setTimeout(() => location.reload(), 800);
         } catch (e) {
+            setProg(null);
             status('❌ ' + e.message, true);
         } finally {
             el('exBuildBtn').disabled = false;
+            el('exBuildBtn').textContent = origBuildTxt;
         }
     });
 })();

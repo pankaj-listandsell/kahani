@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\FacebookController;
 use App\Http\Controllers\Admin\InstagramController;
 use App\Http\Controllers\Admin\JanmMahinaController;
 use App\Http\Controllers\Admin\ToonKathaController;
+use App\Http\Controllers\Admin\VastuController;
 use App\Http\Controllers\Admin\VarshphalController;
 use App\Http\Controllers\Admin\NuskhaController;
 use App\Http\Controllers\Admin\PremPatraController;
@@ -25,7 +26,6 @@ use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\GrowthController;
 use App\Http\Controllers\Admin\RashiYogController;
 use App\Http\Controllers\Admin\KhaasDinController;
-use App\Http\Controllers\Admin\VectorVideoController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\YoutubeController;
 use Illuminate\Support\Facades\Auth;
@@ -166,14 +166,6 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::get('khaas-din/{story}', [KhaasDinController::class, 'show'])->name('khaas_din.show');
     Route::delete('khaas-din/{story}', [KhaasDinController::class, 'destroy'])->name('khaas_din.destroy');
 
-    // 🎨 Vector Video Studio (Remotion — poori vector animation, render queue me)
-    Route::get('vector-video', [VectorVideoController::class, 'index'])->name('vector_video.index');
-    Route::post('vector-video/generate', [VectorVideoController::class, 'generate'])->name('vector_video.generate');
-    Route::post('vector-video/render', [VectorVideoController::class, 'render'])->name('vector_video.render');
-    Route::get('vector-video/status', [VectorVideoController::class, 'status'])->name('vector_video.status');
-    Route::post('vector-video/job/{job}/remove', [VectorVideoController::class, 'removeJob'])->name('vector_video.job.remove');
-    Route::get('vector-video/{story}', [VectorVideoController::class, 'show'])->name('vector_video.show');
-    Route::delete('vector-video/{story}', [VectorVideoController::class, 'destroy'])->name('vector_video.destroy');
 
     // 💬 Salah Studio (Reader ka sawaal + expert jawab — advice text cards)
     Route::get('salah', [SalahController::class, 'index'])->name('salah.index');
@@ -262,6 +254,16 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('toon/image/ai', [ToonKathaController::class, 'imageAi'])->name('toon.image.ai');
     Route::get('toon/{story}', [ToonKathaController::class, 'show'])->name('toon.show');
     Route::delete('toon/{story}', [ToonKathaController::class, 'destroy'])->name('toon.destroy');
+
+    // 🏠 Vastu Video — AI tasveer + apna animation (6 look, compass, sahi/galat), Hindi + Gujarati
+    Route::get('vastu', [VastuController::class, 'index'])->name('vastu.index');
+    Route::post('vastu/generate', [VastuController::class, 'generate'])->name('vastu.generate');
+    Route::post('vastu/voice', [VastuController::class, 'voice'])->name('vastu.voice');
+    Route::post('vastu/save', [VastuController::class, 'save'])->name('vastu.save');
+    Route::post('vastu/image/upload', [VastuController::class, 'imageUpload'])->name('vastu.image.upload');
+    Route::post('vastu/image/ai', [VastuController::class, 'imageAi'])->name('vastu.image.ai');
+    Route::get('vastu/{story}', [VastuController::class, 'show'])->name('vastu.show');
+    Route::delete('vastu/{story}', [VastuController::class, 'destroy'])->name('vastu.destroy');
 
     // 🎠 Saveable Dharma Carousels — 4-8 swipeable slides (1080×1350 JPG) + direct IG Carousel publish
     Route::get('carousels', [CarouselController::class, 'index'])->name('carousels.index');

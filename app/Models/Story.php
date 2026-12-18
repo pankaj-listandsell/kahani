@@ -38,14 +38,14 @@ class Story extends Model
     public const COLLECTION_TYPES = [
         'shayari', 'joke', 'quote', 'quiz', 'status', 'fact', 'yoga', 'ukhana',
         'puzzle', 'mind_reader', 'this_or_that', 'name_secret', 'salah', 'nuskha', 'prem_patra', 'romance', 'dharmik',
-        'janm_mahina', 'varshphal', 'toon_katha', 'constable_guide', 'constable_motivation', 'growth_tips', 'rashi_yog', 'khaas_din', 'vector_video',
+        'janm_mahina', 'varshphal', 'toon_katha', 'constable_guide', 'constable_motivation', 'growth_tips', 'rashi_yog', 'khaas_din', 'vector_video', 'vastu',
     ];
 
     /**
      * Studios jo menu se hata diye gaye — inka purana data Stories page par
      * "hataye gaye studios" box me dikhta hai (wahan se delete karo).
      */
-    public const REMOVED_TYPES = ['mind_reader', 'yoga', 'name_secret', 'puzzle', 'this_or_that'];
+    public const REMOVED_TYPES = ['mind_reader', 'yoga', 'name_secret', 'puzzle', 'this_or_that', 'vector_video'];
 
     /** 2-3 card ki kahani ka part (body "series:N") — auto-post isko kram me bhejta hai. */
     public static function isSeriesPart($part): bool

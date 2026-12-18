@@ -301,6 +301,9 @@ PROMPT;
 
             $out = [];
             foreach ($arr as $bad => $good) {
+                if (! is_scalar($bad) || ! is_scalar($good)) {
+                    continue;
+                }
                 if (in_array(trim((string) $bad), $decent, true)) {
                     continue;
                 }

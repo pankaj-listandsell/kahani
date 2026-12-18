@@ -1299,6 +1299,108 @@ PROMPT;
     }
 
     /**
+     * 🏠 Vastu topic → AI Cinematic video script (Animated Katha ka 'ai_scene' engine): har niyam ek drishya,
+     * apni AI painting (sundar Indian ghar, sahi disha) + camera motion; ant me upay. Hindi pehle, Gujarati = anuvaad.
+     */
+    public function generateVastuVideo(string $topic, string $language = 'hindi', ?array $source = null): array
+    {
+        [$count, $countRule] = $this->toonCount(0, $source, 'vastu rules');
+        $themes = implode('|', self::TOON_THEMES);
+        $effects = implode('|', self::TOON_EFFECTS);
+        $cameras = implode('|', self::AI_SCENE_CAMERAS);
+        $themeHint = self::TOON_THEME_HINT;
+        $personas = $this->personaHint();
+        $langPrompt = $this->langPrompt($language);
+        $scriptRule = $language === 'gujarati'
+            ? 'Gujarati script (ગુજરાતી લિપિ) ONLY — natural spoken Gujarati. No Hindi/Devanagari, no English words, no Roman letters.'
+            : 'Hindi in Devanagari script ONLY. No English words, no Roman letters.';
+
+        $schema = <<<SCHEMA
+Return ONLY one raw JSON object with keys:
+- `title`: 2-5 word title (e.g. "तिजोरी की सही दिशा").
+- `subtitle`: 2-4 word subtitle (e.g. "वास्तु के नियम").
+- `tag`: 1-2 word badge, e.g. "वास्तु शास्त्र".
+- `theme`: one of {$themes} — colour mood ({$themeHint}).
+- `persona`: narrator voice, one of: {$personas}. Prefer a clear, trustworthy explainer voice.
+- `image_query`: 18-30 vivid ENGLISH words for the cover & opening image: a beautiful, warm, well-lit Indian home scene that matches the topic (NO text/letters/numbers).
+- `question_hook`: big curiosity question on screen at the start, 4-10 words, ends with "?" (e.g. "क्या आपकी तिजोरी गलत दिशा में है?").
+- `hook`: 4-9 words cover line (no emoji).
+- `intro`: voiceover 12-22 words — a relatable hook that makes the viewer check their own home.
+- `source`: 1-3 word heading for the second scene (e.g. "वास्तु शास्त्र के अनुसार").
+- `overview`: voiceover 12-22 words — why this part of the home matters in Vastu; promise the rules.
+- `items`: {$countRule} Vastu rules, one per scene, clear and practical (direction, placement, do / don't). The LAST item should be `type` "upay": one simple, free remedy. Each item:
+    - `type`: "story" (a rule) or "upay" (only the last one).
+    - `points`: only for "upay": 1-3 short steps (3-8 words each); [] otherwise.
+    - `name`: 2-5 words shown on screen — the rule itself (e.g. "उत्तर दिशा में तिजोरी").
+    - `line`: voiceover 16-28 words explaining the rule and its believed benefit.
+    - `highlight`: 1-2 important words copied verbatim from `line`.
+    - `image_query`: 18-30 vivid ENGLISH words for a photorealistic AI image of THIS exact rule inside an Indian home (the object, the room, the direction/light, e.g. "golden steel locker in a bright north-facing room"). NO text, letters, numbers, arrows or compass labels. Every scene visually different!
+    - `dir`: the direction this rule is about, one of north|northeast|east|southeast|south|southwest|west|northwest|center|none (shown on an animated compass).
+    - `kind`: "do" (sahi — karein) or "dont" (galat — na karein); mix both across the video.
+    - `camera`: one of {$cameras} (vary across consecutive scenes).
+    - `effect`: one of {$effects}.
+- `moral`: the key takeaway in 4-12 words shown at the end.
+- `outro`: voiceover 14-26 words: the takeaway + ask viewers to comment which rule they follow or which room they want next.
+- `question`: same question in 5-10 words for the screen.
+- `caption`: 1-2 short post lines (max 2 emojis; no "like/follow/share/comment YES").
+- `hashtags`: 5-8 relevant hashtags (#vastu #vastutips …). No #viral/#trending/#fyp.
+SCHEMA;
+
+        if ($source) {
+            $json = json_encode($source, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            $prompt = <<<PROMPT
+Translate this Vastu video script into {$langPrompt}. LANGUAGE RULE: every text value in title/subtitle/tag/question_hook/hook/intro/source/overview/name/line/highlight/points/moral/outro/question/caption must be in {$scriptRule}
+Keep the EXACT English values for `theme`, `persona`, `image_query` (top-level and in each item), `dir`, `kind`, `camera`, `effect` and `type`.
+Keep the same number of items. `highlight` words must be copied exactly from the translated `line`. Hashtags may be in English.
+
+{$json}
+
+{$schema}
+PROMPT;
+        } else {
+            $prompt = <<<PROMPT
+You are a popular Indian Vastu Shastra explainer making short, AI-illustrated vertical videos (40-70 seconds) in {$langPrompt}.
+LANGUAGE RULE (most important): every narration/title/caption text value must be in {$scriptRule}. ONLY `image_query`, `theme`, `persona`, `dir`, `kind`, `camera`, `effect` and `type` stay in English.
+Topic: {$topic}
+
+Rules:
+- Use only well-known, traditional Vastu guidance (directions, placement, cleanliness). Do not invent strange rules.
+- Benefits are beliefs ("माना जाता है", "वास्तु के अनुसार"), never guarantees of money, marriage, job or cures. No fear, no curses, no paid remedies, no product selling, no demolition/renovation advice.
+- Practical, easy rules a family can check today in their own home.
+- Voiceover lines (`intro`, `overview`, `line`, `outro`) are read by TTS: NO emoji, NO symbols, write numbers and directions in words.
+
+{$schema}
+PROMPT;
+        }
+
+        return $this->generateStoryLoop($prompt, $language, $scriptRule, fn (array $raw) => $this->vastuFromRaw($raw, $count, $source));
+    }
+
+    public const VASTU_DIRS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'center', 'none'];
+
+    /** AI Cinematic dhaancha + Vastu ke apne field: har niyam ki disha (compass) aur sahi / galat (stamp). */
+    protected function vastuFromRaw(array $raw, int $count, ?array $source): array
+    {
+        $script = $this->aiSceneFromRaw($raw, $count, $source, 'vastu');
+        if (array_is_list($raw) && isset($raw[0]) && is_array($raw[0])) {
+            $raw = $raw[0];
+        }
+        $rawItems = is_array($raw['items'] ?? null) ? array_values($raw['items']) : [];
+        foreach ($script['items'] as $i => &$it) {
+            $dir = strtolower(str_replace(['-', ' ', '_'], '', (string) ($source['items'][$i]['dir'] ?? $rawItems[$i]['dir'] ?? 'none')));
+            $it['dir'] = in_array($dir, self::VASTU_DIRS, true) ? $dir : 'none';
+            $kind = (string) ($source['items'][$i]['kind'] ?? $rawItems[$i]['kind'] ?? 'do');
+            $it['kind'] = $kind === 'dont' ? 'dont' : 'do';
+        }
+        unset($it);
+        if ($source && isset($source['look'])) {
+            $script['look'] = $source['look'];
+        }
+
+        return $script;
+    }
+
+    /**
      * Topic → 📜 Katha: poori video ek kahani ki tarah (point-wise list nahi) — drishya-dar-drishya,
      * bhagwan + log (vector kirdaar) stage par, bolne wale ke upar speech bubble, ant me seekh (moral).
      * Dhaancha Animated Katha jaisa (intro, overview, items = drishya, outro) — awaaz, save, auto-post sab wahi.

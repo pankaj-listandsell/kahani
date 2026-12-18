@@ -101,23 +101,24 @@ class CustomReelController extends Controller
         return redirect()->route('admin.custom_reels.index')->with('success', "Video \"{$data['title']}\" Vault me save ho gayi (#{$card->id}).");
     }
 
-    /** ✨ Viral Explainer Script + Beat Visuals AI se generate karo (in-app builder). */
+    /** ✨ Viral Explainer / YouTube-to-Pandit Script AI se generate karo (in-app builder). */
     public function generate(Request $request, ExplainerReelAiService $ai)
     {
         $data = $request->validate([
-            'topic'    => ['required', 'string', 'max:250'],
-            'language' => ['nullable', 'in:hindi,gujarati'],
-            'palette'  => ['nullable', 'in:' . implode(',', ExplainerReelAiService::PALETTES)],
-            'beats'    => ['nullable', 'integer', 'between:5,10'],
+            'youtube_url' => ['required', 'string', 'max:300'],   // sirf YouTube video se — wahi content
+            'presenter'   => ['nullable', 'in:' . implode(',', ExplainerReelAiService::PRESENTERS)],
+            'language'    => ['nullable', 'in:' . implode(',', ExplainerReelAiService::LANGUAGES)],
         ]);
         @set_time_limit(240);
 
         try {
             $script = $ai->generate(
-                $data['topic'],
+                '',
                 $data['language'] ?? 'hindi',
-                $data['palette'] ?? 'royal',
-                (int) ($data['beats'] ?? 7),
+                '',   // background theme service khud chunta hai (har video alag)
+                0,    // beats = video me jitne points (AI khud)
+                (string) ($data['youtube_url'] ?? ''),
+                $data['presenter'] ?? 'deity',
             );
 
             return response()->json(['ok' => true, 'script' => $script]);
@@ -145,7 +146,8 @@ class CustomReelController extends Controller
             'whooshes.*' => ['numeric', 'between:0,180'],
             'title'    => ['required', 'string', 'max:180'],
             'caption'  => ['nullable', 'string', 'max:2000'],
-            'hashtags' => ['nullable', 'string', 'max:1000'],
+            'hashtags'   => ['nullable', 'string', 'max:1000'],
+            'presenter'  => ['nullable', 'in:' . implode(',', ExplainerReelAiService::PRESENTERS)],
         ]);
         @set_time_limit(900);
 
@@ -194,7 +196,7 @@ class CustomReelController extends Controller
                 coverPath: $jpg,
                 caption: $data['caption'] ?? '',
                 hashtags: $data['hashtags'] ?? '',
-                notes: 'In-App Viral Explainer Studio',
+                notes: ($data['presenter'] ?? 'deity') === 'pandit' ? 'Vector Pandit Studio' : 'In-App Viral Explainer Studio',
             );
 
             return response()->json([
@@ -217,7 +219,8 @@ class CustomReelController extends Controller
         $data = $request->validate([
             'title'    => ['required', 'string', 'max:180'],
             'caption'  => ['nullable', 'string', 'max:2000'],
-            'hashtags' => ['nullable', 'string', 'max:1000'],
+            'hashtags'   => ['nullable', 'string', 'max:1000'],
+            'presenter'  => ['nullable', 'in:' . implode(',', ExplainerReelAiService::PRESENTERS)],
         ]);
 
         [, $notes] = self::splitTitleAndNotes((string) $card->text);

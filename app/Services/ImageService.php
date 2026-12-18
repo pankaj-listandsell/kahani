@@ -195,9 +195,12 @@ class ImageService
             }
         } else {
             $base = $clean !== '' ? $clean : 'serene Indian Hindu temple courtyards with glowing oil lamps';
-            $prompt = $style === 'storybook'
+            $prompt = $style === 'vastu'
+                // 🏠 Vastu video: asli jaisa sundar Indian ghar — painting nahi, cinematic photoreal render
+                ? "cinematic photorealistic interior photograph of a beautiful clean modern Indian home, {$base}, soft warm natural sunlight, harmonious calm atmosphere, rich realistic detail, shallow depth of field, {$framing}, no people, no text, no letters, no words, no numbers, no watermark"
+                : ($style === 'storybook'
                 ? "2D Indian folk storybook vector illustration, {$base}, clean dark ink outlines, expressive stylized characters, subtle warm paper grain texture, glowing warm amber highlights over deep twilight teal atmosphere, clean upper sky space, {$framing}, no text, no letters, no words, no watermark"
-                : "cinematic Indian devotional digital painting, {$base}, divine warm golden light, rich detailed artwork, {$framing}, no text, no letters, no words, no watermark";
+                : "cinematic Indian devotional digital painting, {$base}, divine warm golden light, rich detailed artwork, {$framing}, no text, no letters, no words, no watermark");
         }
 
         ['bytes' => $bytes, 'provider' => $provider] = $this->generateCoverBytes($prompt, $uid);

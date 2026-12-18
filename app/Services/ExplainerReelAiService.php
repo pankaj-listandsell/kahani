@@ -10,6 +10,22 @@ class ExplainerReelAiService extends ShayariStudioAiService
 {
     public const PALETTES = ['royal', 'crimson', 'emerald', 'kailash', 'amber'];
 
+    /** Background theme apne aap — har naye video par agla theme (lagatar do video ek jaise nahi). */
+    public static function nextPalette(): string
+    {
+        $cache = \Illuminate\Support\Facades\Cache::store();
+        $cache->add('explainer_reel_palette_turn', random_int(0, 4), now()->addYears(5));   // database store: key ke bina increment kaam nahi karta
+        $n = (int) $cache->increment('explainer_reel_palette_turn');
+
+        return self::PALETTES[$n % count(self::PALETTES)];
+    }
+
+    public const LANGUAGES = ['hindi', 'gujarati'];   // content sirf Hindi + Gujarati
+
+    public const PRESENTERS = ['pandit', 'deity'];
+
+    public const GESTURES = ['warn', 'explain', 'namaste'];
+
     public const PROPS = [
         'none', 'moon_no', 'shivling', 'durva', 'modak', 'lotus', 'diya',
         'shankh', 'granth', 'chakra', 'kalash', 'trishul', 'sun', 'dhatura',
@@ -21,74 +37,169 @@ class ExplainerReelAiService extends ShayariStudioAiService
     ];
 
     public function generate(
-        string $topic,
+        string $topic = '',
         string $language = 'hindi',
-        string $palette = 'royal',
+        string $palette = '',
         int $beatCount = 7,
+        string $youtubeUrl = '',
+        string $presenter = 'deity',
     ): array {
         $topic = trim($topic);
-        if ($topic === '') {
-            throw new \InvalidArgumentException('Topic khali nahi ho sakta.');
+        $youtubeUrl = trim($youtubeUrl);
+        $canonicalYt = null;
+
+        if ($youtubeUrl !== '') {
+            $canonicalYt = $this->normalizeYoutubeUrl($youtubeUrl);
+            if (! $canonicalYt) {
+                throw new \InvalidArgumentException('Sahi YouTube video / Shorts link daalein (youtube.com ya youtu.be).');
+            }
+        } elseif ($topic === '') {
+            throw new \InvalidArgumentException('Topic ya YouTube video link me se ek zaroor daalein.');
         }
 
-        $beatCount = max(5, min(10, $beatCount));
-        $palette = in_array($palette, self::PALETTES, true) ? $palette : 'royal';
-        $language = in_array($language, ['hindi', 'gujarati'], true) ? $language : 'hindi';
+        // 0 = auto: source video me jitne points utne beats (4–10)
+        $beatCount = $beatCount > 0 ? max(4, min(10, $beatCount)) : 0;
+        $palette = in_array($palette, self::PALETTES, true) ? $palette : self::nextPalette();
+        $language = in_array($language, self::LANGUAGES, true) ? $language : 'hindi';
+        $presenter = in_array($presenter, self::PRESENTERS, true) ? $presenter : 'deity';
 
-        $prompt = $this->buildPrompt($topic, $language, $beatCount);
+        $prompt = $this->buildPrompt($topic, $language, $beatCount, $canonicalYt !== null, $presenter);
 
         $raw = [];
         for ($try = 0; $try < 3; $try++) {
-            $raw = $this->decodeObject($this->callAi($prompt));
+            $responseText = $canonicalYt !== null
+                ? \App\Support\WordFilter::clean($this->callGeminiWithYoutube($canonicalYt, $prompt))
+                : $this->callAi($prompt);
+
+            $raw = $this->decodeObject($responseText);
             if ($this->isValid($raw, $language)) {
-                return $this->normalize($raw, $topic, $language, $palette, $beatCount);
+                return $this->normalize($raw, $topic ?: ($raw['title'] ?? 'Vedic Reel'), $language, $palette, $beatCount, $presenter);
             }
         }
 
         throw new \RuntimeException('AI se Explainer script nahi bani — kripya dobara try karein.');
     }
 
-    protected function buildPrompt(string $topic, string $language, int $beatCount): string
+    public function normalizeYoutubeUrl(string $url): ?string
     {
-        $langRule = $language === 'gujarati'
-            ? 'GUJARATI script ONLY (ગુજરાતી લિપિ). Zero Devanagari/English sentences in narration.'
-            : 'PURE HINDI in Devanagari script (देवनागरी हिंदी). Natural storyteller Kathavachak voice — concise, engaging, zero fluff.';
+        $id = $this->extractYoutubeId($url);
+
+        return $id ? "https://www.youtube.com/watch?v={$id}" : null;
+    }
+
+    public function extractYoutubeId(string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+        if (preg_match('~(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})~i', $url, $m)) {
+            return $m[1];
+        }
+
+        return null;
+    }
+
+    protected function callGeminiWithYoutube(string $canonicalYtUrl, string $prompt): string
+    {
+        if (! \App\Support\GeminiClient::hasKeys()) {
+            throw new \RuntimeException('YouTube video samajhne ke liye Gemini API key chahiye (Settings me ya .env GEMINI_API_KEY daalein).');
+        }
+
+        $payload = [
+            'contents' => [[
+                'parts' => [
+                    ['fileData' => ['fileUri' => $canonicalYtUrl]],
+                    ['text' => $prompt],
+                ],
+            ]],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'temperature'      => 0.9,
+                'maxOutputTokens'  => 8192,
+                'thinkingConfig'   => [
+                    'thinkingBudget' => 0,
+                ],
+            ],
+        ];
+
+        $res = \App\Support\GeminiClient::generateContent(
+            config('services.gemini.text_models'),
+            $payload,
+            90,
+            [
+                'retry503' => false,
+                'accept'   => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== '',
+            ],
+        );
+
+        return (string) $res->json('candidates.0.content.parts.0.text');
+    }
+
+    protected function buildPrompt(string $topic, string $language, int $beatCount, bool $fromYoutube = false, string $presenter = 'deity'): string
+    {
+        $langRule = match ($language) {
+            'gujarati' => 'GUJARATI script ONLY (ગુજરાતી લિપિ). Translate/rewrite all spoken concepts cleanly into natural Gujarati. Zero Devanagari/English sentences in narration.',
+            default    => 'PURE HINDI in Devanagari script (देवनागरी हिंदी). Translate/rewrite all concepts cleanly into natural Hindi Kathavachak voice — concise, engaging, zero fluff.',
+        };
 
         $propsList = implode(', ', self::PROPS);
         $deitiesList = implode(', ', self::DEITIES);
+        $gesturesList = implode(', ', self::GESTURES);
+
+        $sourceBlock = $fromYoutube
+            ? <<<SRC
+SOURCE VIDEO: Carefully watch and listen to the attached YouTube video regardless of its original language (Hindi, Gujarati, English, Marathi, etc.).
+- Capture EVERY exact point, zodiac sign (Rashi), warning, number, mantra, remedy (upay), or story detail explained by the speaker.
+- Recreate the exact same topic and helpful takeaways, but REWRITE in fresh, original spoken phrasing (never copy sentences verbatim).
+- Keep the SAME order of points as the video. Do not add new points that are not in the video, and do not skip any.
+SRC
+            : <<<SRC
+TOPIC: "{$topic}"
+SRC;
+
+        $countRule = $beatCount > 0
+            ? "BEATS COUNT: EXACTLY {$beatCount} beats."
+            : 'BEATS COUNT: one beat per point of the source video (hook + every point/rashi/step + final upay/CTA) — between 4 and 10 beats total. If the video has more points, merge small ones; never drop one.';
+
+        $panditHint = $presenter === 'pandit'
+            ? '- For each beat, choose "gesture": "warn" (caution/hook/mistakes), "explain" (facts/rashi/tips), or "namaste" (remedy/blessing/CTA). Keep "badge" crisp with an emoji (e.g. "♊ ૧. મિથુન રાશિ" or "🪔 સરળ ઉપાય") and "line1" short (<= 34 chars).'
+            : '- Pick vivid "deity" and "prop" visuals matching the beat.';
 
         return <<<TXT
-Tum ek expert Sanatan Dharma & Vedic Storytelling Reel writer ho (60-85 second viral Instagram Reels).
+Tum ek expert Sanatan Dharma, Jyotish & Vedic Storytelling Reel writer ho (45-85 second viral Shorts/Reels).
 
-TOPIC: "{$topic}"
-LANGUAGE: {$langRule}
-BEATS COUNT: EXACTLY {$beatCount} beats.
+{$sourceBlock}
+TARGET LANGUAGE: {$langRule}
+{$countRule}
+{$panditHint}
 
-Structure (beat 1 se {$beatCount}):
-- Beat 1: Powerful 2-second curiosity Hook ("क्यों / सावधान / 5 गलतियाँ / रहस्य").
-- Beats 2..N-1: Deep katha, facts, authentic scripture context, aur practical points/upay (har beat me vivid visual cue).
-- Final Beat: Devotional Mantra / Actionable Recap + Engaging Comment CTA (jaise "हर हर महादेव" / "गणपति बप्पा मोरया" / comment question).
+Structure:
+- Beat 1: Powerful 2-second curiosity Hook ("सावधान / કઈ ૩ રાશિ / क्यों / Why / Secret").
+- Beats 2..N-1: Clear step-by-step points, zodiac signs/facts, aur practical remedies/upay.
+- Final Beat: Simple actionable takeaway/upay recap + engaging comment/share CTA.
 
 Return STRICT JSON ONLY:
 {
-  "title": "Short admin title (4-8 words)",
-  "header_label": "Top pill (max 34 chars, e.g. ✦ शिव पुराण · पूजा नियम ✦)",
-  "cover_title": "Big thumbnail title (3-5 words)",
-  "cover_sub": "Thumbnail hook line (4-7 words)",
-  "cover_cta": "Bottom pill (e.g. 3 ज़रूरी उपाय + कथा)",
-  "caption": "Instagram post caption (engaging hook + bullet takeaways + comment question, 300-700 chars, devotional emojis allowed)",
-  "hashtags": "#SanatanDharma #BhaktiReels #Mahadev ... (7-10 crisp tags space-separated)",
+  "title": "Short admin title in target language (4-8 words)",
+  "header_label": "Top pill in target language (max 34 chars)",
+  "cover_title": "Big thumbnail title in target language (3-6 words)",
+  "cover_sub": "Thumbnail hook line in target language (4-8 words)",
+  "cover_cta": "Bottom CTA pill in target language (4-7 words)",
+  "caption": "Instagram/YouTube post caption in target language (engaging hook + bullet takeaways + comment question, 300-700 chars, devotional emojis allowed)",
+  "hashtags": "#SanatanDharma #Rashifal #Astrology #Shorts ... (7-10 crisp tags space-separated)",
   "beats": [
     {
-      "badge": "Phase pill (max 28 chars, e.g. ⚠️ सावधान · चंद्र निषेध)",
-      "line1": "Visual headline line 1 (optional *word* for gold highlight, max 36 chars)",
+      "badge": "Phase pill with 1 emoji (max 28 chars, e.g. ⚠️ ૩ રાશિઓ સાવધાન)",
+      "line1": "Visual card subtitle / headline 1 (optional *word* for gold highlight, max 36 chars)",
       "line2": "Visual subline 2 (max 38 chars, can be empty)",
-      "say": "Exact voiceover sentence for this beat (16-28 words, smooth spoken Hindi/Gujarati without emojis)",
+      "say": "Exact voiceover sentence for this beat in TARGET LANGUAGE (14-26 words, smooth spoken phrasing without emojis)",
+      "gesture": "one of [{$gesturesList}]",
       "deity": "one of [{$deitiesList}]",
       "prop": "one of [{$propsList}]",
       "alert": "none | forbidden | check",
       "shloka": "Optional short Sanskrit line or empty string",
-      "ref": "Optional short citation (e.g. शिव पुराण 1.8.15) or empty string"
+      "ref": "Optional short citation or empty string"
     }
   ]
 }
@@ -104,11 +215,15 @@ TXT;
         $sample = json_encode($beats, JSON_UNESCAPED_UNICODE);
         $deva = preg_match_all('/[\x{0900}-\x{097F}]/u', $sample);
         $guj = preg_match_all('/[\x{0A80}-\x{0AFF}]/u', $sample);
+        $lat = preg_match_all('/[A-Za-z]/', $sample);
 
-        return $language === 'gujarati' ? $guj > 30 : $deva > 30;
+        return match ($language) {
+            'gujarati' => $guj > 30,
+            default    => $deva > 30,
+        };
     }
 
-    protected function normalize(array $raw, string $topic, string $language, string $palette, int $beatCount): array
+    protected function normalize(array $raw, string $topic, string $language, string $palette, int $beatCount, string $presenter = 'deity'): array
     {
         $clean = fn (mixed $v, int $max = 200) => mb_substr(
             trim(preg_replace('/\s+/u', ' ', $this->stripPictographs((string) $v))),
@@ -117,7 +232,7 @@ TXT;
         );
 
         $beats = [];
-        foreach (array_slice((array) ($raw['beats'] ?? []), 0, $beatCount) as $row) {
+        foreach (array_slice((array) ($raw['beats'] ?? []), 0, $beatCount ?: 10) as $row) {
             $r = (array) $row;
             $say = $clean($r['say'] ?? '', 400);
             if ($say === '') {
@@ -126,17 +241,19 @@ TXT;
             $deity = (string) ($r['deity'] ?? 'none');
             $prop = (string) ($r['prop'] ?? 'none');
             $alert = (string) ($r['alert'] ?? 'none');
+            $gesture = (string) ($r['gesture'] ?? 'explain');
 
             $beats[] = [
-                'badge'  => mb_substr(trim((string) ($r['badge'] ?? '')), 0, 44),
-                'line1'  => $clean($r['line1'] ?? '', 60),
-                'line2'  => $clean($r['line2'] ?? '', 60),
-                'say'    => $say,
-                'deity'  => in_array($deity, self::DEITIES, true) ? $deity : 'none',
-                'prop'   => in_array($prop, self::PROPS, true) ? $prop : 'lotus',
-                'alert'  => in_array($alert, ['none', 'forbidden', 'check'], true) ? $alert : 'none',
-                'shloka' => $clean($r['shloka'] ?? '', 110),
-                'ref'    => $clean($r['ref'] ?? '', 60),
+                'badge'   => mb_substr(trim((string) ($r['badge'] ?? '')), 0, 44),
+                'line1'   => $clean($r['line1'] ?? '', 60),
+                'line2'   => $clean($r['line2'] ?? '', 60),
+                'say'     => $say,
+                'gesture' => in_array($gesture, self::GESTURES, true) ? $gesture : 'explain',
+                'deity'   => in_array($deity, self::DEITIES, true) ? $deity : 'none',
+                'prop'    => in_array($prop, self::PROPS, true) ? $prop : 'lotus',
+                'alert'   => in_array($alert, ['none', 'forbidden', 'check'], true) ? $alert : 'none',
+                'shloka'  => $clean($r['shloka'] ?? '', 110),
+                'ref'     => $clean($r['ref'] ?? '', 60),
             ];
         }
 
@@ -149,14 +266,28 @@ TXT;
             $hashtags = '#SanatanDharma ' . $hashtags;
         }
 
+        $defHead = match ($language) {
+            'gujarati' => '✦ જ્યોતિષ અને સનાતન વિશેષ ✦',
+            default    => '✦ सनातन कथा · विशेष ✦',
+        };
+        $defSub = match ($language) {
+            'gujarati' => 'જરૂરી નિયમો અને સરળ ઉપાય',
+            default    => 'जरूरी नियम एवं पौराणिक रहस्य',
+        };
+        $defCta = match ($language) {
+            'gujarati' => 'સંપૂર્ણ માહિતી અને સરળ ઉપાય 👇',
+            default    => 'पूरी कथा और सरल उपाय देखें 👇',
+        };
+
         return [
             'title'        => $clean($raw['title'] ?? $topic, 140),
             'language'     => $language,
             'palette'      => $palette,
-            'header_label' => mb_substr(trim((string) ($raw['header_label'] ?? '✦ सनातन कथा · विशेष ✦')), 0, 50),
+            'presenter'    => $presenter,
+            'header_label' => mb_substr(trim((string) ($raw['header_label'] ?? $defHead)), 0, 50),
             'cover_title'  => $clean($raw['cover_title'] ?? $topic, 60),
-            'cover_sub'    => $clean($raw['cover_sub'] ?? 'जरूरी नियम एवं पौराणिक रहस्य', 70),
-            'cover_cta'    => mb_substr(trim((string) ($raw['cover_cta'] ?? 'पूरी कथा और सरल उपाय देखें 👇')), 0, 60),
+            'cover_sub'    => $clean($raw['cover_sub'] ?? $defSub, 70),
+            'cover_cta'    => mb_substr(trim((string) ($raw['cover_cta'] ?? $defCta)), 0, 60),
             'caption'      => mb_substr(trim((string) ($raw['caption'] ?? $topic)), 0, 1500),
             'hashtags'     => mb_substr($hashtags, 0, 500),
             'beats'        => $beats,

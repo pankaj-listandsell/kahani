@@ -38,15 +38,56 @@ trait BuildsVoiceReels
             $starts = $this->segmentStarts($abs, $segments, (float) $wav['seconds']);
 
             return response()->json([
-                'ok'      => true,
-                'audio'   => $wav['path'],
-                'url'     => asset('storage/' . $wav['path']),
-                'seconds' => round((float) $wav['seconds'], 3),
-                'starts'  => $starts,
-                'engine'  => $tts->engineOf($wav['path']), // 'gemini' | 'free'
+                'ok'       => true,
+                'audio'    => $wav['path'],
+                'url'      => asset('storage/' . $wav['path']),
+                'seconds'  => round((float) $wav['seconds'], 3),
+                'starts'   => $starts,
+                'envelope' => $this->speechEnvelope($abs),
+                'engine'   => $tts->engineOf($wav['path']), // 'gemini' | 'edge' | 'free'
             ]);
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
+    /** Extract 20fps RMS mouth openness [0..100] from a 16-bit mono PCM WAV for lip-sync. */
+    protected function speechEnvelope(string $wavAbs, int $fps = 20): array
+    {
+        if (! is_file($wavAbs) || filesize($wavAbs) <= 44) {
+            return [];
+        }
+        $fh = @fopen($wavAbs, 'rb');
+        if (! $fh) {
+            return [];
+        }
+        try {
+            $hdr = fread($fh, 44);
+            if (strlen($hdr) < 44 || substr($hdr, 0, 4) !== 'RIFF') {
+                return [];
+            }
+            $sampleRate = max(8000, (int) (unpack('V', substr($hdr, 24, 4))[1] ?? 24000));
+            $perFrame = max(200, intdiv($sampleRate, $fps));
+            $env = [];
+            while (! feof($fh) && count($env) < 4000) {
+                $chunk = fread($fh, $perFrame * 2);
+                $len = strlen($chunk);
+                if ($len < 4) {
+                    break;
+                }
+                $samples = unpack('s*', $chunk);
+                $sumSq = 0.0;
+                foreach ($samples as $s) {
+                    $v = $s / 32768.0;
+                    $sumSq += $v * $v;
+                }
+                $rms = sqrt($sumSq / max(1, count($samples)));
+                $env[] = (int) round(min(100, max(0, ($rms - 0.012) / 0.14 * 100)));
+            }
+
+            return $env;
+        } finally {
+            fclose($fh);
         }
     }
 

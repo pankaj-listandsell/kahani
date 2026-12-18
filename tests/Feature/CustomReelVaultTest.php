@@ -182,4 +182,152 @@ class CustomReelVaultTest extends TestCase
         Storage::disk('public')->assertMissing($oldCover);
         Storage::disk('public')->assertMissing($mp4);
     }
+
+    public function test_youtube_url_generates_vector_pandit_script_in_selected_language(): void
+    {
+        config()->set('services.gemini.key', 'AIzaSyTestYoutubeKey12345');
+        $admin = $this->makeUser('admin');
+
+        $seenFileUri = null;
+        $seenPrompt = '';
+        \Illuminate\Support\Facades\Http::fake([
+            'generativelanguage.googleapis.com/*' => function ($req) use (&$seenFileUri, &$seenPrompt) {
+                $parts = $req->data()['contents'][0]['parts'] ?? [];
+                if (! isset($parts[0]['fileData'])) {
+                    return \Illuminate\Support\Facades\Http::response([
+                        'candidates' => [['content' => ['parts' => [['text' => '{}']]]]],
+                    ], 200);
+                }
+                $seenFileUri = $parts[0]['fileData']['fileUri'] ?? null;
+                $seenPrompt = (string) ($parts[1]['text'] ?? '');
+
+                return \Illuminate\Support\Facades\Http::response([
+                    'candidates' => [[
+                        'content' => [
+                            'parts' => [[
+                                'text' => json_encode([
+                                    'title'        => '૨૦૨૬ ના અંતમાં ૩ રાશિ સાવધાન',
+                                    'header_label' => '✦ જ્યોતિષ વિશેષ ✦',
+                                    'cover_title'  => 'સાવધાન! ૨૦૨૬ ના અંતમાં ⚠️',
+                                    'cover_sub'    => 'આ ૩ રાશિઓએ લેવા પડશે મોટા નિર્ણય',
+                                    'cover_cta'    => 'સરળ ઉપાય જુઓ 👇',
+                                    'caption'      => 'મિથુન, વૃશ્ચિક અને કુંભ રાશિ માટે ખાસ ચેતવણી.',
+                                    'hashtags'     => '#Rashifal #Gujarat #Jyotish',
+                                    'beats'        => [
+                                        ['badge' => '⚠️ ૩ રાશિ સાવધાન', 'line1' => '૨૦૨૬ ના અંતમાં ચેતવણી', 'line2' => '', 'say' => 'સાવધાન મિત્રો, ૨૦૨૬ ના અંતમાં આ ત્રણ રાશિઓએ ખૂબ સંભાળીને રહેવું પડશે.', 'gesture' => 'warn', 'deity' => 'none', 'prop' => 'diya', 'alert' => 'none'],
+                                        ['badge' => '♊ ૧. મિથુન રાશિ', 'line1' => 'ખર્ચ પર કાબૂ રાખવો', 'line2' => '', 'say' => 'પહેલી રાશિ મિથુન છે, બિનજરૂરી ખર્ચ અને પૈસાની ઉતાવળ ટાળવી.', 'gesture' => 'explain', 'deity' => 'none', 'prop' => 'diya', 'alert' => 'none'],
+                                        ['badge' => '♏ ૨. વૃશ્ચિક રાશિ', 'line1' => 'વાણી પર સંયમ રાખો', 'line2' => '', 'say' => 'બીજી રાશિ વૃશ્ચિક છે, ગુસ્સો ટાળી પરિવાર સાથે શાંતિ રાખવી.', 'gesture' => 'explain', 'deity' => 'none', 'prop' => 'diya', 'alert' => 'none'],
+                                        ['badge' => '🪔 સરળ ઉપાય', 'line1' => 'ઘીનો દીવો + ૧૦૦૮ જાપ', 'line2' => '', 'say' => 'શનિવારે સાંજે ઘીનો દીવો કરી ઓમ નમઃ શિવાય ના જાપ કરવા.', 'gesture' => 'namaste', 'deity' => 'none', 'prop' => 'diya', 'alert' => 'check'],
+                                        ['badge' => '🙏 જય શ્રી કૃષ્ણ', 'line1' => 'કોમેન્ટ અને શેર કરો', 'line2' => '', 'say' => 'તમારી રાશિ કોમેન્ટમાં લખો અને આ વિડીયો પરિવાર સાથે શેર કરો.', 'gesture' => 'namaste', 'deity' => 'none', 'prop' => 'diya', 'alert' => 'none'],
+                                    ],
+                                ], JSON_UNESCAPED_UNICODE),
+                            ]],
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        // Reject invalid non-YouTube URL cleanly
+        $this->actingAs($admin)->postJson(route('admin.custom_reels.generate'), [
+            'youtube_url' => 'https://example.com/not-youtube',
+            'presenter'   => 'pandit',
+            'language'    => 'gujarati',
+        ])->assertStatus(422)->assertJsonPath('ok', false);
+
+        // Convert any YouTube Short to Gujarati Vector Pandit script
+        $res = $this->actingAs($admin)->postJson(route('admin.custom_reels.generate'), [
+            'youtube_url' => 'https://www.youtube.com/shorts/Symiy2kiQNw',
+            'presenter'   => 'pandit',
+            'language'    => 'gujarati',
+            'beats'       => 5,
+        ]);
+        $this->assertTrue((bool) $res->json('ok'), 'HTTP ' . $res->status() . ': ' . $res->getContent());
+        $res->assertOk()->assertJsonPath('ok', true);
+
+        $this->assertSame('https://www.youtube.com/watch?v=Symiy2kiQNw', $seenFileUri);
+        $this->assertStringContainsString('GUJARATI script ONLY', $seenPrompt);
+        $this->assertStringContainsString('one beat per point of the source video', $seenPrompt);   // beats video ke hisaab se, fixed nahi
+
+        // Sirf YouTube link se — topic akela nahi chalega
+        $this->actingAs($admin)->postJson(route('admin.custom_reels.generate'), [
+            'topic'    => 'Ekadashi vrat ke niyam',
+            'language' => 'hindi',
+        ])->assertStatus(422);
+        $this->assertSame('pandit', $res->json('script.presenter'));
+        $this->assertSame('gujarati', $res->json('script.language'));
+        $this->assertSame('warn', $res->json('script.beats.0.gesture'));
+        $this->assertCount(5, $res->json('script.beats'));
+
+        // English ab band hai (content sirf Hindi + Gujarati)
+        $this->actingAs($admin)->postJson(route('admin.custom_reels.generate'), [
+            'youtube_url' => 'https://youtu.be/Symiy2kiQNw',
+            'presenter'   => 'pandit',
+            'language'    => 'english',
+            'beats'       => 5,
+        ])->assertStatus(422);
+
+        // Same YouTube video ko Gujarati me bhi
+        \Illuminate\Support\Facades\Http::fake([
+            'generativelanguage.googleapis.com/*' => \Illuminate\Support\Facades\Http::response([
+                'candidates' => [['content' => ['parts' => [[
+                    'text' => json_encode([
+                        'title'    => '3 Zodiac Signs Caution End of 2026',
+                        'caption'  => 'Watch these three signs carefully.',
+                        'hashtags' => '#Astrology #Horoscope',
+                        'beats'    => [
+                            ['badge' => '⚠️ Warning', 'line1' => 'End of 2026 Alert', 'say' => 'Be very careful at the end of twenty twenty six if you belong to these three zodiac signs.', 'gesture' => 'warn'],
+                            ['badge' => '♊ Gemini', 'line1' => 'Control Spending', 'say' => 'First sign is Gemini, avoid unnecessary expenses and blind financial trust right now.', 'gesture' => 'explain'],
+                            ['badge' => '♏ Scorpio', 'line1' => 'Watch Your Words', 'say' => 'Second sign is Scorpio, stay calm at work and avoid family arguments.', 'gesture' => 'explain'],
+                            ['badge' => '🙏 Remedy', 'line1' => 'Light Ghee Lamp', 'say' => 'Light a ghee lamp on Saturday evening and chant Om Namah Shivaya peacefully.', 'gesture' => 'namaste'],
+                        ],
+                    ]),
+                ]]]]],
+            ], 200),
+        ]);
+
+        $enRes = $this->actingAs($admin)->postJson(route('admin.custom_reels.generate'), [
+            'youtube_url' => 'https://youtu.be/Symiy2kiQNw',
+            'presenter'   => 'pandit',
+            'language'    => 'gujarati',
+            'beats'       => 5,
+        ])->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame('gujarati', $enRes->json('script.language'));
+        $this->assertContains($enRes->json('script.palette'), \App\Services\ExplainerReelAiService::PALETTES);
+    }
+
+    public function test_custom_reels_voice_returns_lip_sync_envelope_from_pcm_wav(): void
+    {
+        Storage::fake('public');
+        $admin = $this->makeUser('admin');
+
+        // Build a valid 24kHz 16-bit mono WAV (0.5 sec speech tone + 0.5 sec silence)
+        $sr = 24000;
+        $pcm = '';
+        for ($i = 0; $i < $sr / 2; $i++) {
+            $pcm .= pack('s', (int) (8000 * sin(2 * M_PI * 220 * $i / $sr)));
+        }
+        $pcm .= str_repeat("\x00\x00", $sr / 2);
+        $len = strlen($pcm);
+        $wavHeader = 'RIFF' . pack('V', 36 + $len) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, $sr, $sr * 2, 2, 16) . 'data' . pack('V', $len);
+        $rel = 'tts/' . sha1('env-test') . '.wav';
+        Storage::disk('public')->put($rel, $wavHeader . $pcm);
+
+        $this->mock(\App\Services\GeminiTtsService::class, function ($mock) use ($rel) {
+            $mock->shouldReceive('speak')->once()->andReturn(['path' => $rel, 'seconds' => 1.0]);
+            $mock->shouldReceive('engineOf')->once()->andReturn('edge');
+        });
+
+        $res = $this->actingAs($admin)->postJson(route('admin.custom_reels.voice'), [
+            'language' => 'gujarati',
+            'persona'  => 'sutradhar',
+            'segments' => ['Pehla bhag', 'Bijo bhag'],
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('engine', 'edge');
+
+        $env = $res->json('envelope');
+        $this->assertIsArray($env);
+        $this->assertGreaterThanOrEqual(18, count($env));
+        $this->assertGreaterThan(50, $env[2]); // active tone -> mouth open
+        $this->assertSame(0, end($env));       // trailing silence -> mouth closed
+    }
 }

@@ -48,7 +48,6 @@ class EdgeTtsService
         'rashifal'   => ['male', '+3%', '+0Hz'],
         'guide'      => ['male', '+0%', '+0Hz'],
         'motivation' => ['male', '+5%', '+2Hz'],
-        'bhakti'     => ['male', '-7%', '-6Hz'],
         'katha'      => ['male', '-4%', '-4Hz'],
         'salah'      => ['female', '-2%', '+0Hz'],
         'romance'    => ['female', '-6%', '-3Hz'],
