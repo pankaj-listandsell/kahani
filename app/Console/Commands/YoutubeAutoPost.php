@@ -109,7 +109,7 @@ class YoutubeAutoPost extends Command
         }
 
         // 🎬 Pehle Saptahik (Somvar), phir din ka rashifal: Daily full video + best 6 rashi
-        // ("Kal nu aaj" ka samay ho chuka ho to pehle kal ka set, phir aaj ka bacha)
+        // ("Kal nu aaj" ka samay ho chuka ho to sirf kal ka set — aaj ka bacha skip)
         $week = Story::nextRashifalWeekPart($uid);
         $next = $week ?? Story::nextRashifalForSlot($uid, 'youtube', 'yt_status');
         if ($next instanceof Part) {

@@ -129,7 +129,7 @@ class FacebookAutoPost extends Command
         }
 
         // 2) Din ka rashifal: Daily full video, phir Panchang (ek photo) / best 6 rashi, ek-ek Reel
-        //    ("Kal nu aaj" ka samay ho chuka ho to pehle kal ka set, phir aaj ka bacha)
+        //    ("Kal nu aaj" ka samay ho chuka ho to sirf kal ka set — aaj ka bacha skip)
         $next = Story::nextRashifalForSlot($uid, 'facebook', 'fb_status', $ready);
         if ($next instanceof Part) {
             return ["Daily 12-Rashi video (part #{$next->id})", $next->cards->first(), fn () => $facebook->postWeekVideo($next)];

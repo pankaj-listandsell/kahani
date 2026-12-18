@@ -101,7 +101,7 @@
             <input id="advanceFrom" type="time" value="{{ $advanceFrom !== '' ? $advanceFrom : '18:00' }}"
                    class="rounded-lg border border-slate-300 px-2 py-1 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             <span id="advanceMsg" class="text-xs text-emerald-700"></span>
-            <span class="text-xs text-slate-500 basis-full pl-6">(Tick = aa samay pachhi Instagram / Facebook / YouTube par <b>kal ni date</b> nu rashifal jase. YouTube / Facebook par pehla kal nu, pachhi aaj nu bachelu; Instagram par aaj nu bachelu pehla. Kal ni date nu rashifal pehla thi save hovu joie. Post tyare j thase jyare Auto-post nu time window aa samay ma chalu hoy, jem ke 18:00–20:00, interval 10 min.)</span>
+            <span class="text-xs text-slate-500 basis-full pl-6">(Tick = aa samay pachhi Instagram / Facebook / YouTube par <b>kal ni date</b> nu rashifal jase. Aa samay pachhi aaj nu je bachelu hoy te <b>skip</b> thase (upload nahi thay). Kal ni date nu rashifal pehla thi save hovu joie. Post tyare j thase jyare Auto-post nu time window aa samay ma chalu hoy, jem ke 18:00–20:00, interval 10 min.)</span>
         </div>
         <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">🙏 Card niche no message <span class="font-normal normal-case text-slate-400">(khaali = vaar pramane: Somvar Mahadev, Mangalvar Hanumanji, Shukravar Kuldevi… • 1 line = roj e j • 7 line = Ravivar thi Shanivar)</span></label>

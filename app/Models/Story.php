@@ -92,21 +92,22 @@ class Story extends Model
     public const RASHI_SOCIAL_LIMIT = 6;
 
     /**
-     * Rashifal (cards + Shorts) kis din ka post ho sakta hai: hamesha aaj ka; aur 'rashi_advance_from'
-     * set ho aur wo samay ho chuka ho to agle din ka bhi (aaj ka bacha pehle, phir kal ka — category kram).
+     * Rashifal (cards + Shorts + Daily video + Panchang) kis din ka post ho: aaj ka. 'rashi_advance_from'
+     * set ho aur wo samay ho chuka ho to SIRF kal ka — aaj ka jo bacha hai wo skip (kabhi upload nahi).
+     * Jaise 18:00 set: 18 Dec 18:00 se 19 ka shuru, 18 ka bacha chhoda; 19 ko 00:00–18:00 me 19 ka bacha
+     * (agar raat ko poora nahi gaya), phir 19 ko 18:00 se 20 ka.
      *
      * @return list<string> Y-m-d
      */
     public static function rashifalPostDays(int $userId): array
     {
-        $days = [now()->toDateString()];
         $from = trim((string) Setting::getFor($userId, self::RASHI_ADVANCE_KEY, ''));
         if (preg_match('/^(\d{1,2}):(\d{2})$/', $from, $m)
             && now()->gte(now()->startOfDay()->setTime((int) $m[1], (int) $m[2]))) {
-            $days[] = now()->addDay()->toDateString();
+            return [now()->addDay()->toDateString()];
         }
 
-        return $days;
+        return [now()->toDateString()];
     }
 
     /**
@@ -131,14 +132,13 @@ class Story extends Model
 
     /**
      * YouTube / Facebook ke is slot ka agla rashifal: Part = Daily full video, PartCard = ek rashi (ya Panchang).
-     * "Kal nu aaj" ka samay ho chuka ho to PEHLE kal ka poora set, phir aaj ka bacha. In platforms par slots kam
-     * hote hain — aaj ka bacha pehle bhejne par wo saare slots kha jaata tha aur kal ka kabhi shuru hi nahi hota tha.
+     * Pehle Daily full video, phir rashi cards. "Kal nu aaj" ka samay ho chuka ho to sirf kal ka (aaj ka bacha skip).
      *
      * @param  callable(Part): bool|null  $wideReady  false = full video abhi ruke, rashi cards jaane do
      */
     public static function nextRashifalForSlot(int $userId, string $platform, string $statusCol, ?callable $wideReady = null): Part|PartCard|null
     {
-        foreach (array_reverse(static::rashifalPostDays($userId)) as $day) {
+        foreach (static::rashifalPostDays($userId) as $day) {
             $wide = static::nextPendingWidePart($userId, 'rashifal_daily_video', [$day], $statusCol);
             if ($wide && (! $wideReady || $wideReady($wide))) {
                 return $wide;
@@ -223,8 +223,8 @@ class Story extends Model
         $panchangDays = array_values(array_intersect($days, [now()->toDateString()]));
         $stories = static::where('status', 'published')
             ->where('user_id', $userId)
-            // 📅 Panchang hamesha sirf usi din — rashifal se pehle. ⏰ Rashifal: aaj ka, aur
-            // (rashi_advance_from ke baad) kal ka bhi — aaj ka bacha pehle, phir kal ka.
+            // 📅 Panchang hamesha sirf usi din — rashifal se pehle. ⏰ Rashifal: aaj ka, ya
+            // (rashi_advance_from ke baad) sirf kal ka — aaj ka bacha skip.
             ->where(fn ($q) => $q->where(fn ($p) => $p->where('type', 'panchang')->whereIn('category', $panchangDays))
                 ->orWhere(fn ($r) => $r->where('type', 'rashifal')->whereIn('category', $days)))
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])

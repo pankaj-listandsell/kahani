@@ -156,7 +156,7 @@ class YoutubeController extends Controller
             ->whereIn('type', ['rashifal', 'rashifal_daily_video'])->where('category', $tomorrow->toDateString())->exists();
         $rows[] = [$advMin === null ? null : ($advWindow && $kalSaved), 'Kal nu aaj', $advMin === null
             ? 'Band hai — rashifal sirf usi din jaata hai (Rashifal page par ⏰ tick karo).'
-            : "Roz {$adv} ke baad kal ka rashifal. "
+            : "Roz {$adv} ke baad sirf kal ka rashifal (aaj ka bacha skip). "
                 . ($advWindow ? '' : "❌ {$adv} ke baad koi time window nahi — Settings me window jodo. ")
                 . 'Kal (' . $tomorrow->format('d M') . ') ka: ' . ($kalSaved ? '✅ saved.' : '❌ save nahi hai — Rashifal page se banao.')];
 
