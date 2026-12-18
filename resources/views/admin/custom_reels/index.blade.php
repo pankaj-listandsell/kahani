@@ -351,7 +351,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             d.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-700"><span>Beat ${idx + 1}</span>
                 <div class="flex flex-wrap gap-1.5">
                     <select class="b-gesture rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white">
-                        <option value="explain">🤲 Explain</option><option value="warn">☝️ Warning</option><option value="namaste">🙏 Namaste</option>
+                        <option value="explain">🤲 Samjhaana</option><option value="warn">☝️ Warning</option><option value="point">👉 Aap / Ishaara</option><option value="think">🤔 Sochna / Kyon</option><option value="book">📖 Shastra</option><option value="puja">🪔 Puja / Upay</option><option value="heart">💛 Shraddha</option><option value="bless">✋ Aashirwad</option><option value="namaste">🙏 Namaste</option>
                     </select>
                     <select class="b-deity rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white"></select>
                     <select class="b-prop rounded border border-slate-300 px-1.5 py-0.5 text-[11px] bg-white"></select>

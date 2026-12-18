@@ -13,6 +13,10 @@ window.PanditEngine = (function () {
     const W = 1080, H = 1920, TAU = Math.PI * 2, LEAD = 0.9;
     const FONT = '"Noto Sans Devanagari", "Noto Sans Gujarati", "Nirmala UI", sans-serif';
     const SRC = @json(asset('images/pandit-presenter.png'));
+    // Wahi tasveer do layer me: shareer (haath ki jagah bhari hui) + utha haath (kalai se ghoomta hai)
+    const SRC_BODY = @json(asset('images/pandit-presenter-body.png'));
+    const SRC_ARM = @json(asset('images/pandit-presenter-arm.png'));
+    const WRIST = [250, 588];           // haath yahin se ghoomta hai (1024 tasveer me)
 
     // pandit-presenter.png (1024×1024) par chehre ke landmark (pixel se naape)
     const FACE = {
@@ -32,6 +36,69 @@ window.PanditEngine = (function () {
     const SHOT_OF = { namaste: 'wide', explain: 'medium', warn: 'close' };
     const STAGE = { x: 540, y: 815, base: 900 / 1024 };
 
+    // Har video me pandit ji alag jagah / size / disha me (title se tay — preview aur final video ek jaise)
+    const STAGINGS = [
+        { x: 540, y: 815, base: 900, mirror: false },   // beech me
+        { x: 420, y: 835, base: 860, mirror: false },   // baayen, mandir daayen dikhe
+        { x: 660, y: 835, base: 860, mirror: true },    // daayen, ulti disha
+        { x: 540, y: 905, base: 1040, mirror: true },   // paas se, bada
+        { x: 520, y: 800, base: 820, mirror: false },   // thoda door, poora scene
+    ];
+    // 🧍 Pose library (public/images/pandit-poses): baithe + khade, har pose ka gesture aur munh ki jagah
+    const POSE_BASE = @json(asset('images/pandit-poses')) + '/';
+    const POSES = @json(json_decode(@file_get_contents(public_path('images/pandit-poses/poses.json')) ?: '{}', true));
+    const POSE_IMG = {};
+    // Har video ka andaaz: hd = HD baitha (haath hilta), seated / standing = library ke pose, mixed = baithe-khade dono
+    const MODES = ['hd', 'standing', 'seated', 'mixed'];
+    function hashOf(it, salt = 0) {
+        const key = String(it.title || it.cover_title || '') + salt;
+        let h = 0;
+        for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+        return h;
+    }
+    function modeOf(it) {
+        if (MODES.includes(it.pose_mode)) return it.pose_mode;
+        if (!Object.keys(POSES).length) return 'hd';
+        return MODES[hashOf(it, 'mode') % MODES.length];
+    }
+    // Gesture → milta-julta gesture (jab us posture me exact pose na ho)
+    const NEAR = { bless: ['namaste'], puja: ['bless', 'namaste'], heart: ['namaste', 'bless'], point: ['explain'], think: ['explain'], book: ['explain'], warn: ['point', 'explain'], namaste: ['bless'], explain: ['point'] };
+    const planCache = new Map();
+    /** Har beat ka pose id (gesture + posture se), lagatar do beat me ek hi pose nahi. */
+    function posePlan(it) {
+        const beats = it.beats || [];
+        const key = modeOf(it) + '|' + (it.title || '') + '|' + beats.map(b => b.gesture).join(',');
+        if (planCache.has(key)) return planCache.get(key);
+        const mode = modeOf(it), h = hashOf(it, 'pose'), ids = Object.keys(POSES), plan = [];
+        beats.forEach((b, i) => {
+            let post = mode === 'seated' ? 'seated' : 'standing';
+            if (mode === 'mixed') post = (i === 0 || i === beats.length - 1) ? 'standing' : ((i + h) % 2 ? 'seated' : 'standing');
+            const g = b.gesture || 'explain';
+            let pool = [];
+            for (const gg of [g, ...(NEAR[g] || []), 'explain']) {
+                pool = ids.filter(id => POSES[id].post === post && POSES[id].g.includes(gg));
+                if (pool.length) break;
+            }
+            if (!pool.length) pool = ids.filter(id => POSES[id].post === post);
+            // HD pose (saaf, bade) ko do guna mauka
+            const hdIds = pool.filter(id => POSES[id].hd);
+            if (hdIds.length) pool = [...hdIds, ...hdIds, ...pool.filter(id => !POSES[id].hd)];
+            let pick = pool[(h + i * 7) % pool.length];
+            if (plan[i - 1] === pick && pool.length > 1) pick = pool[(pool.indexOf(pick) + 1) % pool.length];
+            plan.push(pick);
+        });
+        planCache.set(key, plan);
+        return plan;
+    }
+
+    function stagingOf(it) {
+        if (Number.isInteger(it.stage) && STAGINGS[it.stage]) return STAGINGS[it.stage];
+        const key = String(it.title || it.cover_title || '');
+        let h = 0;
+        for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+        return STAGINGS[h % STAGINGS.length];
+    }
+
     // Har theme ka apna scene: aasmaan, dhalaan, jhaadiyan, patte, mandir ki chhaya, sooraj
     const MOODS = {
         royal:   { sky: ['#fef3c7', '#dcfce7', '#14532d', '#052e16'], bush: ['#166534', '#15803d', '#166534', '#14532d', '#0f3f22'], leaf: ['#15803d', '#22c55e'], temple: 'rgba(20,83,45,0.22)', sun: '254, 240, 138', fade: '2, 18, 10' },
@@ -45,17 +112,23 @@ window.PanditEngine = (function () {
         x: ((i * 257) % W), y: ((i * 389) % H), r: 4 + (i % 6) * 2.5, sp: 16 + (i % 5) * 9, ph: i * 0.7, gold: i % 3 === 0,
     }));
 
-    let pandit = null, loadPromise = null;
+    let pandit = null, body = null, arm = null, loadPromise = null;
     let customBgImg = null, customBgSrc = '';
 
     function preloadDeities(it) {
         if (!loadPromise) {
-            loadPromise = new Promise(res => {
+            const load = (src, set) => new Promise(res => {
                 const img = new Image();
-                img.onload = () => { pandit = img; res(); };
+                img.onload = () => { set(img); res(); };
                 img.onerror = () => res();
-                img.src = SRC;
+                img.src = src;
             });
+            loadPromise = Promise.all([
+                ...Object.keys(POSES).map(id => load(POSE_BASE + id + '.png', i => { POSE_IMG[id] = i; })),
+                load(SRC, i => { pandit = i; }),
+                load(SRC_BODY, i => { body = i; }),
+                load(SRC_ARM, i => { arm = i; }),
+            ]);
         }
         const fonts = window.CanvasKit ? window.CanvasKit.ensureFonts() : null;
         const bgUrl = it?.bgDataUrl || '';
@@ -222,20 +295,61 @@ window.PanditEngine = (function () {
     }
 
     /** Is beat ka camera (pichhle beat ke shot se smooth badlaav + beat ke andar halka push-in). */
+    /**
+     * 🙋 Haath + shareer content ke hisaab se: angle (radian, minus = haath bahar), lift (px), lean (shareer jhukna).
+     *  explain = bolte hue haath hilta hai (awaaz jitni tez, utna) · warn = ungli/hatheli se "na-na" ·
+     *  namaste = aashirwad: hatheli aage, sthir · intro = namaskar me halka hilana
+     */
+    // HD pandit ke paas 3 hi andaaz — naye gesture unme se kisi par
+    const HD_G = { bless: 'namaste', puja: 'namaste', heart: 'namaste', point: 'warn', think: 'explain', book: 'explain' };
+    function gestureMotion(g, t, lvl, speaking) {
+        g = HD_G[g] || g;
+        if (g === 'warn') return { a: -0.03 + 0.11 * Math.sin(t * 6.2) * (0.35 + 0.65 * speaking), lift: -8, lean: 0.010, hs: 1.02 };
+        if (g === 'namaste') return { a: 0.05 + 0.02 * Math.sin(t * 1.3), lift: -12, lean: -0.006, hs: 1.05 };
+        if (g === 'hello') return { a: -0.06 + 0.14 * Math.sin(t * 8), lift: -6, lean: 0, hs: 1.0 };
+        return { a: -0.03 - 0.14 * lvl + 0.03 * Math.sin(t * 1.9), lift: -10 * lvl, lean: 0.006 * Math.sin(t * 0.9) + 0.004 * lvl, hs: 1 + 0.02 * lvl };
+    }
+
+    function motion(it, tl, seg, t, local, dur, intro) {
+        if (intro) return gestureMotion('hello', t, 0, 0);
+        const beats = it.beats || [];
+        const vt = Math.max(0, t - LEAD);
+        // pichhle 0.35s ki awaaz ka ausat (haath jhatke se nahi hilta)
+        let lvl = 0;
+        for (let k = 0; k < 5; k++) lvl += mouthOpen(tl.voice, Math.max(0, vt - k * 0.07), local - k * 0.07, dur);
+        lvl /= 5;
+        const speaking = local > 0.15 && local < dur - 0.45 ? 1 : 0;
+        const cur = gestureMotion((beats[seg] || {}).gesture || 'explain', t, lvl, speaking);
+        const prev = seg === 0 ? gestureMotion('hello', t, 0, 0) : gestureMotion((beats[seg - 1] || {}).gesture || 'explain', t, lvl, speaking);
+        const p = easeInOut(local / 0.55);
+        return { a: lerp(prev.a, cur.a, p), lift: lerp(prev.lift, cur.lift, p), lean: lerp(prev.lean, cur.lean, p), hs: lerp(prev.hs, cur.hs, p) };
+    }
+
     function camera(it, seg, local, dur, intro) {
         const beats = it.beats || [];
-        const shotOf = i => SHOTS[SHOT_OF[(beats[i] || {}).gesture] || 'medium'];
-        if (intro) return { ...SHOTS.wide };
+        const gOf = i => { const g = (beats[i] || {}).gesture || 'explain'; return HD_G[g] || g; };
+        const shotOf = i => SHOTS[SHOT_OF[gOf(i)] || 'medium'];
+        // Content ke hisaab se jagah: samjhaana = baari-baari baayen/daayen, warn/aashirwad = beech me
+        const shiftOf = i => gOf(i) === 'explain' ? (i % 2 ? -115 : 115) : 0;
+        if (intro) return { ...SHOTS.wide, dx: 0 };
         const to = shotOf(seg), from = seg === 0 ? SHOTS.wide : shotOf(seg - 1);
         const p = easeInOut(local / 0.85);
         const push = 1 + 0.03 * clamp(local / Math.max(1, dur));
-        return { z: lerp(from.z, to.z, p) * push, fx: lerp(from.fx, to.fx, p), fy: lerp(from.fy, to.fy, p) };
+        return {
+            z: lerp(from.z, to.z, p) * push, fx: lerp(from.fx, to.fx, p), fy: lerp(from.fy, to.fy, p),
+            dx: lerp(seg === 0 ? 0 : shiftOf(seg - 1), shiftOf(seg), p),
+        };
     }
 
-    function drawPandit(ctx, t, cam, open, blink, warn) {
+    function drawPandit(ctx, t, cam, open, blink, warn, mo = null, stg = STAGINGS[0]) {
         if (!pandit) return;
-        const s = STAGE.base * cam.z;
-        const x0 = STAGE.x - cam.fx * s, y0 = STAGE.y - cam.fy * s;
+        mo = mo || { a: 0, lift: 0, lean: 0, hs: 1 };
+        // Close-up me chehra beech ki taraf khiske (side wala staging bhi close me centred)
+        const pull = clamp((cam.z - 1) / 0.55);
+        // staging (video) + beat ki jagah (content); side wala staging khisakne par bhi frame me rahe
+        const sx = clamp(lerp(stg.x, 540, pull) + (cam.dx || 0) * (1 - pull), 380, 700), sy = lerp(stg.y, STAGE.y, pull);
+        const s = (stg.base / 1024) * cam.z;
+        const x0 = sx - cam.fx * s, y0 = sy - cam.fy * s;
         const map = (px, py) => [x0 + px * s, y0 + py * s];
 
         // Sir ke peeche roshni (warning par laal)
@@ -248,14 +362,27 @@ window.PanditEngine = (function () {
         ctx.beginPath(); ctx.arc(hx, hy, 420 * cam.z, 0, TAU); ctx.fill();
 
         ctx.save();
-        // Saans (neeche se upar halka phoolna) + baithe-baithe dheere jhoolna
+        if (stg.mirror) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
+        // Saans + dheere jhoolna + content ke hisaab se aage/peeche jhukna
         const [bx, by] = map(512, 1000);
         ctx.translate(bx, by);
-        ctx.rotate(Math.sin(t * 0.8) * 0.006);
+        ctx.rotate(Math.sin(t * 0.8) * 0.006 + mo.lean);
         ctx.scale(1, 1 + Math.sin(t * 2.2) * 0.005);
         ctx.translate(-bx, -by);
 
-        ctx.drawImage(pandit, x0, y0, FACE.size * s, FACE.size * s);
+        if (body && arm) {
+            ctx.drawImage(body, x0, y0, FACE.size * s, FACE.size * s);
+            const [wx, wy] = map(WRIST[0], WRIST[1]);
+            ctx.save();
+            ctx.translate(wx, wy + mo.lift * s);
+            ctx.rotate(mo.a);
+            ctx.scale(mo.hs, mo.hs);
+            ctx.translate(-wx, -wy);
+            ctx.drawImage(arm, x0, y0, FACE.size * s, FACE.size * s);
+            ctx.restore();
+        } else {
+            ctx.drawImage(pandit, x0, y0, FACE.size * s, FACE.size * s);
+        }
 
         // 👁 Palak
         if (blink > 0.02) {
@@ -292,6 +419,91 @@ window.PanditEngine = (function () {
             if (open > 0.45) { ctx.fillStyle = FACE.tongue; ctx.beginPath(); ctx.ellipse(mx, cy + h * 0.42, w * 0.3, h * 0.24, 0, 0, TAU); ctx.fill(); }
             ctx.restore();
         }
+        ctx.restore();
+    }
+
+    /** Library ka ek pose: khade = poora shareer (pair neeche card ke peeche), baithe = aasan par. */
+    function poseBox(id, stg, shift) {
+        const P = POSES[id];
+        const standing = P.post === 'standing';
+        const sc = standing ? 1120 / P.h : 740 / P.h;
+        const bottom = standing ? 1530 : 1228;
+        const cx = clamp(stg.x + shift, 300, 780);
+        return { P, sc, bottom, cx, top: bottom - P.h * sc, left: cx - (P.w * sc) / 2, standing, mirror: stg.mirror && P.mirror };
+    }
+
+    function drawOnePose(ctx, id, box, t, alpha, pop, open, lvl, warn) {
+        const img = POSE_IMG[id];
+        if (!img || alpha <= 0.01) return;
+        const { P, sc, bottom, cx, top, left, standing, mirror } = box;
+        const dw = P.w * sc, dh = P.h * sc;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        // zameen: khade = parchhai, baithe = laal aasan
+        if (standing) {
+            ctx.fillStyle = 'rgba(0,0,0,0.32)';
+            ctx.beginPath(); ctx.ellipse(cx, bottom - 6, dw * 0.38, 22, 0, 0, TAU); ctx.fill();
+        } else {
+            ctx.fillStyle = '#7f1d1d';
+            ctx.beginPath(); ctx.ellipse(cx, bottom - 18, dw * 0.56, 46, 0, 0, TAU); ctx.fill();
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 5; ctx.stroke();
+        }
+        // sir ke peeche roshni
+        const hy = top + (P.mouth[1] - 14) * sc;
+        const halo = ctx.createRadialGradient(cx, hy, 20, cx, hy, 300);
+        halo.addColorStop(0, warn ? 'rgba(254, 202, 202, 0.55)' : 'rgba(254, 240, 138, 0.6)');
+        halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, hy, 300, 0, TAU); ctx.fill();
+
+        // saans + halka jhoolna (pairon se) + bolte hue halki hilchal + badalte waqt pop
+        ctx.translate(cx, bottom);
+        ctx.rotate(Math.sin(t * 0.8) * 0.008 + (warn ? Math.sin(t * 5.5) * 0.004 : 0));
+        ctx.scale(pop, pop * (1 + Math.sin(t * 2.2) * 0.006));
+        ctx.translate(0, -lvl * 4);
+        if (mirror) ctx.scale(-1, 1);
+        ctx.translate(-dw / 2, -dh);
+        ctx.drawImage(img, 0, 0, dw, dh);
+        // 👄 lip-sync: moonchh ke neeche
+        if (open > 0.05) {
+            const mx = P.mouth[0] * sc, my = P.mouth[1] * sc;
+            // moonchh ki chaudai ke hisaab se (chhote sheet pose aur HD pose dono par ek jaisa)
+            const w = P.mw * sc * 0.5 * (1 - 0.12 * open), h = P.mw * sc * (0.05 + 0.28 * open);
+            const cy = my + h * 0.35;
+            ctx.fillStyle = '#b4532a';
+            ctx.beginPath(); ctx.ellipse(mx, cy + h * 0.5, w * 0.46, Math.max(1.5, P.mw * sc * 0.055), 0, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#3d0f0a';
+            ctx.beginPath(); ctx.ellipse(mx, cy, w / 2, h / 2, 0, 0, TAU); ctx.fill();
+            if (open > 0.3) { ctx.fillStyle = '#f7efe4'; ctx.fillRect(mx - w * 0.38, cy - h / 2 + 0.5, w * 0.76, h * 0.22); }
+        }
+        ctx.restore();
+    }
+
+    /** Library mode: beat ke pose par cut (0.3s crossfade + pop), beat ke andar halka zoom, warn par close. */
+    function drawLibrary(ctx, it, tl, seg, t, local, dur, intro) {
+        const plan = posePlan(it), stg = stagingOf(it), beats = it.beats || [];
+        if (!plan.length) return;
+        const b = beats[seg] || {};
+        const vt = Math.max(0, t - LEAD);
+        const open = intro ? 0 : mouthOpen(tl.voice, vt, local, dur);
+        let lvl = 0;
+        for (let k = 0; k < 4; k++) lvl += intro ? 0 : mouthOpen(tl.voice, Math.max(0, vt - k * 0.08), local - k * 0.08, dur);
+        lvl /= 4;
+        const shiftOf = i => ['explain', 'point', 'think', 'book'].includes((beats[i] || {}).gesture || 'explain') ? (i % 2 ? -110 : 110) : 0;
+        const cur = poseBox(plan[seg], stg, shiftOf(seg));
+        const warn = !intro && (b.gesture === 'warn' || b.gesture === 'point');
+
+        // camera: beat ke andar dheere paas, warn/point par chehre ki taraf zoom
+        const zIn = intro ? 1 : (warn ? lerp(1, 1.16, easeInOut(local / 0.8)) : 1 + 0.035 * clamp(local / Math.max(1, dur)));
+        const fy = cur.top + cur.P.mouth[1] * cur.sc + 120;
+        ctx.save();
+        ctx.translate(cur.cx, fy); ctx.scale(zIn, zIn); ctx.translate(-cur.cx, -fy);
+
+        const fade = intro ? easeOut(t / 0.45) : (seg === 0 ? 1 : easeInOut(local / 0.18));
+        if (!intro && seg > 0 && fade < 1) {
+            drawOnePose(ctx, plan[seg - 1], poseBox(plan[seg - 1], stg, shiftOf(seg - 1)), t, 1 - fade, 1, 0, 0, false);
+        }
+        const pop = intro ? lerp(0.94, 1, easeBack(t / 0.6)) : (seg === 0 ? 1 : lerp(0.96, 1, easeBack(local / 0.45)));
+        drawOnePose(ctx, plan[seg], cur, t, fade, pop, fade > 0.6 ? open : 0, lvl, warn);
         ctx.restore();
     }
 
@@ -435,8 +647,13 @@ window.PanditEngine = (function () {
         const intro = t < LEAD;
 
         drawBackdrop(ctx, it, t);
+        if (modeOf(it) !== 'hd' && Object.keys(POSE_IMG).length) {
+            drawLibrary(ctx, it, tl, seg, t, local, dur, intro);
+        } else {
         const cam = camera(it, seg, local, dur, intro);
-        drawPandit(ctx, t, cam, intro ? 0 : mouthOpen(tl.voice, vt, local, dur), blinkAmount(t), !intro && b.gesture === 'warn');
+        drawPandit(ctx, t, cam, intro ? 0 : mouthOpen(tl.voice, vt, local, dur), blinkAmount(t), !intro && b.gesture === 'warn',
+            motion(it, tl, seg, t, local, dur, intro), stagingOf(it));
+        }
         drawTopHook(ctx, it);
         drawBeatCard(ctx, b, intro ? 0 : local, seg);
         if (!intro) drawKaraoke(ctx, b.say, local, dur);
@@ -449,7 +666,11 @@ window.PanditEngine = (function () {
         const ctx = cv.getContext('2d', { alpha: false });
         ctx.setTransform(720 / W, 0, 0, 1280 / H, 0, 0);
         drawBackdrop(ctx, it, 1.0);
-        drawPandit(ctx, 1.0, { ...SHOTS.wide }, 0, 0, false);
+        if (modeOf(it) !== 'hd' && Object.keys(POSE_IMG).length) {
+            drawLibrary(ctx, it, { voice: null, cuts: [0], total: 10 }, 0, LEAD + 1.0, 1.0, 5, false);
+        } else {
+            drawPandit(ctx, 1.0, { ...SHOTS.wide }, 0, 0, false, gestureMotion('namaste', 1.0, 0, 0), stagingOf(it));
+        }
         drawTopHook(ctx, it);
         drawBeatCard(ctx, (it.beats || [])[0] || {}, 1, 0);
         const cta = String(it.cover_cta || '').trim();

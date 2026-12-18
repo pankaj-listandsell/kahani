@@ -24,7 +24,8 @@ class ExplainerReelAiService extends ShayariStudioAiService
 
     public const PRESENTERS = ['pandit', 'deity'];
 
-    public const GESTURES = ['warn', 'explain', 'namaste'];
+    // Pandit ke haav-bhaav (pose isi se chuna jaata hai)
+    public const GESTURES = ['warn', 'explain', 'namaste', 'bless', 'point', 'think', 'book', 'puja', 'heart'];
 
     public const PROPS = [
         'none', 'moon_no', 'shivling', 'durva', 'modak', 'lotus', 'diya',
@@ -177,7 +178,7 @@ SRC;
             : 'BEATS COUNT: one beat per point of the source video (hook + every point/rashi/step + final upay/CTA) — between 4 and 10 beats total. If the video has more points, merge small ones; never drop one.';
 
         $panditHint = $presenter === 'pandit'
-            ? '- For each beat, choose "gesture": "warn" (caution/hook/mistakes), "explain" (facts/rashi/tips), or "namaste" (remedy/blessing/CTA). Keep "badge" crisp with an emoji (e.g. "♊ ૧. મિથુન રાશિ" or "🪔 સરળ ઉપાય") and "line1" short (<= 34 chars).'
+            ? '- For each beat, choose "gesture" matching what is said: "warn" (caution/mistake/important — finger up), "explain" (facts/tips), "point" ("you"/"aap" — pointing at viewer), "think" (question/curiosity/why), "book" (shastra/puran/scripture says), "puja" (puja/aarti/remedy steps), "heart" (faith/emotion/shraddha), "bless" (blessing/result/benefit), "namaste" (greeting at start or final CTA). Vary gestures across beats. Keep "badge" crisp with an emoji (e.g. "♊ ૧. મિથુન રાશિ" or "🪔 સરળ ઉપાય") and "line1" short (<= 34 chars).'
             : '- Pick vivid "deity" and "prop" visuals matching the beat.';
 
         return <<<TXT
