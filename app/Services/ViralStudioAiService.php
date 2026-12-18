@@ -81,18 +81,18 @@ class ViralStudioAiService
 
         [$questionRule, $askerRule, $answerRule, $solutionsRule, $limit] = $style === 'confession'
             ? [
-                '150-200 words, a heartfelt first-person confession told like a story: age, city, living situation, how it started, what happened step by step, how they felt (loneliness, attraction, guilt, confusion), what they tried, ends asking "what should I do?". Follow the writing FORMAT given for that card. Bold, gossip-worthy, emotionally honest, but never explicit. If the confession involves an intimate night, never describe it — tell it through the next-morning aftermath (her bindi on his pillow, bangles near the bed, his shirt on the chair, a missed call at 2 a.m., silence and secret smiles at breakfast) so an adult reader understands, followed by the guilt / confusion.',
+                '110-140 words, a heartfelt first-person confession told like a story: age, city, living situation, why life felt empty, then HOW THE CLOSENESS BETWEEN THE TWO GREW, step by step (use 5-6 of these steps in order, always including the touch, the hug and the kiss, with small real details): first casual talk → late-night chats / calls that became a habit → sharing secrets and feeling understood → first touch (hand held a moment too long, fingers brushing, his hand on her shoulder / waist, her hair tucked behind her ear) → a hug that did not end (racing heartbeat, warm breath on the neck, perfume that stayed on the clothes) → the first kiss (forehead, cheek, then lips — only mentioned in one short line, never described) → the excitement / utejana she could not control (trembling hands, heat in the cheeks, not wanting to stop, sleepless nights replaying it) → meeting alone (a closed door, rain, an empty house, a hotel lobby) → the night is NOT described, only the next-morning aftermath (bindi on his pillow, bangles near the bed, his shirt on the chair, a broken bangle, a missed call at 2 a.m., silence and secret smiles at breakfast). Then the feelings (guilt, longing, fear of being caught, confusion), and end asking "what should I do?". Follow the writing FORMAT given for that card. Bold, sensual, gossip-worthy and emotionally honest, so an adult reader understands everything — but never explicit.',
                 'First name + city (e.g. ' . ($guj ? '"રિયા, અમદાવાદ"' : '"Riya, Jaipur"') . ').',
-                '45-60 words: name the psychology behind the feeling (e.g. validation craving, loneliness, emotional dependence) without judging.',
-                'Array of exactly 2 objects {"heading": 3-6 word step title, "text": 20-35 word explanation}.',
-                320,
+                '30-45 words: name the psychology behind the feeling (e.g. validation craving, loneliness, emotional dependence) without judging.',
+                'Array of exactly 1 object {"heading": 3-6 word step title, "text": 20-30 word explanation} — the single most important step.',
+                230,
             ]
             : [
                 '55-80 words, first person, realistic detail, ends asking for advice. Follow the writing FORMAT given for that card.',
                 'Short anonymous signature: who + city (e.g. ' . ($guj ? '"એક ચિંતિત માતા, વડોદરા"' : '"a worried mother, Lucknow"') . ').',
-                '50-70 words: validate the feeling, explain the reason simply.',
-                'Array of exactly 4 objects {"heading": 3-7 word bold step title, "text": 12-25 word explanation}.',
-                260,
+                '35-50 words: validate the feeling, explain the reason simply.',
+                'Array of exactly 1 object {"heading": 3-7 word bold step title, "text": 15-25 word explanation} — the single most important step.',
+                190,
             ];
 
         // Har card ka alag sheher — Gujarati: poore Gujarat se, Hindi/Hinglish: poore Bharat se
@@ -110,6 +110,17 @@ class ViralStudioAiService
 
         $audience = $guj ? 'Gujarati' : 'Indian (Hindi-speaking, from all over India)';
 
+        // Confession: adult mood, par Instagram / Facebook ke niyam ke andar (post hate nahi, reach kam na ho)
+        $platformRule = $style === 'confession' ? <<<RULE
+
+Instagram / Facebook safety (very important — the post must never be removed or down-ranked):
+- Hug, holding hands, touch on hand / shoulder / waist / hair, a kiss (forehead, cheek, lips) and the excitement felt (heartbeat, breath, trembling, blushing) MAY be written — always both adults, always mutual and willing. Keep each in one short suggestive line.
+- Never describe private body parts, chest / figure, undressing, a long kiss, what happened on the bed or any sexual act — cut to the next morning instead.
+- Never use these words or their translations anywhere (title, letter, caption, hashtags): sex, sexy, sexual, nude, naked, bed scene, physical relation, hookup, one night stand, porn, 18+, adult, xxx, affair, cheating, extramarital. Use soft words instead: "nazdeekiyan", "woh raat", "had paar ho gayi", "bhool", "ek galti", "sambandh aage badh gaya".
+- No minors, no force or lack of consent, no alcohol/drug as the reason, no violence, no revenge, no real names of famous people.
+- `caption` and `hashtags` stay clean and family-safe (emotional / relationship advice tone) — the bold part is only inside the card text.
+RULE : '';
+
         $prompt = <<<PROMPT
 You write a popular "reader asks, expert answers" advice column that is posted as Instagram Reels text cards.
 Generate {$count} cards in {$langPrompt}.
@@ -125,6 +136,7 @@ Tone & safety:
 - No shaming, no superstition, no fear-mongering.
 - Never mention, recommend or name any app, Telegram/WhatsApp bot, website, social media handle or brand — advice must point to real-life solutions (family, friends, hobbies, counsellor).
 - Characters are always adults unless the category is about children/parenting; never describe minors in any romantic or sexual context.
+{$platformRule}
 
 Fields (all text in {$langPrompt}):
 - `title`: Headline, 10-22 words, emotional and curiosity-driven, describes the situation (no quotes around it).

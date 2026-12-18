@@ -158,7 +158,7 @@ window.SalahVideo = (function () {
         const L = o.labels, P = PAPER[o.lang] || PAPER.gujarati;
         const sols = (Array.isArray(item.solutions) ? item.solutions : [])
             .map(s => typeof s === 'string' ? { heading: '', text: str(s) } : { heading: str(s.heading), text: str(s.text) })
-            .filter(s => s.heading || s.text).slice(0, 5);
+            .filter(s => s.heading || s.text).slice(0, 1);
         const qChunks = chunks(item.question || item.story, 26, 360).slice(0, 6);
         const answer = str(item.answer);
         const takeaway = str(item.takeaway), cta = str(item.cta_question);

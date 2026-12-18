@@ -451,11 +451,11 @@
         const titleBottom = drawTitle(ctx, item.title, 110);
 
         // Body paragraphs
-        const sol = solutionsOf(item);
+        // Sirf 1 samadhan — number nahi, seedha heading + text
+        const sol = solutionsOf(item).slice(0, 1);
         const solSegs = [{ t: L.s, b: true }];
-        sol.forEach((s, i) => {
-            if (s.heading) solSegs.push({ t: num(i + 1) + '. ' + s.heading + ':', b: true });
-            else solSegs.push({ t: num(i + 1) + '.', b: true });
+        sol.forEach(s => {
+            if (s.heading) solSegs.push({ t: s.heading + ':', b: true });
             solSegs.push({ t: s.text, b: false });
         });
 
@@ -477,7 +477,7 @@
         const x = 70, maxW = W - 140;
         const top = titleBottom + 30, bottom = H - 120;
         ctx.fillStyle = pp().ink;
-        K.drawRich(ctx, K.fitRich(ctx, paras, maxW, bottom - top, 44), x, top);
+        K.drawRich(ctx, K.fitRich(ctx, paras, maxW, bottom - top, 52, 30), x, top);
     }
 
     /** Reel ki voiceover ke liye — poora card nahi, sirf mukhya baatein (reel chhoti rahe). */
