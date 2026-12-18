@@ -66,9 +66,11 @@ class ExplainerReelAiService extends ShayariStudioAiService
         $prompt = $this->buildPrompt($topic, $language, $beatCount, $canonicalYt !== null, $presenter);
 
         $raw = [];
-        for ($try = 0; $try < 3; $try++) {
+        // Video har baar poori dobara jaati hai — isliye 2 hi koshish.
+        // WordFilter: sirf local list (AI wala check 1–2 min leta tha, bhakti content me zaroorat nahi)
+        for ($try = 0; $try < ($canonicalYt !== null ? 2 : 3); $try++) {
             $responseText = $canonicalYt !== null
-                ? \App\Support\WordFilter::clean($this->callGeminiWithYoutube($canonicalYt, $prompt))
+                ? \App\Support\WordFilter::cleanLocal($this->callGeminiWithYoutube($canonicalYt, $prompt))
                 : $this->callAi($prompt);
 
             $raw = $this->decodeObject($responseText);
@@ -109,7 +111,8 @@ class ExplainerReelAiService extends ShayariStudioAiService
         $payload = [
             'contents' => [[
                 'parts' => [
-                    ['fileData' => ['fileUri' => $canonicalYtUrl]],
+                    // Bola gaya content + screen ka text chahiye — HD frames nahi (low = ~4x kam tokens, kaafi tez)
+                    ['fileData' => ['fileUri' => $canonicalYtUrl], 'videoMetadata' => ['fps' => 0.5]],
                     ['text' => $prompt],
                 ],
             ]],
@@ -117,23 +120,34 @@ class ExplainerReelAiService extends ShayariStudioAiService
                 'responseMimeType' => 'application/json',
                 'temperature'      => 0.9,
                 'maxOutputTokens'  => 8192,
-                'thinkingConfig'   => [
-                    'thinkingBudget' => 0,
-                ],
+                'mediaResolution'  => 'MEDIA_RESOLUTION_LOW',
             ],
         ];
 
-        $res = \App\Support\GeminiClient::generateContent(
-            config('services.gemini.text_models'),
-            $payload,
-            90,
-            [
-                'retry503' => false,
-                'accept'   => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== '',
-            ],
-        );
+        // Thinking: Gemini 3 par 'low' (pehle client thinkingConfig hata deta tha → lamba sochta, 90s timeout),
+        // 2.5 par band. Har model ka apna setting, isliye ek-ek model.
+        $errors = [];
+        $models = (array) (config('services.gemini.video_models') ?: config('services.gemini.text_models'));
+        $live = array_values(array_filter($models, fn ($m) => ! \Illuminate\Support\Facades\Cache::get('gemini.dead.' . sha1($m))));
+        foreach ($live ?: $models as $model) {
+            $body = $payload;
+            $body['generationConfig']['thinkingConfig'] = str_starts_with($model, 'gemini-2')
+                ? ['thinkingBudget' => 0]
+                : ['thinkingLevel' => 'low'];
+            try {
+                $res = \App\Support\GeminiClient::generateContent([$model], $body, 45, [   // sahi model ~12s me deta hai
+                    'retry503'             => false,
+                    'stripThinkingOnNon25' => false,
+                    'accept'               => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== '',
+                ]);
 
-        return (string) $res->json('candidates.0.content.parts.0.text');
+                return (string) $res->json('candidates.0.content.parts.0.text');
+            } catch (\Throwable $e) {
+                $errors[] = $e->getMessage();
+            }
+        }
+
+        throw new \RuntimeException('YouTube video se script nahi bani: ' . implode(' | ', array_slice($errors, -2)));
     }
 
     protected function buildPrompt(string $topic, string $language, int $beatCount, bool $fromYoutube = false, string $presenter = 'deity'): string

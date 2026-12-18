@@ -72,6 +72,11 @@ return [
             'GEMINI_TEXT_MODELS',
             'gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3-flash-preview,gemini-3.1-flash-lite-preview,gemini-flash-lite-latest'
         )))),
+        // YouTube video samajhne ke models (tez pehle) — 3.5-flash video par 75s+ atakta tha, isliye aakhir me
+        'video_models' => array_filter(array_map('trim', explode(',', env(
+            'GEMINI_VIDEO_MODELS',
+            'gemini-3-flash-preview,gemini-flash-lite-latest,gemini-3.1-flash-lite-preview,gemini-3.5-flash-lite,gemini-3.5-flash'
+        )))),
     ],
 
     // Pixabay — free stock vectors/illustrations (Kids Yoga ke pose images ke liye).
