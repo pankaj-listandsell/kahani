@@ -8,6 +8,7 @@ use App\Models\Part;
 use App\Models\PartCard;
 use App\Models\Setting;
 use App\Models\Story;
+use App\Support\TrendingTags;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -156,6 +157,7 @@ class FacebookService
 
         try {
             $caption ??= $this->buildCaption($card);
+            $caption = TrendingTags::add($caption, 'facebook', $card->part?->story); // FB ke apne viral tags
 
             $jpeg = $this->instagram->jpegPathFor($card);
             $imageUrl = $this->publicUrl($jpeg)
@@ -216,6 +218,7 @@ class FacebookService
 
         try {
             $caption ??= $this->buildCaption($card);
+            $caption = TrendingTags::add($caption, 'facebook', $card->part?->story); // FB ke apne viral tags
 
             // 1) Instagram wala hi reel mp4 (720x1280, voice/music ke saath)
             $mp4 = $this->instagram->mp4PathFor($card);
@@ -489,7 +492,7 @@ class FacebookService
 
             // 2) Ek post, saari photos ke saath
             $res = Http::asForm()->timeout(120)->post($this->apiBase() . '/' . $this->pageId() . '/feed', [
-                'message'        => $this->rashifalAlbumCaption($story, $cards),
+                'message'        => TrendingTags::add($this->rashifalAlbumCaption($story, $cards), 'facebook', $story),
                 'attached_media' => array_map(fn ($id) => json_encode(['media_fbid' => $id]), $mediaIds),
                 'access_token'   => $this->token(),
             ]);
@@ -628,7 +631,7 @@ class FacebookService
             $description = str_contains($caption, '[CHAPTERS]')
                 ? str_replace('[CHAPTERS]', $chapters, $caption)
                 : $caption . ($chapters !== '' ? "\n\n" . $chapters : '');
-            $description = $this->forFacebook(preg_replace("/\n{3,}/", "\n\n", $description));
+            $description = TrendingTags::add($this->forFacebook(preg_replace("/\n{3,}/", "\n\n", $description)), 'facebook', $part->story);
 
             $req = Http::timeout(1200)
                 ->attach('source', fopen($disk->path($mp4), 'r'), 'saptahik-rashifal.mp4');
@@ -667,7 +670,7 @@ class FacebookService
     {
         $text = trim((string) $first->yt_caption) ?: $this->youtube($part)->buildTitle($first, $part);
 
-        return $this->forFacebook($text);
+        return TrendingTags::add($this->forFacebook($text), 'facebook', $part->story);
     }
 
     /** YouTube wala text Facebook ke hisaab se: #Shorts nahi, "Subscribe" → "Follow", suffix ant me. */

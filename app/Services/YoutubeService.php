@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Part;
 use App\Models\PartCard;
 use App\Models\Setting;
+use App\Support\TrendingTags;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -843,7 +844,7 @@ class YoutubeService
             $id  = $this->uploadShort(
                 Storage::disk('public')->path($mp4),
                 $this->buildTitle($card),
-                $this->buildDescription($card),
+                TrendingTags::add($this->buildDescription($card), 'youtube', $card->part?->story),
                 (string) $this->setting('yt_privacy', 'public'),
             );
 
@@ -1013,7 +1014,7 @@ class YoutubeService
             $id  = $this->uploadShort(
                 Storage::disk('public')->path($mp4),
                 $this->buildTitle($first, $part),
-                $this->buildDescription($first, $part),
+                TrendingTags::add($this->buildDescription($first, $part), 'youtube', $part->story),
                 (string) $this->setting('yt_privacy', 'public'),
             );
 
@@ -1700,7 +1701,8 @@ class YoutubeService
             $description = str_contains($caption, '[CHAPTERS]')
                 ? str_replace('[CHAPTERS]', $chapters, $caption)
                 : $caption . ($chapters !== '' ? "\n\n" . $chapters : '');
-            $description = preg_replace("/\n{3,}/", "\n\n", $description);
+            // Lamba video: #shorts nahi, apne viral tags
+            $description = TrendingTags::add(preg_replace("/\n{3,}/", "\n\n", $description), 'youtube_long', $part->story);
 
             $id = $this->uploadShort(
                 Storage::disk('public')->path($built['mp4']),

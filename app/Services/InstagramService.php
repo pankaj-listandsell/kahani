@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PartCard;
 use App\Models\Setting;
+use App\Support\TrendingTags;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -241,6 +242,7 @@ class InstagramService
 
         try {
             $caption ??= $this->buildCaption($card);
+            $caption = TrendingTags::add($caption, 'instagram', $card->part?->story); // IG ke apne viral tags
 
             // Instagram sirf JPEG leta hai → JPEG banao → public URL do
             // (pehle apna hosting URL, warna temp host).
@@ -306,6 +308,7 @@ class InstagramService
 
         try {
             $caption ??= $this->buildCaption($card);
+            $caption = TrendingTags::add($caption, 'instagram', $card->part?->story); // IG ke apne viral tags
             $disk = Storage::disk('public');
             $childIds = [];
 
@@ -414,6 +417,7 @@ class InstagramService
 
         try {
             $caption ??= $this->buildCaption($card);
+            $caption = TrendingTags::add($caption, 'instagram', $card->part?->story); // IG ke apne viral tags
 
             // 1) Card image → MP4 video
             $mp4 = $this->mp4PathFor($card);
