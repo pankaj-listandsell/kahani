@@ -152,13 +152,22 @@ class RashifalAdvanceAutoPostTest extends TestCase
         }
     }
 
-    /** Aaj ka bacha kal wale set ke baad jaata hai (gum nahi hota); setting band ho to kal ka kabhi nahi. */
-    public function test_leftover_goes_after_tomorrow_and_off_means_same_day_only(): void
+    /** Advance time ke baad sirf kal ka jaata hai — aaj ka bacha skip (kabhi upload nahi); setting band ho to kal ka kabhi nahi. */
+    public function test_after_advance_time_todays_leftovers_are_skipped_and_off_means_same_day_only(): void
     {
         $user = $this->seedDays('18:00-23:30', 30, '18:00');
         $this->runClock('2026-12-12 18:00', '2026-12-12 23:45');
-        $this->assertSame('12 21:30 → 12 daily', $this->log['yt'][7]);
-        $this->assertSame('12 21:30 → 12 daily', $this->log['fb'][7]);
+        foreach (['yt', 'fb'] as $p) {
+            // 12 slot khaali the, par sirf 13 ke 7 (daily + 6 rashi) gaye — 12 ka ek bhi nahi
+            $this->assertSame(
+                ['12 18:00 → 13 daily', ...array_map(fn ($n) => '12 ' . sprintf('%02d:%02d', 18 + intdiv($n * 30, 60), ($n * 30) % 60) . " → 13 rashi{$n}", range(1, 6))],
+                $this->log[$p], $p
+            );
+        }
+        // Agle din bhi 12 ka bacha nahi jaata
+        $this->log = [];
+        $this->runClock('2026-12-13 00:00', '2026-12-13 17:45');
+        $this->assertSame([], $this->log, '12 ke bache video skip hi rahe');
 
         Setting::putFor($user->id, Story::RASHI_ADVANCE_KEY, '');
         $this->log = [];

@@ -36,6 +36,7 @@ class Menu
             'khaas_din'   => ['route' => 'admin.khaas_din.index', 'active' => 'admin.khaas_din.*',   'icon' => '📅', 'label' => 'Khaas Din Video',        'restrict' => true],
             'toon'        => ['route' => 'admin.toon.index',      'active' => 'admin.toon.*',        'icon' => '🎬', 'label' => 'Animated Katha',         'restrict' => true],
             'vastu'       => ['route' => 'admin.vastu.index',   'active' => 'admin.vastu.*',     'icon' => '🏠', 'label' => 'Vastu Video',            'restrict' => true],
+            'pandit_studio' => ['route' => 'admin.pandit_studio.index', 'active' => 'admin.pandit_studio.*', 'icon' => '🧘', 'label' => 'Pandit Video Studio', 'restrict' => true],
             'carousels'   => ['route' => 'admin.carousels.index', 'active' => 'admin.carousels.*',   'icon' => '🎠', 'label' => 'Dharma Carousels',       'restrict' => true],
             'instagram'   => ['route' => 'admin.instagram.index', 'active' => 'admin.instagram.*',   'icon' => '📸', 'label' => 'Instagram',              'restrict' => false],
             'youtube'     => ['route' => 'admin.youtube.index',   'active' => 'admin.youtube.*',     'icon' => '▶️', 'label' => 'YouTube',                'restrict' => false],

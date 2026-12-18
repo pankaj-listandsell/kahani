@@ -112,6 +112,62 @@ class CustomReelVaultTest extends TestCase
         ]);
     }
 
+    /** User ki pandit_studio video (story → part → card) seedha DB me. */
+    private function studioCard(User $owner, string $title): PartCard
+    {
+        $story = \App\Models\Story::create(['user_id' => $owner->id, 'title' => 'Pandit Video Studio', 'slug' => 'ps-' . $owner->id . '-' . uniqid(), 'type' => 'pandit_studio', 'category' => 'Pandit Video Studio']);
+        $part = $story->parts()->create(['sort_order' => 1, 'body' => 'x']);
+
+        return $part->cards()->create(['sort_order' => 1, 'image_path' => 'cards/x.jpg', 'text' => $title]);
+    }
+
+    public function test_pandit_studio_is_its_own_menu_that_admin_can_give_to_users(): void
+    {
+        $admin = $this->makeUser('admin');
+        $allowed = $this->makeUser('user');
+        $allowed->update(['menus' => ['pandit_studio']]);
+        $other = User::create(['name' => 'Other', 'email' => 'other@example.com', 'password' => bcrypt('secret'), 'role' => 'user', 'menus' => ['pandit_studio']]);
+        $blocked = User::create(['name' => 'Blocked', 'email' => 'blocked@example.com', 'password' => bcrypt('secret'), 'role' => 'user', 'menus' => ['rashifal']]);
+
+        // Menu: restrictable (user form me on/off), admin + diye gaye user ko dikhe
+        $this->assertContains('pandit_studio', Menu::restrictableKeys());
+        $this->assertArrayHasKey('pandit_studio', Menu::forUser($admin));
+        $this->assertArrayHasKey('pandit_studio', Menu::forUser($allowed->fresh()));
+        $this->assertArrayNotHasKey('pandit_studio', Menu::forUser($blocked));
+
+        $mine = $this->studioCard($allowed, 'Meri pandit video');
+        $theirs = $this->studioCard($other, 'Dusre ki pandit video');
+
+        // Diya gaya user: page khule, sirf apni video, builder studio routes par, upload box nahi
+        $this->actingAs($allowed->fresh())->get(route('admin.pandit_studio.index'))
+            ->assertOk()
+            ->assertSee('Pandit Video Studio')
+            ->assertSee('Meri pandit video')
+            ->assertDontSee('Dusre ki pandit video')
+            ->assertSee('pandit-studio\\/generate', false)   // @json me slash escaped
+            ->assertDontSee('Vault me Nayi Reel Save Karein');
+
+        // Dusre ki video delete nahi
+        $this->actingAs($allowed->fresh())->delete(route('admin.pandit_studio.destroy', $theirs))->assertForbidden();
+        $this->assertNotNull(PartCard::find($theirs->id));
+
+        // Admin: sabki video
+        $this->actingAs($admin)->get(route('admin.pandit_studio.index'))
+            ->assertOk()->assertSee('Meri pandit video')->assertSee('Dusre ki pandit video');
+
+        // Studio ki video Admin Vault me nahi (alag type)
+        $this->actingAs($admin)->get(route('admin.custom_reels.index'))->assertOk()->assertDontSee('Meri pandit video');
+
+        // Menu nahi diya → studio band; Vault regular user ke liye band hi
+        $this->actingAs($blocked)->get(route('admin.pandit_studio.index'))->assertForbidden();
+        $this->actingAs($blocked)->postJson(route('admin.pandit_studio.generate'), ['youtube_url' => 'https://youtu.be/Symiy2kiQNw'])->assertForbidden();
+        $this->actingAs($allowed->fresh())->get(route('admin.custom_reels.index'))->assertForbidden();
+
+        // Apni video delete ho jaaye
+        $this->actingAs($allowed->fresh())->delete(route('admin.pandit_studio.destroy', $mine))->assertRedirect();
+        $this->assertNull(PartCard::find($mine->id));
+    }
+
     public function test_menu_shows_vault_only_to_admin_and_blocks_regular_users(): void
     {
         $admin = $this->makeUser('admin');

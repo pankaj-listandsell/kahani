@@ -144,6 +144,7 @@ class GrowthFeaturesTest extends TestCase
         config()->set('services.gemini.key', 'test-key-123');
         config()->set('services.gemini.keys', '');
         config()->set('services.gemini.text_models', ['gemini-2.5-flash']);
+        config()->set('services.gemini.video_models', ['gemini-2.5-flash']);
         $mockScript = json_encode([
             'title'        => 'शिवलिंग पर न चढ़ाएं ये 5 चीज़ें',
             'header_label' => '✦ शिव पुराण · पूजा नियम ✦',
@@ -168,11 +169,11 @@ class GrowthFeaturesTest extends TestCase
 
         $genRes = $this->actingAs($admin)
             ->postJson(route('admin.custom_reels.generate'), [
-                'topic'   => 'शिवलिंग पूजा 5 नियम',
-                'palette' => 'crimson',
-                'beats'   => 5,
+                'youtube_url' => 'https://www.youtube.com/shorts/Symiy2kiQNw',   // sirf YouTube link se (topic/beats/theme nahi)
+                'presenter'   => 'deity',
             ]);
-        $genRes->assertOk()->assertJsonPath('ok', true)->assertJsonPath('script.palette', 'crimson');
+        $genRes->assertOk()->assertJsonPath('ok', true);
+        $this->assertContains($genRes->json('script.palette'), \App\Services\ExplainerReelAiService::PALETTES);   // theme apne aap
         $this->assertGreaterThanOrEqual(4, count($genRes->json('script.beats')));
 
         // Build animated reel into Vault (fake ffmpeg process creates output mp4 + fake image cover)

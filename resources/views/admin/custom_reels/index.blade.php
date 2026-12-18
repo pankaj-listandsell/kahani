@@ -1,5 +1,6 @@
 @extends('layouts.admin')
-@section('title', '🎞️ Admin Video Vault')
+@php $studio = $studio ?? false; $rp = $rp ?? 'admin.custom_reels'; @endphp
+@section('title', $studio ? '🧘 Pandit Video Studio' : '🎞️ Admin Video Vault')
 
 @section('content')
 <div class="space-y-6">
@@ -7,10 +8,17 @@
     <div class="bg-gradient-to-r from-slate-900 via-indigo-900 to-purple-900 rounded-2xl p-6 text-white shadow-md">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
+                @if ($studio)
+                <span class="inline-block px-2.5 py-1 bg-amber-400/20 text-amber-200 border border-amber-300/30 rounded-full text-xs font-bold uppercase tracking-wider mb-2">🧘 YouTube → Pandit Video</span>
+                <h1 class="text-2xl font-bold">Pandit Video Studio ({{ $reels->count() }})</h1>
+                <p class="text-indigo-200 text-sm mt-1">YouTube video ka link daalo → wahi content Hindi / Gujarati me 2D Pandit ya Deity video ban kar yahan save hoga — MP4 + Cover download karein aur Caption + Hashtags copy karke post karein.</p>
+                @else
                 <span class="inline-block px-2.5 py-1 bg-amber-400/20 text-amber-200 border border-amber-300/30 rounded-full text-xs font-bold uppercase tracking-wider mb-2">🔒 Admin Only · Private Reels Vault</span>
                 <h1 class="text-2xl font-bold">Admin Video Vault ({{ $reels->count() }})</h1>
                 <p class="text-indigo-200 text-sm mt-1">Yahan sirf Admin ko dikhne wali ready Reels save hoti hain — 1-click me MP4 video aur Cover download karein, aur Caption + Hashtags copy karke Instagram par post karein.</p>
+                @endif
             </div>
+            @unless ($studio)
             <div class="flex flex-wrap gap-2 shrink-0">
                 <button type="button" onclick="document.getElementById('builderBox').classList.toggle('hidden')"
                         class="bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold px-4 py-2.5 rounded-xl shadow transition">
@@ -21,15 +29,16 @@
                     ➕ Video Upload
                 </button>
             </div>
+            @endunless
         </div>
     </div>
 
     {{-- ✨ In-App Viral Explainer Reel Builder --}}
-    <div id="builderBox" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-5 shadow-sm space-y-4">
+    <div id="builderBox" class="{{ $studio ? '' : 'hidden' }} bg-white rounded-2xl border-2 border-indigo-200 p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
                 <h2 class="font-bold text-slate-800 text-base">✨ AI Viral Explainer & YouTube → Vector Pandit Studio</h2>
-                <p class="text-xs text-slate-500">Kisi bhi language ka YouTube video link daalo → wahi content, wahi points chuni hui bhasha me — AI awaaz + 2D Vector Pandit / Deity video seedha Vault me banegi.</p>
+                <p class="text-xs text-slate-500">Kisi bhi language ka YouTube video link daalo → wahi content, wahi points chuni hui bhasha me — AI awaaz + 2D Vector Pandit / Deity video ban kar seedha neeche save hogi.</p>
             </div>
             <span id="exStatus" class="hidden text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
         </div>
@@ -76,7 +85,7 @@
                 <canvas id="exCanvas" width="540" height="960" class="w-full aspect-[9/16] rounded-xl bg-slate-950 border border-slate-300 shadow"></canvas>
                 <div class="flex gap-2">
                     <button id="exPreviewBtn" type="button" class="flex-1 text-xs font-bold border border-indigo-300 text-indigo-800 hover:bg-indigo-50 py-2.5 rounded-lg">▶ Preview</button>
-                    <button id="exBuildBtn" type="button" class="flex-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg shadow">🎬 Build & Save to Vault</button>
+                    <button id="exBuildBtn" type="button" class="flex-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg shadow">🎬 Build & Save</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <label class="block font-semibold text-slate-600">🎙 Persona
@@ -122,8 +131,9 @@
         </div>
     @endif
 
-    {{-- Upload Form --}}
-    <form id="uploadBox" method="POST" action="{{ route('admin.custom_reels.store') }}" enctype="multipart/form-data"
+    {{-- Upload Form (sirf Vault) --}}
+    @unless ($studio)
+    <form id="uploadBox" method="POST" action="{{ route($rp . '.store') }}" enctype="multipart/form-data"
           class="{{ $errors->any() ? '' : 'hidden' }} bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
         @csrf
         <h2 class="font-bold text-slate-800 text-base">📤 Vault me Nayi Reel Save Karein</h2>
@@ -160,13 +170,14 @@
             </button>
         </div>
     </form>
+    @endunless
 
     {{-- Video Grid --}}
     @if ($reels->isEmpty())
         <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center text-slate-400">
             <span class="text-4xl block mb-2">🎞️</span>
-            <p class="font-bold text-slate-600">Abhi Vault me koi video nahi hai</p>
-            <p class="text-xs mt-1">Upar "Nayi Video Upload Karein" se apni MP4 + Cover + Caption save karein.</p>
+            <p class="font-bold text-slate-600">{{ $studio ? 'Abhi koi video nahi bani' : 'Abhi Vault me koi video nahi hai' }}</p>
+            <p class="text-xs mt-1">{{ $studio ? 'Upar YouTube link daal kar "Script Banao" dabao.' : 'Upar "Nayi Video Upload Karein" se apni MP4 + Cover + Caption save karein.' }}</p>
         </div>
     @else
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -181,7 +192,7 @@
                                 @if ($r['size_mb']) · {{ $r['size_mb'] }} MB @endif
                             </p>
                         </div>
-                        <form method="POST" action="{{ route('admin.custom_reels.destroy', $card) }}" onsubmit="return confirm('Is video ko Vault se delete karein?')">
+                        <form method="POST" action="{{ route($rp . '.destroy', $card) }}" onsubmit="return confirm('Is video ko delete karein?')">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-xs px-2 py-1 rounded bg-red-500/20 text-red-200 hover:bg-red-500/40 transition" title="Delete">🗑</button>
                         </form>
@@ -202,13 +213,13 @@
                     {{-- Download Buttons --}}
                     <div class="px-3 pt-3 flex gap-2">
                         @if ($r['video_url'])
-                            <a href="{{ route('admin.custom_reels.download_video', $card) }}"
+                            <a href="{{ route($rp . '.download_video', $card) }}"
                                class="flex-1 text-center text-xs font-bold bg-indigo-700 hover:bg-indigo-800 text-white py-2 px-3 rounded-lg transition">
                                 ⬇️ Download Video
                             </a>
                         @endif
                         @if ($r['cover_url'])
-                            <a href="{{ route('admin.custom_reels.download_cover', $card) }}"
+                            <a href="{{ route($rp . '.download_cover', $card) }}"
                                class="text-center text-xs font-bold border border-slate-300 text-slate-700 hover:bg-slate-50 py-2 px-3 rounded-lg transition">
                                 🖼 Cover JPG
                             </a>
@@ -252,7 +263,7 @@
 
                         <details class="border-t border-slate-100 pt-2">
                             <summary class="cursor-pointer font-semibold text-slate-500 hover:text-slate-800">✏️ Edit Title / Caption / Hashtags</summary>
-                            <form method="POST" action="{{ route('admin.custom_reels.update', $card) }}" class="mt-2 space-y-2">
+                            <form method="POST" action="{{ route($rp . '.update', $card) }}" class="mt-2 space-y-2">
                                 @csrf @method('PUT')
                                 <input type="text" name="title" required value="{{ $r['title'] }}" class="w-full rounded border border-slate-300 px-2 py-1 text-xs">
                                 <textarea name="caption" rows="3" class="w-full rounded border border-slate-300 px-2 py-1 text-xs" placeholder="Caption">{{ $r['caption'] }}</textarea>
@@ -296,9 +307,9 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
 
 (function () {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
-    const GEN_URL = @json(route('admin.custom_reels.generate'));
-    const VOICE_URL = @json(route('admin.custom_reels.voice'));
-    const BUILD_URL = @json(route('admin.custom_reels.build'));
+    const GEN_URL = @json(route($rp . '.generate'));
+    const VOICE_URL = @json(route($rp . '.voice'));
+    const BUILD_URL = @json(route($rp . '.build'));
     const DEITIES = @json(\App\Services\ExplainerReelAiService::DEITIES);
     const PROPS = @json(\App\Services\ExplainerReelAiService::PROPS);
     const el = id => document.getElementById(id);
@@ -447,7 +458,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             el('exWorkspace').classList.remove('hidden');
             renderBeatsEditor();
             await redrawCover();
-            setProg(100, '✅ Script & Preview ready! Ab neeche "Build & Save to Vault" dabao.');
+            setProg(100, '✅ Script & Preview ready! Ab neeche "Build & Save" dabao.');
             status('✅ Script ready! Preview ya Build karein.');
         } catch (e) {
             setProg(null);
@@ -533,8 +544,8 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             const br = await fetch(BUILD_URL, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, body: fd });
             const bd = await br.json();
             if (!bd.ok) throw new Error(bd.error || 'Build error');
-            setProg(100, '✅ Video Vault me save ho gayi!');
-            status('✅ Vault me save ho gayi! Reloading...');
+            setProg(100, '✅ Video save ho gayi!');
+            status('✅ Video save ho gayi! Reloading...');
             setTimeout(() => location.reload(), 800);
         } catch (e) {
             setProg(null);

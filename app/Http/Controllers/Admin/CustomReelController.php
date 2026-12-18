@@ -27,10 +27,21 @@ class CustomReelController extends Controller
 
     public const TYPE = 'custom_reel';
 
+    /** Studio (PanditStudioController) isi controller ko apne type / routes ke saath chalata hai. */
+    protected const STORY_TITLE = 'Admin Video Vault';
+
+    protected const ROUTES = 'admin.custom_reels';
+
+    /** Kiske videos dikhein — Vault: sab (sirf admin aata hai). */
+    protected function scopeOwner($query)
+    {
+        return $query;
+    }
+
     public function index()
     {
         $cards = PartCard::query()
-            ->whereHas('part.story', fn ($q) => $q->where('type', self::TYPE))
+            ->whereHas('part.story', fn ($q) => $this->scopeOwner($q->where('type', static::TYPE)))
             ->latest('id')
             ->get()
             ->map(function (PartCard $card) {
@@ -53,7 +64,7 @@ class CustomReelController extends Controller
                 ];
             });
 
-        return view('admin.custom_reels.index', ['reels' => $cards]);
+        return view('admin.custom_reels.index', ['reels' => $cards, 'studio' => static::TYPE !== self::TYPE, 'rp' => static::ROUTES]);
     }
 
     public function store(Request $request)
@@ -293,11 +304,11 @@ class CustomReelController extends Controller
         string $notes,
     ): PartCard {
         $story = Story::firstOrCreate(
-            ['user_id' => $userId, 'type' => self::TYPE, 'language' => 'hindi', 'category' => 'Admin Vault'],
-            ['title' => 'Admin Video Vault', 'status' => 'draft', 'tts_mode' => 'voice']
+            ['user_id' => $userId, 'type' => static::TYPE, 'language' => 'hindi', 'category' => static::STORY_TITLE],
+            ['title' => static::STORY_TITLE, 'status' => 'draft', 'tts_mode' => 'voice']
         );
         $part = $story->parts()->orderBy('sort_order')->first()
-            ?? $story->parts()->create(['sort_order' => 1, 'body' => 'Admin Video Vault']);
+            ?? $story->parts()->create(['sort_order' => 1, 'body' => static::STORY_TITLE]);
 
         return $part->cards()->create([
             'sort_order' => (int) $part->cards()->max('sort_order') + 1,
@@ -307,10 +318,10 @@ class CustomReelController extends Controller
         ]);
     }
 
-    private function ensureVaultCard(PartCard $card): void
+    protected function ensureVaultCard(PartCard $card): void
     {
         $card->loadMissing('part.story');
-        abort_unless($card->part?->story?->type === self::TYPE, 404);
+        abort_unless($card->part?->story?->type === static::TYPE, 404);
     }
 
     private static function buildCardText(string $title, string $notes): string

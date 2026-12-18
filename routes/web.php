@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CardController;
 use App\Http\Controllers\Admin\CarouselController;
 use App\Http\Controllers\Admin\CustomReelController;
+use App\Http\Controllers\Admin\PanditStudioController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FacebookController;
 use App\Http\Controllers\Admin\InstagramController;
@@ -256,6 +257,16 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::delete('toon/{story}', [ToonKathaController::class, 'destroy'])->name('toon.destroy');
 
     // 🏠 Vastu Video — AI tasveer + apna animation (6 look, compass, sahi/galat), Hindi + Gujarati
+    // 🧘 Pandit Video Studio — YouTube link → Vector Pandit / Deity video (menu: pandit_studio, admin users ko de sakta hai)
+    Route::get('pandit-studio', [PanditStudioController::class, 'index'])->name('pandit_studio.index');
+    Route::post('pandit-studio/generate', [PanditStudioController::class, 'generate'])->name('pandit_studio.generate');
+    Route::post('pandit-studio/voice', [PanditStudioController::class, 'voice'])->name('pandit_studio.voice');
+    Route::post('pandit-studio/build', [PanditStudioController::class, 'build'])->name('pandit_studio.build');
+    Route::put('pandit-studio/{card}', [PanditStudioController::class, 'update'])->whereNumber('card')->name('pandit_studio.update');
+    Route::get('pandit-studio/{card}/download', [PanditStudioController::class, 'downloadVideo'])->whereNumber('card')->name('pandit_studio.download_video');
+    Route::get('pandit-studio/{card}/cover', [PanditStudioController::class, 'downloadCover'])->whereNumber('card')->name('pandit_studio.download_cover');
+    Route::delete('pandit-studio/{card}', [PanditStudioController::class, 'destroy'])->whereNumber('card')->name('pandit_studio.destroy');
+
     Route::get('vastu', [VastuController::class, 'index'])->name('vastu.index');
     Route::post('vastu/generate', [VastuController::class, 'generate'])->name('vastu.generate');
     Route::post('vastu/voice', [VastuController::class, 'voice'])->name('vastu.voice');

@@ -206,9 +206,12 @@ class RashifalVideoVoiceTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2026-12-12 18:00'));
         $this->assertSame($tomorrow->id, Story::nextRashifalCard($user->id, 'instagram', 'ig_status')?->id);
 
-        // Aaj nu bachelu hoy to pehla te
+        // Aaj nu bachelu skip: 18:00 pachhi fakt kal nu — aaj nu kyarey nahi
         $today->update(['ig_status' => null]);
-        $this->assertSame($today->id, Story::nextRashifalCard($user->id, 'instagram', 'ig_status')?->id);
+        $this->assertSame($tomorrow->id, Story::nextRashifalCard($user->id, 'instagram', 'ig_status')?->id);
+        $tomorrow->update(['ig_status' => 'posted']);
+        $this->assertNull(Story::nextRashifalCard($user->id, 'instagram', 'ig_status'), 'aaj nu bachelu pachhu nahi aave');
+        $tomorrow->update(['ig_status' => null]);
 
         // Kal savare: kal nu post thai gayu hoy to pharithi nahi
         $today->update(['ig_status' => 'posted']);
