@@ -2245,6 +2245,35 @@ PROMPT;
     }
 
     /**
+     * AI ka JSON text → array. ```json fence, aage/peeche ki faltu line aur trailing comma jaisi
+     * chhoti galtiyan khud theek karta hai. Na bane to null.
+     */
+    public static function decodeAiJson(string $raw): ?array
+    {
+        $clean = trim($raw);
+        $clean = preg_replace('/^```(?:json)?\s*/i', '', $clean);
+        $clean = trim(preg_replace('/\s*```$/', '', $clean));
+
+        $data = json_decode($clean, true);
+        if (is_array($data)) {
+            return $data;
+        }
+
+        // Sirf pehle [ / { se aakhri ] / } tak ka hissa
+        $start = strcspn($clean, '[{');
+        $end   = max(strrpos($clean, ']') ?: -1, strrpos($clean, '}') ?: -1);
+        if ($start >= strlen($clean) || $end <= $start) {
+            return null;
+        }
+        $clean = substr($clean, $start, $end - $start + 1);
+        $clean = preg_replace('/,\s*([\]}])/', '$1', $clean);   // trailing comma
+
+        $data = json_decode($clean, true);
+
+        return is_array($data) ? $data : null;
+    }
+
+    /**
      * Gemini JSON Helper
      */
     protected function callGeminiJson(string $prompt, int $timeout = 30): array
@@ -2257,24 +2286,28 @@ PROMPT;
                 'temperature'      => 0.7,
                 'thinkingConfig'   => ['thinkingBudget' => 0],
                 'responseMimeType' => 'application/json',
+                // Gujarati/Hindi me 12 rashi jaisa lamba JSON default limit par beech me kat jata tha
+                'maxOutputTokens'  => 32768,
             ],
         ];
 
+        // Adhoora (MAX_TOKENS) ya toota JSON → agla model try karo
         $res = GeminiClient::generateContent(
             config('services.gemini.text_models'),
             $payload,
             $timeout,
-            ['accept' => fn ($r) => (string) $r->json('candidates.0.content.parts.0.text') !== ''],
+            ['accept' => fn ($r) => $r->json('candidates.0.finishReason') !== 'MAX_TOKENS'
+                && is_array(self::decodeAiJson((string) $r->json('candidates.0.content.parts.0.text')))],
         );
 
-        $raw   = (string) $res->json('candidates.0.content.parts.0.text');
-        $clean = trim($raw);
-        $clean = preg_replace('/^```(?:json)?\s*/i', '', $clean);
-        $clean = preg_replace('/\s*```$/', '', $clean);
-        $clean = trim($clean);
-
-        $data = json_decode($clean, true);
+        $raw  = (string) $res->json('candidates.0.content.parts.0.text');
+        $data = self::decodeAiJson($raw);
         if (! is_array($data)) {
+            \Illuminate\Support\Facades\Log::warning('AI JSON invalid', [
+                'finish' => $res->json('candidates.0.finishReason'),
+                'len'    => strlen($raw),
+                'tail'   => mb_substr($raw, -200),
+            ]);
             throw new \RuntimeException('Invalid JSON response from AI.');
         }
 
