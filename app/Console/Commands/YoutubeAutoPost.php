@@ -24,7 +24,7 @@ class YoutubeAutoPost extends Command
     protected $description = 'Har user ke YouTube channel par next pending card/part ko Short bana ke auto-upload karo (unke time windows me)';
 
     /** "Sirf Rashifal/Varshphal" ON ho to card-pool me sirf ye types (rashifal/short/week/panchang alag raste se aate hain). */
-    private const ASTRO_TYPES = ['varshphal', 'vastu'];
+    private const ASTRO_TYPES = ['varshphal', 'vastu', 'pandit_studio'];
 
     public function handle(YoutubeService $youtube): int
     {
@@ -284,7 +284,7 @@ class YoutubeAutoPost extends Command
 
     protected function publishedStories(int $userId)
     {
-        return Story::where('status', 'published')
+        return Story::autoPostable()
             ->where('user_id', $userId)
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
             ->orderBy('id')

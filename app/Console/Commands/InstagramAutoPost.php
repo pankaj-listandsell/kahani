@@ -195,7 +195,7 @@ class InstagramAutoPost extends Command
             return $vp;
         }
 
-        $stories = Story::where('status', 'published')
+        $stories = Story::autoPostable()
             ->where('user_id', $userId)
             ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards'])
             ->orderBy('id')

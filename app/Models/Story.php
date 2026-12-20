@@ -39,7 +39,21 @@ class Story extends Model
         'shayari', 'joke', 'quote', 'quiz', 'status', 'fact', 'yoga', 'ukhana',
         'puzzle', 'mind_reader', 'this_or_that', 'name_secret', 'salah', 'nuskha', 'prem_patra', 'romance', 'dharmik',
         'janm_mahina', 'varshphal', 'toon_katha', 'constable_guide', 'constable_motivation', 'growth_tips', 'rashi_yog', 'khaas_din', 'vector_video', 'vastu',
+        'pandit_studio',
     ];
+
+    /**
+     * Studios jinki story hamesha "draft" banti hai (videos ek hi story me jamaa hoti hain),
+     * phir bhi unke cards auto-post me jaane chahiye.
+     */
+    public const AUTOPOST_DRAFT_TYPES = ['pandit_studio'];
+
+    /** Auto-post ke layak stories: published, ya upar wale studio types (draft hon to bhi). */
+    public function scopeAutoPostable($query)
+    {
+        return $query->where(fn ($q) => $q->where('status', 'published')
+            ->orWhereIn('type', self::AUTOPOST_DRAFT_TYPES));
+    }
 
     /**
      * Studios jo menu se hata diye gaye — inka purana data Stories page par
