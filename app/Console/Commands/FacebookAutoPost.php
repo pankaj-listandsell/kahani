@@ -232,10 +232,8 @@ class FacebookAutoPost extends Command
     /** Sirf is user ki published stories → parts → cards: pehla fb-unposted card. */
     protected function nextPendingCard(int $userId): ?PartCard
     {
-        // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
-        if ($vp = Story::nextVarshphalCard($userId, 'facebook', 'fb_status')) {
-            return $vp;
-        }
+        // 🔮 Varshphal video: Mesh → Meen kram me agli wali — baaki content ke saath random pool me (slot ke hisab se)
+        $vp = Story::nextVarshphalCard($userId, 'facebook', 'fb_status');
 
         $stories = Story::autoPostable()
             ->where('user_id', $userId)
@@ -281,6 +279,10 @@ class FacebookAutoPost extends Command
         }
 
         // Story cards khatam — collection se RANDOM ek
+        if ($vp) {
+            $randomPool[] = [$vp, 'varshphal'];
+        }
+
         return $this->pickSmart($userId, "fb", $randomPool); // type-wise, performance-weighted pick
     }
 }

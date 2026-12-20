@@ -228,10 +228,8 @@ class YoutubeAutoPost extends Command
     /** Pehla card jise abhi tak YouTube par post nahi kiya. */
     protected function nextPendingCard(int $userId): ?PartCard
     {
-        // 🔮 Varshphal video: Mesh → Meen kram me, roz ki limit (vp_per_day) ke saath — random pool me kabhi nahi
-        if ($vp = Story::nextVarshphalCard($userId, 'youtube', 'yt_status')) {
-            return $vp;
-        }
+        // 🔮 Varshphal video: Mesh → Meen kram me agli wali — baaki content ke saath random pool me (slot ke hisab se)
+        $vp = Story::nextVarshphalCard($userId, 'youtube', 'yt_status');
 
         $randomPool = []; // shayari/joke/quote/quiz — random order me post honge
         // 🔯 Channel sirf jyotish ka (default ON): rashifal/panchang upar aa chuke, yahan sirf Varshphal video
@@ -279,6 +277,10 @@ class YoutubeAutoPost extends Command
         }
 
         // Story cards khatam — collection se RANDOM ek
+        if ($vp) {
+            $randomPool[] = [$vp, 'varshphal'];
+        }
+
         return $this->pickSmart($userId, "yt", $randomPool); // type-wise, performance-weighted pick
     }
 

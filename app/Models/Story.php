@@ -271,24 +271,14 @@ class Story extends Model
     }
 
     /**
-     * 🔮 Varshphal video — random nahi, Mesh → Meen kram me, roz ki limit ke saath.
-     * Settings (har user): vp_per_day (default 1, 0 = band), vp_not_before ("HH:MM", khaali = koi bhi time).
-     * Ek se zyada bhasha ho to pehle ek bhasha ka poora round (purani collection pehle), phir agli.
+     * 🔮 Varshphal video — agli wali Mesh → Meen kram me (auto-post use baaki content ke saath
+     * random pool me daalta hai; post sirf window/slot par). Ek se zyada bhasha ho to pehle ek bhasha ka poora round (purani collection pehle), phir agli.
      *
      * @param  string  $statusCol  ig_status | yt_status | fb_status
      */
     public static function nextVarshphalCard(int $userId, string $platform, string $statusCol): ?PartCard
     {
-        $perDay = max(0, (int) Setting::getFor($userId, 'vp_per_day', '1'));
-        if ($perDay === 0) {
-            return null;
-        }
-        $notBefore = trim((string) Setting::getFor($userId, 'vp_not_before', ''));
-        if (preg_match('/^(\d{1,2}):(\d{2})$/', $notBefore, $m)
-            && now()->lt(now()->startOfDay()->setTime((int) $m[1], (int) $m[2]))) {
-            return null;
-        }
-
+        // Koi roz ki limit / "is time se pehle nahi" nahi — post auto-post ke window/slot par hi hota hai
         $stories = static::where('status', 'published')
             ->where('user_id', $userId)
             ->where('type', 'varshphal')
@@ -298,13 +288,6 @@ class Story extends Model
             ->filter(fn ($s) => $s->targetsPlatform($platform));
         if ($stories->isEmpty()) {
             return null;
-        }
-
-        $cards = $stories->flatMap(fn ($s) => $s->parts->flatMap->cards);
-        $postedCol = str_replace('_status', '_posted_at', $statusCol);
-        $today = $cards->filter(fn ($c) => $c->{$postedCol} && $c->{$postedCol}->isToday())->count();
-        if ($today >= $perDay) {
-            return null; // aaj ka kota poora
         }
 
         $order = array_map('strtolower', \App\Services\VarshphalService::RASHIS);
