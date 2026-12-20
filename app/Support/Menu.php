@@ -63,7 +63,12 @@ class Menu
 
         if ($user?->isAdmin()) {
             $items['custom_reels'] = ['route' => 'admin.custom_reels.index', 'active' => 'admin.custom_reels.*', 'icon' => '🎞️', 'label' => 'Admin Video Vault', 'restrict' => false];
-            $items['users'] = ['route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => '👥', 'label' => 'Users', 'restrict' => false];
+            // Users menu: Analytics ke theek neeche.
+            $users = ['route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => '👥', 'label' => 'Users', 'restrict' => false];
+            $pos   = array_search('analytics', array_keys($items), true);
+            $items = $pos === false
+                ? $items + ['users' => $users]
+                : array_slice($items, 0, $pos + 1, true) + ['users' => $users] + array_slice($items, $pos + 1, null, true);
         }
 
         return $items;
