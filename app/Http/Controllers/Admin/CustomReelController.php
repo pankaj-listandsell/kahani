@@ -344,7 +344,7 @@ class CustomReelController extends Controller
     /** @return array{0:string, 1:string} */
     public static function splitTitleAndNotes(string $raw): array
     {
-        $parts = preg_split('/\R{2,}/', trim($raw), 2);
+        $parts = preg_split('/\R{2,}/u', trim($raw), 2);
 
         return [trim((string) ($parts[0] ?? 'Custom Reel')), trim((string) ($parts[1] ?? ''))];
     }
@@ -352,7 +352,7 @@ class CustomReelController extends Controller
     /** @return array{0:string, 1:string} */
     public static function splitCaptionAndHashtags(string $raw): array
     {
-        $lines = preg_split('/\R/', trim($raw)) ?: [];
+        $lines = preg_split('/\R/u', trim($raw)) ?: [];
         $hashLines = [];
         $bodyLines = [];
         foreach ($lines as $ln) {

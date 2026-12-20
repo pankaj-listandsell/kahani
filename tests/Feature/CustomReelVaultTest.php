@@ -386,4 +386,18 @@ class CustomReelVaultTest extends TestCase
         $this->assertGreaterThan(50, $env[2]); // active tone -> mouth open
         $this->assertSame(0, end($env));       // trailing silence -> mouth closed
     }
+
+    public function test_caption_split_keeps_devanagari_and_gujarati_letters_whole(): void
+    {
+        // "अ" = E0 A4 85, "અ" = E0 AA 85 — bina /u ke \R byte 0x85 par tod deta tha
+        $raw = "वर्ष 2026 के अंत तक बड़ा बदलाव 🌟\nનવા વર્ષની અદભુત શરૂઆત\n\n#Rashifal #Jyotish";
+        [$caption, $hashtags] = CustomReelController::splitCaptionAndHashtags($raw);
+
+        $this->assertSame("वर्ष 2026 के अंत तक बड़ा बदलाव 🌟\nનવા વર્ષની અદભુત શરૂઆત", $caption);
+        $this->assertSame('#Rashifal #Jyotish', $hashtags);
+        $this->assertTrue(mb_check_encoding($caption, 'UTF-8'));
+
+        [$title, $notes] = CustomReelController::splitTitleAndNotes("अंत का उपाय\n\nઅંત");
+        $this->assertSame(['अंत का उपाय', 'અંત'], [$title, $notes]);
+    }
 }

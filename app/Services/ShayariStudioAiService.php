@@ -1150,7 +1150,7 @@ EXTRA: Har item me \"level\" bhi do — 1 (aasaan), 2 (madhyam) ya 3 (kathin). "
 
         // Emoji hatne se bache extra space saaf karo (newlines rehne do)
         $clean = preg_replace('/[ \t]{2,}/', ' ', $clean);
-        $clean = preg_replace('/[ \t]+(\R)/', '$1', $clean);
+        $clean = preg_replace('/[ \t]+(\R)/u', '$1', $clean);
 
         return trim($clean) !== '' ? trim($clean) : trim($text);
     }
