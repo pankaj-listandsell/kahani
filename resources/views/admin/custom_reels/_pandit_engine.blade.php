@@ -108,6 +108,351 @@ window.PanditEngine = (function () {
         amber:   { sky: ['#fff7ed', '#fde68a', '#78350f', '#291005'], bush: ['#b45309', '#d97706', '#92400e', '#78350f', '#451a03'], leaf: ['#f59e0b', '#fcd34d'], temple: 'rgba(120,53,15,0.28)', sun: '254, 215, 120', fade: '30, 14, 3' },
     };
 
+    // ───────── 🎨 Theme scenes (topic ke hisaab se poora alag background — it.scene) ─────────
+    // Pandit beech me (x 300–780, y 400–1500) — scene ka asli hissa upar + dono side me.
+    function vGrad(ctx, stops) {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    function glow(ctx, x, y, r, rgb, a) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(${rgb}, ${a})`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    function rays(ctx, x, y, n, len, rot, col) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = col;
+        for (let i = 0; i < n; i++) {
+            ctx.rotate(TAU / n);
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, -len * 0.07); ctx.lineTo(len, len * 0.07); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+    }
+    function diya(ctx, x, y, s, t, ph) {
+        ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+        glow(ctx, 0, -38, 70, '255, 190, 80', 0.55 + 0.15 * Math.sin(t * 9 + ph));
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath(); ctx.ellipse(0, 0, 42, 18, 0, 0, Math.PI); ctx.fill();
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.ellipse(0, 0, 42, 8, 0, 0, TAU); ctx.fill();
+        const fl = 1 + 0.12 * Math.sin(t * 11 + ph);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.moveTo(0, -4); ctx.quadraticCurveTo(14, -22 * fl, 0, -50 * fl); ctx.quadraticCurveTo(-14, -22 * fl, 0, -4); ctx.fill();
+        ctx.fillStyle = '#fff7ed';
+        ctx.beginPath(); ctx.ellipse(0, -16, 4, 10 * fl, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+    }
+    function genda(ctx, x, y, r, col) {   // gende ka phool
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(120,40,0,0.25)'; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, TAU); ctx.fill();
+    }
+    function toran(ctx, x0, x1, y, sag, t) {   // gende + aam ke patte ki maala
+        const n = 13;
+        for (let i = 0; i <= n; i++) {
+            const k = i / n, x = x0 + (x1 - x0) * k, yy = y + Math.sin(k * Math.PI) * sag + Math.sin(t * 1.5 + i) * 3;
+            if (i % 2 === 1) {
+                ctx.save(); ctx.translate(x, yy + 18); ctx.rotate(Math.sin(t * 1.8 + i) * 0.12);
+                ctx.fillStyle = '#15803d';
+                ctx.beginPath(); ctx.moveTo(-13, 0); ctx.quadraticCurveTo(0, 50, 13, 0); ctx.closePath(); ctx.fill();
+                ctx.restore();
+            }
+            genda(ctx, x, yy, 17, i % 2 ? '#f97316' : '#facc15');
+        }
+    }
+    function shikhar(ctx, cx, base, w, h, col) {   // mandir ka shikhar + kalash
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2, base);
+        ctx.quadraticCurveTo(cx - w * 0.42, base - h * 0.55, cx - w * 0.12, base - h * 0.92);
+        ctx.lineTo(cx + w * 0.12, base - h * 0.92);
+        ctx.quadraticCurveTo(cx + w * 0.42, base - h * 0.55, cx + w / 2, base);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx, base - h * 0.95, w * 0.14, h * 0.05, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, base - h * 1.02, w * 0.05, 0, TAU); ctx.fill();
+    }
+    function bottomFade(ctx, rgb) {
+        const g = ctx.createLinearGradient(0, H * 0.5, 0, H);
+        g.addColorStop(0, `rgba(${rgb}, 0)`); g.addColorStop(0.46, `rgba(${rgb}, 0.72)`); g.addColorStop(1, `rgba(${rgb}, 0.96)`);
+        ctx.fillStyle = g; ctx.fillRect(0, H * 0.5, W, H * 0.5);
+    }
+    function rnd(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+    function stars(ctx, t, n, maxY, seed = 1) {
+        for (let i = 0; i < n; i++) {
+            const x = rnd(i * 3 + seed) * W, y = rnd(i * 7 + seed) * maxY, r = 1.5 + rnd(i * 11 + seed) * 3.5;
+            ctx.fillStyle = `rgba(255,255,240,${0.35 + 0.6 * Math.abs(Math.sin(t * (0.8 + rnd(i)) + i))})`;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+    }
+
+    const SCENE_DRAW = {
+        // 🛕 Mandir: kesariya subah, bada shikhar, dhwaja, ghante, toran, diye
+        mandir(ctx, t) {
+            vGrad(ctx, ['#fff1d6', '#fdba74', '#c2410c', '#5a1a06', '#1f0803']);
+            glow(ctx, 540, 520, 700, '255, 237, 180', 0.75);
+            shikhar(ctx, 175, 1000, 300, 560, 'rgba(110,32,8,0.38)');
+            shikhar(ctx, 905, 1000, 300, 560, 'rgba(110,32,8,0.38)');
+            shikhar(ctx, 540, 980, 560, 820, 'rgba(124,45,18,0.42)');
+            // dhwaja
+            ctx.fillStyle = 'rgba(90,26,6,0.6)'; ctx.fillRect(538, 70, 5, 120);
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath(); ctx.moveTo(543, 74);
+            ctx.quadraticCurveTo(600, 80 + Math.sin(t * 4) * 12, 660, 98 + Math.sin(t * 4 + 1) * 10);
+            ctx.lineTo(543, 140); ctx.closePath(); ctx.fill();
+            // ghante (jhoolte)
+            [[150, 0], [930, 1.6]].forEach(([bx, ph]) => {
+                ctx.save(); ctx.translate(bx, 230); ctx.rotate(Math.sin(t * 2.2 + ph) * 0.18);
+                ctx.strokeStyle = '#a16207'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -230); ctx.lineTo(0, 0); ctx.stroke();
+                ctx.fillStyle = '#eab308';
+                ctx.beginPath(); ctx.moveTo(-34, 70); ctx.quadraticCurveTo(-30, 0, 0, 0); ctx.quadraticCurveTo(30, 0, 34, 70); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.arc(0, 76, 9, 0, TAU); ctx.fill();
+                ctx.restore();
+            });
+            toran(ctx, -20, W + 20, 30, 70, t);
+            bottomFade(ctx, '31, 8, 3');
+            [90, 230, 850, 990].forEach((x, i) => diya(ctx, x, 1080, 1.1, t, i));
+        },
+
+        // 💰 Dhan: sunehri kirne, kalash, girte sikke
+        dhan(ctx, t) {
+            vGrad(ctx, ['#fff7d1', '#fcd34d', '#b45309', '#4a1d04', '#1c0a02']);
+            rays(ctx, 540, 640, 20, 1300, t * 0.12, 'rgba(255,240,170,0.20)');
+            glow(ctx, 540, 640, 560, '255, 228, 140', 0.8);
+            // kalash (dono taraf) — sikkon se bhare
+            [[150, 1.0], [930, -1.0]].forEach(([kx]) => {
+                ctx.save(); ctx.translate(kx, 900);
+                ctx.fillStyle = '#b45309';
+                ctx.beginPath(); ctx.ellipse(0, 0, 105, 120, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = '#d97706'; ctx.fillRect(-55, -150, 110, 40);
+                ctx.fillStyle = '#facc15';
+                for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(-48 + i * 16, -160 - (i % 3) * 10, 20, 9, 0, 0, TAU); ctx.fill(); }
+                ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.ellipse(0, -10, 80, 24, 0, 0, Math.PI); ctx.stroke();
+                ctx.restore();
+            });
+            // girte sikke
+            for (let i = 0; i < 26; i++) {
+                const x = rnd(i * 5) * W, sp = 120 + rnd(i * 9) * 140;
+                const y = ((rnd(i * 13) * H + t * sp) % (H + 100)) - 50;
+                const sq = Math.abs(Math.cos(t * 3 + i));
+                ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#a16207'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(x, y, 22 * Math.max(0.15, sq), 22, 0, 0, TAU); ctx.fill(); ctx.stroke();
+            }
+            bottomFade(ctx, '28, 10, 2');
+        },
+
+        // 🔱 Kailash: raat, chaand, barf wale pahaad, trishul, girti barf
+        kailash(ctx, t) {
+            vGrad(ctx, ['#0b1030', '#1e2a6b', '#3b4fa0', '#141a45', '#05060f']);
+            stars(ctx, t, 60, 700, 3);
+            // ardh-chandra
+            glow(ctx, 860, 230, 260, '220, 230, 255', 0.45);
+            ctx.fillStyle = '#f1f5ff'; ctx.beginPath(); ctx.arc(860, 230, 92, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#16205a'; ctx.beginPath(); ctx.arc(900, 205, 84, 0, TAU); ctx.fill();
+            // pahaad
+            [[0, 1060, 360, 560, '#334a8f'], [330, 1000, 420, 640, '#2b3c7a'], [640, 1060, 460, 600, '#3a529c']].forEach(([x, base, w, h, c]) => {
+                ctx.fillStyle = c;
+                ctx.beginPath(); ctx.moveTo(x - 80, base); ctx.lineTo(x + w / 2, base - h); ctx.lineTo(x + w + 80, base); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#eef2ff';
+                ctx.beginPath(); ctx.moveTo(x + w / 2, base - h); ctx.lineTo(x + w / 2 - 90, base - h + 150);
+                ctx.lineTo(x + w / 2 - 30, base - h + 120); ctx.lineTo(x + w / 2 + 20, base - h + 160); ctx.lineTo(x + w / 2 + 92, base - h + 150); ctx.closePath(); ctx.fill();
+            });
+            // trishul (baayein)
+            ctx.save(); ctx.translate(140, 330); ctx.fillStyle = 'rgba(226,232,255,0.85)';
+            ctx.fillRect(-7, 0, 14, 520);
+            ctx.beginPath(); ctx.moveTo(0, -110); ctx.lineTo(16, -20); ctx.lineTo(-16, -20); ctx.closePath(); ctx.fill();
+            ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(226,232,255,0.85)';
+            ctx.beginPath(); ctx.moveTo(-60, -90); ctx.quadraticCurveTo(-60, 10, 0, 10); ctx.quadraticCurveTo(60, 10, 60, -90); ctx.stroke();
+            ctx.fillStyle = '#c4b5fd'; ctx.beginPath(); ctx.ellipse(0, 110, 34, 22, 0, 0, TAU); ctx.fill();   // damru jaisa
+            ctx.restore();
+            // barf
+            for (let i = 0; i < 40; i++) {
+                const x = (rnd(i * 4) * W + Math.sin(t + i) * 25) % W, y = (rnd(i * 6) * H + t * (40 + rnd(i) * 50)) % H;
+                ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x, y, 2 + rnd(i * 2) * 4, 0, TAU); ctx.fill();
+            }
+            bottomFade(ctx, '5, 6, 18');
+        },
+
+        // 🎆 Utsav: raat ka aasmaan, aatishbaazi, roshni ki ladi, confetti
+        utsav(ctx, t) {
+            vGrad(ctx, ['#12052e', '#3b0a5c', '#6b1356', '#2a0626', '#0a0210']);
+            stars(ctx, t, 40, 900, 9);
+            const cols = ['255,214,102', '255,120,160', '120,220,255', '190,255,150', '255,170,90'];
+            for (let k = 0; k < 4; k++) {
+                const P = 2.6, ph = k * 0.65, cyc = Math.floor((t + ph) / P), local = ((t + ph) % P) / P;
+                const bx = 120 + rnd(cyc * 7 + k) * 840, by = 160 + rnd(cyc * 11 + k) * 520, col = cols[(cyc + k) % cols.length];
+                const r = 40 + local * 210, a = Math.max(0, 1 - local * 1.15);
+                for (let j = 0; j < 22; j++) {
+                    const ang = j / 22 * TAU;
+                    ctx.fillStyle = `rgba(${col}, ${a})`;
+                    ctx.beginPath(); ctx.arc(bx + Math.cos(ang) * r, by + Math.sin(ang) * r + local * local * 60, 6 * (1 - local * 0.5), 0, TAU); ctx.fill();
+                }
+                glow(ctx, bx, by, r * 0.8, col, a * 0.25);
+            }
+            // roshni ki ladi (do lehrein)
+            [[90, 60], [190, 50]].forEach(([y0, sag], row) => {
+                ctx.strokeStyle = 'rgba(40,20,40,0.6)'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(-10, y0); ctx.quadraticCurveTo(W / 2, y0 + sag * 2, W + 10, y0); ctx.stroke();
+                for (let i = 0; i <= 16; i++) {
+                    const k = i / 16, x = k * W, y = y0 + 4 * sag * k * (1 - k) + 10;
+                    const on = 0.45 + 0.55 * Math.abs(Math.sin(t * 3 + i * 0.9 + row));
+                    const c = cols[(i + row) % cols.length];
+                    glow(ctx, x, y, 34, c, on * 0.6);
+                    ctx.fillStyle = `rgba(${c}, ${on})`; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+                }
+            });
+            for (let i = 0; i < 30; i++) {
+                const x = rnd(i * 2) * W + Math.sin(t * 2 + i) * 30, y = (rnd(i * 8) * H + t * (70 + rnd(i) * 60)) % H;
+                ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3 + i);
+                ctx.fillStyle = `rgba(${cols[i % cols.length]}, 0.8)`; ctx.fillRect(-7, -3, 14, 6); ctx.restore();
+            }
+            bottomFade(ctx, '10, 2, 16');
+        },
+
+        // ♈ Nakshatra: brahmand, ghoomta rashi chakra, grah
+        nakshatra(ctx, t) {
+            vGrad(ctx, ['#020617', '#1e1b4b', '#312e81', '#1e1b4b', '#020617']);
+            stars(ctx, t, 90, H * 0.7, 5);
+            glow(ctx, 540, 640, 620, '129, 140, 248', 0.35);
+            const SIGNS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+            ctx.save(); ctx.translate(540, 640); ctx.rotate(t * 0.08);
+            ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(0, 0, 480, 0, TAU); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, 380, 0, TAU); ctx.stroke();
+            ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(253,224,71,0.35)';
+            ctx.font = '600 58px "Segoe UI Symbol", "Noto Sans Symbols", "DejaVu Sans", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for (let i = 0; i < 12; i++) {
+                const a = i / 12 * TAU;
+                ctx.beginPath(); ctx.moveTo(Math.cos(a) * 380, Math.sin(a) * 380); ctx.lineTo(Math.cos(a) * 480, Math.sin(a) * 480); ctx.stroke();
+                const m = a + TAU / 24;
+                ctx.save(); ctx.translate(Math.cos(m) * 430, Math.sin(m) * 430); ctx.rotate(m + Math.PI / 2);
+                ctx.fillStyle = 'rgba(254,240,138,0.9)'; ctx.fillText(SIGNS[i] + '\uFE0E', 0, 0); ctx.restore();
+            }
+            ctx.restore();
+            // grah: shani (chhalla) + laal mangal
+            ctx.save(); ctx.translate(170, 230);
+            ctx.fillStyle = '#d6b370'; ctx.beginPath(); ctx.arc(0, 0, 62, 0, TAU); ctx.fill();
+            ctx.strokeStyle = 'rgba(240,220,170,0.85)'; ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.ellipse(0, 0, 118, 30, -0.35, 0, TAU); ctx.stroke(); ctx.restore();
+            glow(ctx, 920, 1060, 90, '248, 113, 113', 0.5);
+            ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(920 + Math.sin(t * 0.5) * 10, 1060, 38, 0, TAU); ctx.fill();
+            bottomFade(ctx, '2, 6, 23');
+        },
+
+        // 🏠 Ghar (Vastu): darwaza + toran, khidkiyan, rangoli
+        ghar(ctx, t) {
+            vGrad(ctx, ['#fff8e1', '#fde68a', '#d97706', '#5b2a06', '#1c0d02']);
+            // deewar
+            ctx.fillStyle = '#fbe3b0'; ctx.fillRect(0, 300, W, 900);
+            ctx.fillStyle = 'rgba(180,83,9,0.18)';
+            for (let y = 330; y < 1200; y += 60) ctx.fillRect(0, y, W, 3);
+            // darwaze ka mehraab (pandit beech me khada)
+            ctx.fillStyle = '#7c2d12';
+            ctx.beginPath(); ctx.moveTo(250, 1200); ctx.lineTo(250, 560); ctx.quadraticCurveTo(540, 260, 830, 560); ctx.lineTo(830, 1200); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath(); ctx.moveTo(290, 1200); ctx.lineTo(290, 580); ctx.quadraticCurveTo(540, 320, 790, 580); ctx.lineTo(790, 1200); ctx.closePath(); ctx.fill();
+            glow(ctx, 540, 700, 420, '255, 236, 170', 0.9);
+            // khidkiyan
+            [70, 870].forEach(x => {
+                ctx.fillStyle = '#92400e'; rr(ctx, x, 480, 140, 200, 70); ctx.fill();
+                ctx.fillStyle = '#fde68a'; rr(ctx, x + 14, 494, 112, 172, 56); ctx.fill();
+                ctx.fillStyle = '#92400e'; ctx.fillRect(x + 66, 494, 8, 172); ctx.fillRect(x + 14, 590, 112, 8);
+            });
+            toran(ctx, 240, 840, 420, 40, t);
+            // shubh chinh: dono taraf kalash
+            [140, 940].forEach(x => {
+                ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.ellipse(x, 1000, 60, 70, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = '#15803d';
+                for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(x + i * 18, 912, 11, 34, i * 0.35, 0, TAU); ctx.fill(); }
+                ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.arc(x, 900, 26, 0, TAU); ctx.fill();
+            });
+            bottomFade(ctx, '28, 13, 2');
+            // rangoli (neeche, dheere ghoomti)
+            [[150, 1240], [930, 1240]].forEach(([x, y], k) => {
+                ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.2 * (k ? -1 : 1));
+                ['#f43f5e', '#f59e0b', '#22c55e'].forEach((c, j) => {
+                    ctx.fillStyle = c;
+                    for (let i = 0; i < 8; i++) { ctx.rotate(TAU / 8); ctx.beginPath(); ctx.ellipse(0, 40 - j * 12, 14 - j * 3, 34 - j * 9, 0, 0, TAU); ctx.fill(); }
+                });
+                ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, 14, 0, TAU); ctx.fill();
+                ctx.restore();
+            });
+        },
+
+        // 🦚 Vrindavan: Yamuna, kadamb ke ped, mor pankh, kamal
+        vrindavan(ctx, t) {
+            vGrad(ctx, ['#e0f2fe', '#a5f3fc', '#34d399', '#065f46', '#022c22']);
+            glow(ctx, 540, 380, 520, '255, 255, 230', 0.6);
+            // kadamb ke ped
+            [[110, 640], [970, 600]].forEach(([x, y], k) => {
+                ctx.fillStyle = '#5b3a1e'; ctx.fillRect(x - 22, y, 44, 460);
+                [[0, 0, 190], [-110, 70, 130], [110, 70, 130], [0, -110, 140]].forEach(([dx, dy, r], j) => {
+                    ctx.fillStyle = j % 2 ? '#047857' : '#065f46';
+                    ctx.beginPath(); ctx.arc(x + dx + Math.sin(t + j + k) * 5, y + dy, r, 0, TAU); ctx.fill();
+                });
+                ctx.fillStyle = '#fbbf24';
+                for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(x - 120 + rnd(i + k * 9) * 240, y - 120 + rnd(i * 3 + k) * 220, 10, 0, TAU); ctx.fill(); }
+            });
+            // Yamuna
+            const ry = 1010;
+            const rv = ctx.createLinearGradient(0, ry, 0, ry + 260);
+            rv.addColorStop(0, '#0ea5e9'); rv.addColorStop(1, '#1e3a8a');
+            ctx.fillStyle = rv; ctx.fillRect(0, ry, W, 260);
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 4;
+            for (let r = 0; r < 4; r++) {
+                ctx.beginPath();
+                for (let x = 0; x <= W; x += 20) { const y = ry + 30 + r * 55 + Math.sin(x * 0.02 + t * 2 + r) * 8; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+                ctx.stroke();
+            }
+            // mor pankh (upar ke kone)
+            [[70, 120, 0.5], [1010, 120, -0.5]].forEach(([x, y, a], k) => {
+                ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.sin(t * 1.3 + k) * 0.08);
+                ctx.strokeStyle = '#166534'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(0, 300); ctx.stroke();
+                ctx.fillStyle = 'rgba(21,128,61,0.75)'; ctx.beginPath(); ctx.ellipse(0, 40, 80, 130, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = '#ca8a04'; ctx.beginPath(); ctx.ellipse(0, 10, 50, 66, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = '#0891b2'; ctx.beginPath(); ctx.ellipse(0, 6, 34, 44, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.ellipse(0, 2, 18, 24, 0, 0, TAU); ctx.fill();
+                ctx.restore();
+            });
+            bottomFade(ctx, '2, 30, 24');
+            // kamal
+            [[160, 1180], [900, 1200]].forEach(([x, y], k) => {
+                ctx.save(); ctx.translate(x, y + Math.sin(t * 1.5 + k) * 6);
+                ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.ellipse(0, 18, 90, 20, 0, 0, TAU); ctx.fill();
+                ctx.fillStyle = '#f472b6';
+                for (let i = -2; i <= 2; i++) { ctx.save(); ctx.rotate(i * 0.4); ctx.beginPath(); ctx.ellipse(0, -30, 16, 42, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+                ctx.restore();
+            });
+        },
+
+        // 🌅 Surya: ugta sooraj, ghoomti kirne, ghaat, udte panchhi
+        surya(ctx, t) {
+            vGrad(ctx, ['#fef3c7', '#fdba74', '#f97316', '#7c2d12', '#1c0a03']);
+            rays(ctx, 540, 720, 24, 1400, t * 0.1, 'rgba(255,247,210,0.22)');
+            glow(ctx, 540, 720, 640, '255, 236, 170', 0.85);
+            ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(540, 720, 300, 0, TAU); ctx.fill();
+            ctx.fillStyle = 'rgba(251,146,60,0.45)'; ctx.beginPath(); ctx.arc(540, 720, 300, 0, TAU); ctx.lineWidth = 18; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke();
+            // panchhi
+            ctx.strokeStyle = 'rgba(60,20,5,0.7)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            for (let i = 0; i < 6; i++) {
+                const x = ((rnd(i * 4) * W + t * (60 + i * 8)) % (W + 200)) - 100, y = 160 + rnd(i * 9) * 260 + Math.sin(t * 2 + i) * 10;
+                const f = 12 + Math.sin(t * 8 + i) * 8;
+                ctx.beginPath(); ctx.moveTo(x - 26, y - f); ctx.quadraticCurveTo(x - 10, y - 4, x, y); ctx.quadraticCurveTo(x + 10, y - 4, x + 26, y - f); ctx.stroke();
+            }
+            // nadi + ghaat ki seedhiyan
+            const ry = 1000;
+            ctx.fillStyle = '#c2410c'; ctx.fillRect(0, ry, W, 300);
+            ctx.strokeStyle = 'rgba(254,240,138,0.5)'; ctx.lineWidth = 6;
+            for (let i = 0; i < 6; i++) {
+                const w = 260 - i * 30, y = ry + 20 + i * 34;
+                ctx.beginPath(); ctx.moveTo(540 - w / 2 + Math.sin(t * 2 + i) * 12, y); ctx.lineTo(540 + w / 2 + Math.sin(t * 2 + i) * 12, y); ctx.stroke();
+            }
+            ctx.fillStyle = '#7c2d12';
+            for (let s = 0; s < 4; s++) { ctx.fillRect(0, ry - 40 + s * 40, 220 - s * 40, 40); ctx.fillRect(W - 220 + s * 40, ry - 40 + s * 40, 220 - s * 40, 40); }
+            bottomFade(ctx, '28, 10, 3');
+            [110, 970].forEach((x, i) => diya(ctx, x, 1030, 1.0, t, i + 3));
+        },
+    };
+
     const PARTICLES = Array.from({ length: 24 }, (_, i) => ({
         x: ((i * 257) % W), y: ((i * 389) % H), r: 4 + (i % 6) * 2.5, sp: 16 + (i % 5) * 9, ph: i * 0.7, gold: i % 3 === 0,
     }));
@@ -234,6 +579,11 @@ window.PanditEngine = (function () {
             scrim.addColorStop(0.5, 'rgba(0,0,0,0.12)');
             scrim.addColorStop(1, 'rgba(2,10,8,0.92)');
             ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H);
+        } else if (SCENE_DRAW[it.scene]) {
+            ctx.save();
+            SCENE_DRAW[it.scene](ctx, t);
+            ctx.restore();
+            return;   // scene ke apne particles (sikke/barf/confetti) — upar wale dhool-kan nahi
         } else {
             const M = MOODS[it.palette] || MOODS.royal;
             const [sky0, sky1, bushDark, botDark] = M.sky;

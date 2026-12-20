@@ -20,6 +20,37 @@ class ExplainerReelAiService extends ShayariStudioAiService
         return self::PALETTES[$n % count(self::PALETTES)];
     }
 
+    /**
+     * 🎨 Pandit video ka theme background — topic ke hisaab se poora alag scene (sirf rang nahi).
+     * mandir = puja/vrat/aam · dhan = Lakshmi/Kuber/paisa · kailash = Shiv/Mahadev · utsav = naya saal/tyohar
+     * nakshatra = rashi/grah/yog · ghar = vastu/ghar/dwar · vrindavan = Krishna/Radha · surya = Surya/subah
+     */
+    public const SCENES = ['mandir', 'dhan', 'kailash', 'utsav', 'nakshatra', 'ghar', 'vrindavan', 'surya'];
+
+    /** AI ne scene na diya ho to title/caption ke shabdon se (Hindi + Gujarati + Roman). */
+    public static function sceneFor(string $text): string
+    {
+        $t = mb_strtolower($text);
+        $map = [
+            'utsav'     => ['नया साल', 'नए साल', 'नववर्ष', 'नूतन वर्ष', 'નવું વર્ષ', 'નવા વર્ષ', 'નૂતન વર્ષ', 'new year', 'दिवाली', 'दीपावली', 'દિવાળી', 'होली', 'હોળી', 'उत्सव', 'ઉત્સવ', 'त्योहार', 'તહેવાર', 'जनवरी', 'જાન્યુઆરી'],
+            'dhan'      => ['धन', 'कुबेर', 'लक्ष्मी', 'पैसा', 'पैसे', 'तिजोरी', 'ધન', 'કુબેર', 'લક્ષ્મી', 'પૈસા', 'તિજોરી', 'money', 'kuber', 'lakshmi'],
+            'kailash'   => ['शिव', 'महादेव', 'भोलेनाथ', 'शंकर', 'सोमवार', 'રુદ્ર', 'शिवलिंग', 'શિવ', 'મહાદેવ', 'ભોળાનાથ', 'સોમવાર', 'shiv', 'mahadev'],
+            'vrindavan' => ['कृष्ण', 'श्याम', 'राधा', 'कान्हा', 'गोपाल', 'वृंदावन', 'કૃષ્ણ', 'શ્યામ', 'રાધા', 'કાન્હા', 'ગોપાલ', 'krishna', 'radha'],
+            'ghar'      => ['वास्तु', 'मुख्य द्वार', 'दरवाज', 'घर में', 'घर के', 'વાસ્તુ', 'મુખ્ય દ્વાર', 'દરવાજ', 'ઘરમાં', 'ઘરના', 'vastu'],
+            'surya'     => ['सूर्य', 'सुबह', 'अर्घ्य', 'સૂર્ય', 'સવારે', 'અર્ઘ્ય', 'surya'],
+            'nakshatra' => ['राशि', 'ग्रह', 'योग', 'नक्षत्र', 'गोचर', 'शनि', 'राहु', 'રાશિ', 'ગ્રહ', 'યોગ', 'નક્ષત્ર', 'ગોચર', 'શનિ', 'rashi', 'grah'],
+        ];
+        foreach ($map as $scene => $words) {
+            foreach ($words as $w) {
+                if (str_contains($t, $w)) {
+                    return $scene;
+                }
+            }
+        }
+
+        return 'mandir';
+    }
+
     public const LANGUAGES = ['hindi', 'gujarati'];   // content sirf Hindi + Gujarati
 
     public const PRESENTERS = ['pandit', 'deity'];
@@ -159,6 +190,7 @@ class ExplainerReelAiService extends ShayariStudioAiService
         };
 
         $propsList = implode(', ', self::PROPS);
+        $scenesList = implode(', ', self::SCENES);
         $deitiesList = implode(', ', self::DEITIES);
         $gesturesList = implode(', ', self::GESTURES);
 
@@ -203,6 +235,7 @@ Return STRICT JSON ONLY:
   "cover_cta": "Bottom CTA pill in target language (4-7 words)",
   "caption": "Instagram/YouTube post caption in target language (engaging hook + bullet takeaways + comment question, 300-700 chars, devotional emojis allowed)",
   "hashtags": "#SanatanDharma #Rashifal #Astrology #Shorts ... (7-10 crisp tags space-separated)",
+  "scene": "one of [{$scenesList}] — background theme matching the MAIN topic: dhan = money/Lakshmi/Kuber/wealth, kailash = Shiv/Mahadev/Somvar, utsav = new year/festival/celebration, nakshatra = rashi/grah/yog/astrology predictions, ghar = vastu/home/main door, vrindavan = Krishna/Radha, surya = Surya/morning/sunrise remedy, mandir = puja/vrat/temple/general",
   "beats": [
     {
       "badge": "Phase pill with 1 emoji (max 28 chars, e.g. ⚠️ ૩ રાશિઓ સાવધાન)",
@@ -294,10 +327,16 @@ TXT;
             default    => 'पूरी कथा और सरल उपाय देखें 👇',
         };
 
+        $scene = (string) ($raw['scene'] ?? '');
+        if (! in_array($scene, self::SCENES, true)) {
+            $scene = self::sceneFor(implode(' ', [$raw['title'] ?? '', $raw['cover_title'] ?? '', $raw['caption'] ?? '', $topic]));
+        }
+
         return [
             'title'        => $clean($raw['title'] ?? $topic, 140),
             'language'     => $language,
             'palette'      => $palette,
+            'scene'        => $scene,
             'presenter'    => $presenter,
             'header_label' => mb_substr(trim((string) ($raw['header_label'] ?? $defHead)), 0, 50),
             'cover_title'  => $clean($raw['cover_title'] ?? $topic, 60),
