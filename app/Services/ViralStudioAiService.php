@@ -382,6 +382,84 @@ PROMPT;
     }
 
     /**
+     * 📸 RASHIFAL POST (alag Instagram account ka 2 carousel, 6+6 slide) — reel wale rashifal se
+     * JAAN-BUJHKAR alag likhawat: magazine jaisa paragraph, hook heading, alag angle.
+     * Reel ka text kabhi yahan nahi aata (alag AI call), taaki dono account ek jaise na lagein.
+     *
+     * $part = 0|1|2 → sirf 4 rashi (Mesh–Kark / Simha–Vrishchik / Dhanu–Meen); null = poori 12.
+     * Lite model se poori 12 ~12 sec me aa jaati hain (page ek hi call karta hai); hisse (part) zaroorat par.
+     * caption_a + hashtags hissa 0 me, caption_b hissa 2 me aata hai.
+     *
+     * @return array{slides: list<array>, caption_a: string, caption_b: string, hashtags: string}
+     */
+    public function generateRashifalPost(string $date, string $language = 'gujarati', ?int $moonIdx = null, ?int $part = null): array
+    {
+        $langPrompt = $this->langPrompt($language);
+        $c   = \Illuminate\Support\Carbon::parse($date)->locale('en');
+        $day = $c->isoFormat('dddd, D MMMM YYYY');
+        // Vaar ke devta — slide ki bhakti line isi se (Somvar Mahadev, Mangal Hanumanji…)
+        $deity = ['Surya Dev', 'Mahadev (Shiv)', 'Hanumanji', 'Ganpati', 'Bhagwan Vishnu / Shri Krishna', 'Maa Lakshmi / Kuldevi', 'Shani Dev and Hanumanji'][$c->dayOfWeek];
+
+        $signs = ['Mesh', 'Vrishabh', 'Mithun', 'Kark', 'Simha', 'Kanya', 'Tula', 'Vrishchik', 'Dhanu', 'Makar', 'Kumbh', 'Meen'];
+        $want  = $part === null ? $signs : array_slice($signs, $part * 4, 4);
+        $count = count($want);
+        $list  = implode(', ', $want);
+
+        $astro = '';
+        if ($moonIdx !== null && isset($signs[$moonIdx])) {
+            $astro = "\nASTRO FACT: The Moon transits {$signs[$moonIdx]} that day. For {$signs[($moonIdx + 5) % 12]} the Moon is in the 8th house — advise patience and no big decisions, calmly, without fear. (Use this only if that sign is in your list.)\n";
+        }
+
+        $extraRules = $extraKeys = '';
+        if ($part === null || $part === 0) {
+            $extraRules .= "- `caption_a`: Instagram caption for the FIRST post (Mesh to Kanya): 2-3 short lines in {$langPrompt}, line 1 = date + \"rashifal Mesh to Kanya\" in the output language, then a genuine question for comments. Max 2 emojis. No like/share/follow/tag requests.\n"
+                . "- `hashtags`: 5-7 hashtags in one string (#rashifal, a language tag like #gujaratirashifal or #aajkarashifal, #jyotish …), no #viral/#trending.\n";
+            $extraKeys .= ', "caption_a": "...", "hashtags": "..."';
+        }
+        if ($part === null || $part === 2) {
+            $extraRules .= "- `caption_b`: Instagram caption for the SECOND post (Tula to Meen): 2-3 short lines in {$langPrompt}, line 1 = date + \"rashifal Tula to Meen\" in the output language, then a genuine question for comments. Max 2 emojis. No like/share/follow/tag requests.\n";
+            $extraKeys .= ', "caption_b": "..."';
+        }
+        $extraBlock = $extraRules !== '' ? "\nAlso:\n{$extraRules}" : '';
+
+        $prompt = <<<PROMPT
+You write a premium daily rashifal for an Instagram PHOTO page (carousel posts that people read slowly and save), in {$langPrompt}.
+Write the horoscope for {$day} for these {$count} Vedic moon signs only: {$list}.
+{$astro}
+Style — this must read like a thoughtful newspaper column, NOT like short video lines:
+- Talk directly to the reader ("આજે તમને…" / "आज आपको…"), warm, practical, real daily-life situations: family, office, money decisions, relationships, mood, evening.
+- Each sign gets a DIFFERENT angle and different sentence patterns — never reuse a sentence or an opening across signs.
+- No fear-mongering, no death/accident/disease predictions, no gemstones, no paid puja, nothing to buy.
+
+For each sign:
+- `rashi`: the English key exactly as in the list above, in that order.
+- `heading`: one strong hook sentence, 6-10 words, the single most important message of the day (e.g. "આજે તમારો ગુસ્સો તમારી જ મુશ્કેલી વધારી શકે છે"). No emoji.
+- `body`: 60-75 words, one flowing paragraph: how the day starts, one situation to handle carefully, one money/work tip, and how the evening goes.
+- `upay`: one FREE simple remedy, 8-16 words (a prayer, a chalisa, feeding birds/cows, lighting a diya, small charity). No emoji.
+- `bhakti`: one devotional line for the comments, 12-22 words, about {$deity} (the deity of this weekday) — e.g. ask devotees to write "જય ..." in the comments and wish the reader strength. Never ask to like, share, tag or follow. No emoji.
+- `lucky_colors`: 1-2 colour names in {$langPrompt}, comma separated.
+- `lucky_numbers`: 2-3 different numbers 1-9, comma separated, ascending (e.g. "1, 3, 9").
+{$extraBlock}
+Return ONLY raw JSON: {"slides": [{$count} objects with keys rashi, heading, body, upay, bhakti, lucky_colors, lucky_numbers]{$extraKeys}}
+PROMPT;
+
+        // Lite model: poori 12 rashi ~12 sec (3.5-flash ~80 sec); fail ho to baaki text models
+        $models = array_values(array_unique(array_merge(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite-preview'], (array) config('services.gemini.text_models'))));
+        $data = $this->callGeminiJson($prompt, $part === null ? 90 : 60, $models);
+        $slides = array_values(array_filter((array) ($data['slides'] ?? []), 'is_array'));
+        if (count($slides) !== $count) {
+            throw new \RuntimeException("AI ne {$count} rashi poori nahi likhi (" . count($slides) . ' mili) — dobara try karein.');
+        }
+
+        return [
+            'slides'    => $slides,
+            'caption_a' => trim((string) ($data['caption_a'] ?? '')),
+            'caption_b' => trim((string) ($data['caption_b'] ?? '')),
+            'hashtags'  => trim((string) ($data['hashtags'] ?? '')),
+        ];
+    }
+
+    /**
      * 🎬 SAPTAHIK RASHIFAL (YouTube ka lamba 16:9 video): Somvar–Ravivar ka 12 rashi ka bhavishya.
      * $weekStart = us hafte ka Somvar ('Y-m-d').
      */
@@ -2276,7 +2354,7 @@ PROMPT;
     /**
      * Gemini JSON Helper
      */
-    protected function callGeminiJson(string $prompt, int $timeout = 30): array
+    protected function callGeminiJson(string $prompt, int $timeout = 30, ?array $models = null): array
     {
         $payload = [
             'contents' => [
@@ -2293,7 +2371,7 @@ PROMPT;
 
         // Adhoora (MAX_TOKENS) ya toota JSON → agla model try karo
         $res = GeminiClient::generateContent(
-            config('services.gemini.text_models'),
+            $models ?: config('services.gemini.text_models'),
             $payload,
             $timeout,
             ['accept' => fn ($r) => $r->json('candidates.0.finishReason') !== 'MAX_TOKENS'

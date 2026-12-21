@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\PremPatraController;
 use App\Http\Controllers\Admin\PartController;
 use App\Http\Controllers\Admin\PanchangController;
 use App\Http\Controllers\Admin\RashifalController;
+use App\Http\Controllers\Admin\RashifalPostController;
 use App\Http\Controllers\Admin\SalahController;
 use App\Http\Controllers\Admin\RomanceController;
 use App\Http\Controllers\Admin\DharmikController;
@@ -216,6 +217,13 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashifal/week/generate', [RashifalController::class, 'generateWeek'])->name('rashifal.week.generate');
     Route::post('rashifal/week/voice', [RashifalController::class, 'weekVoice'])->name('rashifal.week.voice');
     Route::post('rashifal/week/save', [RashifalController::class, 'saveWeek'])->name('rashifal.week.save');
+    // 📸 Rashifal Post — alag account ke liye agle din ke 2 carousel (18:00 + 20:00 auto)
+    Route::get('rashifal-post', [RashifalPostController::class, 'index'])->name('rashifal_post.index');
+    Route::post('rashifal-post/generate', [RashifalPostController::class, 'generate'])->name('rashifal_post.generate');
+    Route::post('rashifal-post', [RashifalPostController::class, 'store'])->name('rashifal_post.store');
+    Route::post('rashifal-post/card/{card}/retry', [RashifalPostController::class, 'retry'])->whereNumber('card')->name('rashifal_post.retry');
+    Route::delete('rashifal-post/{story}', [RashifalPostController::class, 'destroy'])->whereNumber('story')->name('rashifal_post.destroy');
+
     Route::get('rashifal/{story}', [RashifalController::class, 'show'])->name('rashifal.show');
     Route::delete('rashifal/{story}', [RashifalController::class, 'destroy'])->name('rashifal.destroy');
 

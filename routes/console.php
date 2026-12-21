@@ -22,6 +22,9 @@ Schedule::command('youtube:auto-post')->everyMinute()->withoutOverlapping(30);
 // ⏰ Varshphal studio se schedule ki hui apni video (Reel/Story) — samay aate hi post
 Schedule::command('instagram:post-scheduled')->everyMinute()->withoutOverlapping(30)->runInBackground();
 
+// 📸 Rashifal Post (alag account): agle din ke 2 carousel — 18:00 Mesh–Kanya, 20:00 Tula–Meen
+Schedule::command('instagram:rashifal-post')->everyMinute()->withoutOverlapping(30)->runInBackground();
+
 // Facebook Page auto-post (photo/reel) — IG jaisa hi.
 Schedule::command('facebook:auto-post')->everyMinute()->withoutOverlapping(30);
 

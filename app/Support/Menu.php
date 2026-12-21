@@ -27,6 +27,7 @@ class Menu
             'salah'       => ['route' => 'admin.salah.index',     'active' => 'admin.salah.*',       'icon' => '💬', 'label' => 'Salah (Q&A)',            'restrict' => true],
             'romance'     => ['route' => 'admin.romance.index',   'active' => 'admin.romance.*',     'icon' => '🔞', 'label' => 'Adult Kahani (1 Card)',  'restrict' => true],
             'rashifal'    => ['route' => 'admin.rashifal.index',  'active' => 'admin.rashifal.*',    'icon' => '🔯', 'label' => 'Aaj nu Rashifal',        'restrict' => true],
+            'rashifal_post' => ['route' => 'admin.rashifal_post.index', 'active' => 'admin.rashifal_post.*', 'icon' => '📸', 'label' => 'Rashifal Post (Carousel)', 'restrict' => true],
             'dharmik'     => ['route' => 'admin.dharmik.index',   'active' => 'admin.dharmik.*',     'icon' => '🙏', 'label' => 'Dharmik Card',           'restrict' => true],
             'panchang'    => ['route' => 'admin.panchang.index',  'active' => 'admin.panchang.*',    'icon' => '📅', 'label' => 'Aaj nu Panchang',        'restrict' => true],
             'nuskha'      => ['route' => 'admin.nuskha.index',    'active' => 'admin.nuskha.*',      'icon' => '🌿', 'label' => 'Nuskhe & Recipe',        'restrict' => true],
