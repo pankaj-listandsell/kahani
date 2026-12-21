@@ -374,7 +374,8 @@ trait BuildsVoiceReels
         $ok = preg_match('/Stream #0:\d+.*Video: (.+)/', $info, $m) === 1
             && preg_match('/^h264 \((High|Main|Constrained Baseline)\)/', $m[1]) === 1
             && preg_match('/yuv420p(?!\(pc)[(,]/', $m[1]) === 1
-            && preg_match('/\b720x1280\b/', $m[1]) === 1
+            // 720p (baaki studios) ya 1080p (Pandit HD) — dono Reels spec, dobara scale nahi
+            && preg_match('/\b(720x1280|1080x1920)\b/', $m[1]) === 1
             && preg_match('/\b30 fps\b/', $m[1]) === 1
             && preg_match('/Duration: (\d+):(\d+):([\d.]+)/', $info, $d) === 1;
 

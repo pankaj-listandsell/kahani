@@ -517,6 +517,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             const voice = el('exVoiceOn').value === '1' ? voiceCache : null;
             const tl = eng.timeline(cur, voice);
             const blob = await R.encode({
+                ...(eng.encodeOpts || {}),
                 total: tl.total,
                 draw: (ctx, t) => eng.frame(ctx, cur, tl, t),
             }, pct => {

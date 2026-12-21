@@ -985,6 +985,8 @@ window.PanditEngine = (function () {
     }
 
     function frame(ctx, it, tl, t) {
+        // Pandit ki PNG badi karke banti hai — browser ki default (low) scaling se dhundhli ho jaati hai
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         const beats = it.beats || [];
         const vt = Math.max(0, t - LEAD);
         let seg = 0;
@@ -1015,6 +1017,7 @@ window.PanditEngine = (function () {
         cv.width = 720; cv.height = 1280;
         const ctx = cv.getContext('2d', { alpha: false });
         ctx.setTransform(720 / W, 0, 0, 1280 / H, 0, 0);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         drawBackdrop(ctx, it, 1.0);
         if (modeOf(it) !== 'hd' && Object.keys(POSE_IMG).length) {
             drawLibrary(ctx, it, { voice: null, cuts: [0], total: 10 }, 0, LEAD + 1.0, 1.0, 5, false);
@@ -1038,6 +1041,9 @@ window.PanditEngine = (function () {
         return cv.toDataURL('image/jpeg', 0.92);
     }
 
-    return { LEAD, speech, timeline, frame, coverDataUrl, preloadDeities, envelope };
+    // HD: poora 1080×1920 canvas + 6 Mbps (720p / 2 Mbps par chehra aur kapde dhundhle the)
+    const encodeOpts = { width: 1080, height: 1920, bitrate: 6_000_000 };
+
+    return { LEAD, speech, timeline, frame, coverDataUrl, preloadDeities, envelope, encodeOpts };
 })();
 </script>
