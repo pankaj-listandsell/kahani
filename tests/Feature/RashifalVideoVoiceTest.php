@@ -809,6 +809,19 @@ class RashifalVideoVoiceTest extends TestCase
         $see('Check nahi ho paya');
     }
 
+    public function test_page_opens_on_first_day_without_saved_rashifal(): void
+    {
+        $user = $this->adminUser();
+        $open = fn () => $this->actingAs($user)->get(route('admin.rashifal.index'))->assertOk();
+        $day = fn (int $n) => now()->addDays($n)->toDateString();
+        $make = fn (string $date, int $uid) => Story::create(['user_id' => $uid, 'type' => 'rashifal', 'category' => $date, 'language' => 'gujarati', 'title' => 'x', 'status' => 'published']);
+        $open()->assertViewHas('nextDate', $day(1));
+        $make($day(1), $user->id);
+        $make($day(2), $user->id);
+        $make($day(4), $user->id);
+        $open()->assertViewHas('nextDate', $day(3))->assertSee('Rashifal + video banao');
+    }
+
     /** 🎙 Lambi video: awaaz tukdon me pehle ban jaati hai, aakhri plan unhi cache wale tukdon se — dobara TTS nahi. */
     public function test_wide_voice_groups_are_prepared_one_by_one_and_reused_by_plan(): void
     {

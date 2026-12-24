@@ -11,8 +11,8 @@
                 <h1 class="text-2xl font-bold">Aaj nu Rashifal — 12 Rashi Cards</h1>
                 <p class="text-indigo-100 text-sm mt-1">Ek din ke 12 cards (Mesh → Meen). Auto-post inhe <b>sirf usi din</b>, kram me, baaki cards se pehle post karta hai.</p>
             </div>
-            <button id="saveBtn" disabled class="bg-white text-indigo-800 font-bold px-5 py-2.5 rounded-xl shadow hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-2">
-                <span>💾</span> Save 12 Cards
+            <button id="saveBtn" disabled class="hidden bg-white text-indigo-800 font-bold px-5 py-2.5 rounded-xl shadow hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                💾 Save 12 Cards
             </button>
         </div>
     </div>
@@ -37,7 +37,7 @@
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">📅 Date</label>
-                <input id="date" type="date" value="{{ now()->addDay()->toDateString() }}"
+                <input id="date" type="date" value="{{ $nextDate }}"
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
             </div>
             <div>
@@ -49,11 +49,13 @@
                 </select>
             </div>
             <div class="flex items-end">
-                <button id="genBtn" class="w-full bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-700 hover:to-purple-800 text-white font-bold py-2 px-4 rounded-lg shadow transition">
-                    <span id="genText">Generate Rashifal</span>
+                <button id="genBtn" class="w-full bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-700 hover:to-purple-800 text-white font-bold py-2 px-4 rounded-lg shadow transition disabled:opacity-50">
+                    🚀 Rashifal + video banao
                 </button>
             </div>
         </div>
+        <p class="text-xs text-slate-500">Bas 🚀 dabao — likhna, save aur 12 video sab apne aap, phir agla din khud select. Banne tak ye page khula rakho.
+            <button id="previewBtn" type="button" class="underline text-slate-500 hover:text-indigo-700 disabled:opacity-50">⚙ Pehle dekhna / badalna ho to (bina save)</button></p>
         <label class="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 text-sm cursor-pointer select-none w-fit">
             <input id="makeVideos" type="checkbox" checked class="rounded border-slate-300 accent-indigo-600 w-4 h-4">
             <span class="font-semibold text-slate-700">🎬 12 video (MP4) pan banavo</span>
@@ -122,7 +124,7 @@
     <div id="emptyState" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center text-slate-400">
         <span class="text-4xl block mb-2">🔯</span>
         <p class="font-bold text-slate-600">Abhi koi rashifal nahi bana</p>
-        <p class="text-xs mt-1">Date chuno aur "Generate Rashifal" dabao — har card ke neeche ✏️ Edit se text sudhaar sakte ho.</p>
+        <p class="text-xs mt-1">Upar "🚀 Rashifal + video banao" dabao — baaki sab apne aap.</p>
     </div>
 
     <div id="previewGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 hidden"></div>
@@ -465,46 +467,76 @@
         return out.map((it, i) => it ? Object.assign(it, { _idx: i, _style: (i + batchShift) % styles }) : null).filter(Boolean);
     }
 
-    el('genBtn').addEventListener('click', async () => {
-        const btn = el('genBtn');
-        if (!el('date').value) { alert('Date chuno'); return; }
-        btn.disabled = true;
-        el('genText').textContent = 'Generating…';
-        el('progressBox').classList.remove('hidden');
-        el('progressText').textContent = 'AI likh raha hai… (20–60 sec)';
-        el('progressBar').style.width = '40%';
+    const step = (text, pct) => { el('progressBox').classList.remove('hidden'); el('progressText').textContent = text; el('progressBar').style.width = pct + '%'; };
+    let making = false;   // 🚀 chal raha hai — galti se tab band na ho
+    window.addEventListener('beforeunload', e => { if (making) { e.preventDefault(); e.returnValue = ''; } });
+    function lockAll(on) {
+        ['genBtn', 'previewBtn', 'weekBtn', 'date', 'language', 'festival'].forEach(k => { el(k).disabled = on; });
+        el('saveBtn').disabled = on || !items.length;
+    }
 
-        try {
-            const r = await fetch(GEN_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                body: JSON.stringify({ date: el('date').value, language: el('language').value, festival: el('festival').value || null })
-            });
-            const d = await r.json();
-            if (!d.ok) throw new Error(K.saveError(d));
+    /** AI se 12 rashi likhwao aur cards dikhao. skip = din pehle se save ho to AI ko mat bulao (d.skipped). */
+    async function generateCards(skip) {
+        const date = el('date').value, lang = el('language').value, fest = el('festival').value;
+        const d = await postJson(GEN_URL, { date, language: lang, festival: fest || null, skip_existing: skip });
+        if (d.skipped) return d;
+        const got = orderItems(Array.isArray(d.items) ? d.items : []);
+        if (!got.length || (skip && got.length < 12)) throw new Error(`AI ne sirf ${got.length} rashi di — dobara try karo.`);
+        items = got; itemsLang = lang; itemsDate = date;
+        itemsFestival = d.festival ?? (fest === 'auto' ? '' : fest);
+        itemsPanchang = d.panchang || null;
+        dateExists = !!d.exists;
+        await K.ensureFonts();
+        renderAllPreviews();
+        renderShortPreviews();
+        return d;
+    }
 
-            items = orderItems(Array.isArray(d.items) ? d.items : []);
-            if (!items.length) throw new Error('AI ne koi rashi nahi di — dobara try karo.');
-            itemsLang = el('language').value;
-            itemsDate = el('date').value;
-            itemsFestival = d.festival ?? (el('festival').value === 'auto' ? '' : el('festival').value);
-            itemsPanchang = d.panchang || null;
-            dateExists = !!d.exists;
-            el('progressBar').style.width = '80%';
-            await K.ensureFonts();
-            renderAllPreviews();
-            renderShortPreviews();
-
-            el('progressBar').style.width = '100%';
-            el('saveBtn').disabled = false;
-            setTimeout(() => el('progressBox').classList.add('hidden'), 500);
-        } catch (e) {
-            alert('Error: ' + e.message);
-            el('progressBox').classList.add('hidden');
-        } finally {
-            btn.disabled = false;
-            el('genText').textContent = 'Generate Rashifal';
+    /** Cards save + 12 video. Jo video / awaaz na bane uski baat problems me. */
+    async function saveWithVideos() {
+        const saved = await saveCurrent(), problems = [];
+        if (wantVideos() && saved.cards) {
+            const res = await makeVideos(saved.cards, (text, f) => step(text, Math.round(10 + 89 * f)));
+            if (res.failed.length) problems.push(`🎬 ${res.ok} video bani. Ye rashi card (image) ki tarah hi post hongi:\n${res.failed.join('\n')}`);
+            if (res.noVoice.length) problems.push(`🎙 In rashi ki awaaz nahi bani — video bina awaaz (sirf sound effect) bani:\n${res.noVoice.join('\n')}`);
         }
+        return { redirect: saved.redirect, problems };
+    }
+
+    // 🚀 Ek click: likhna → save → 12 video → agla din
+    el('genBtn').addEventListener('click', async () => {
+        if (!el('date').value) { alert('Date chuno'); return; }
+        lockAll(true); making = true;
+        try {
+            let d;
+            for (let go = 1; ; go++) {
+                step(go === 1 ? 'AI likh raha hai… (20–60 sec)' : `🔁 AI se dobara likhwa raha hu… (${go}/3)`, 5);
+                try { d = await generateCards(true); break; } catch (e) { if (go >= 3) throw e; await new Promise(r => setTimeout(r, go * 2000)); }
+            }
+            if (d.skipped) throw new Error('Is date ka rashifal pehle se save hai. Dusri date chuno, ya neeche list se purana hata kar dobara banao.');
+            step('💾 Cards save ho rahe hain…', 10);
+            const { redirect, problems } = await saveWithVideos();
+            making = false;
+            step('✅ Ho gaya — agla din aa raha hai…', 100);
+            if (problems.length) { alert(problems.join('\n\n')); window.location = redirect; return; }   // us page par video dobara ban sakti hai
+            window.location = location.pathname;
+        } catch (e) {
+            making = false;
+            step('⚠ ' + e.message, 0);
+            lockAll(false);
+        }
+    });
+
+    // ⚙ Purana raasta: sirf dikhao, badlo, phir "Save 12 Cards"
+    el('previewBtn').addEventListener('click', async () => {
+        if (!el('date').value) { alert('Date chuno'); return; }
+        lockAll(true); step('AI likh raha hai… (20–60 sec)', 40);
+        try {
+            await generateCards(false);
+            el('saveBtn').classList.remove('hidden');
+            el('progressBox').classList.add('hidden');
+        } catch (e) { step('⚠ ' + e.message, 0); }
+        lockAll(false);
     });
 
     // ---------- Previews + edit ----------
@@ -2248,29 +2280,17 @@
     el('saveBtn').addEventListener('click', async () => {
         if (!items.length) return;
         if (dateExists && !confirm('Is date ka rashifal pehle se save hai. Phir bhi naya save karein? (dono post honge)')) return;
-        const btn = el('saveBtn');
-        btn.disabled = true;
-        el('progressBox').classList.remove('hidden');
-        el('progressText').textContent = 'Saving…';
-        el('progressBar').style.width = '50%';
-
+        lockAll(true); making = true;
+        step('Saving…', 10);
         try {
-            const d = await saveCurrent();
-            if (wantVideos() && d.cards) {
-                const res = await makeVideos(d.cards, (text, f) => {
-                    el('progressText').textContent = text;
-                    el('progressBar').style.width = Math.round(10 + 89 * f) + '%';
-                });
-                const msgs = [];
-                if (res.failed.length) msgs.push(`🎬 ${res.ok} video bani. Ye rashi card (image) ki tarah hi post hongi:\n${res.failed.join('\n')}`);
-                if (res.noVoice.length) msgs.push(`🎙 In rashi ki awaaz nahi bani — video bina awaaz (sirf sound effect) bani:\n${res.noVoice.join('\n')}`);
-                if (msgs.length) alert(msgs.join('\n\n'));
-            }
-            el('progressBar').style.width = '100%';
-            setTimeout(() => window.location = d.redirect, 400);
+            const { redirect, problems } = await saveWithVideos();
+            making = false;
+            if (problems.length) alert(problems.join('\n\n'));
+            window.location = redirect;
         } catch (e) {
+            making = false;
             alert('Save error: ' + e.message);
-            btn.disabled = false;
+            lockAll(false);
             el('progressBox').classList.add('hidden');
         }
     });

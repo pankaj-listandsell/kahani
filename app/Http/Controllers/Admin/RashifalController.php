@@ -83,7 +83,15 @@ class RashifalController extends Controller
             $query->where('user_id', auth()->id());
         }
 
+        // 📅 Kal se pehla din jiska rashifal save nahi — page usi par khulta hai
+        $saved = Story::where('type', 'rashifal')->where('user_id', auth()->id())
+            ->where('category', '>', now()->toDateString())->pluck('category')->flip();
+        for ($next = now()->addDay(); $saved->has($next->toDateString());) {
+            $next = $next->addDay();
+        }
+
         return view('admin.rashifal.index', [
+            'nextDate'     => $next->toDateString(),
             'collections'  => $query->get(),
             'remake'       => $request->filled('remake') ? $this->remakePayload((int) $request->query('remake')) : null,
             'advanceFrom'  => (string) Setting::getFor(auth()->id(), Story::RASHI_ADVANCE_KEY, ''),
