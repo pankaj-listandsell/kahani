@@ -49,10 +49,16 @@
         <nav id="sbNav" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1">
             @foreach ($nav as $item)
                 <a href="{{ route($item['route']) }}"
-                   class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition {{ request()->routeIs($item['active']) ? 'active' : '' }}">
+                   class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-white/10 transition {{ empty($item['children']) && request()->routeIs($item['active']) ? 'active' : '' }}">
                     <span class="text-lg">{{ $item['icon'] }}</span>
                     {{ $item['label'] }}
                 </a>
+                @foreach ($item['children'] ?? [] as $sub)
+                    <a href="{{ route($sub['route']) }}"
+                       class="nav-link flex items-center gap-2 ml-8 px-3 py-2 rounded-lg text-sm hover:bg-white/10 transition {{ request()->routeIs($sub['active']) && ! (isset($sub['except']) && request()->routeIs($sub['except'])) ? 'active' : '' }}">
+                        <span>{{ $sub['icon'] }}</span> {{ $sub['label'] }}
+                    </a>
+                @endforeach
             @endforeach
         </nav>
 

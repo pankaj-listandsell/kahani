@@ -89,7 +89,7 @@ class PruneMedia extends Command
     private function upcomingWideVideos(): array
     {
         return Part::whereHas('story', fn ($q) => $q
-            ->where(fn ($w) => $w->where('type', 'rashifal_daily_video')->where('category', '>=', now()->toDateString()))
+            ->where(fn ($w) => $w->whereIn('type', ['rashifal_daily_video', 'rashifal_long'])->where('category', '>=', now()->toDateString()))
             ->orWhere(fn ($w) => $w->where('type', 'rashifal_week')->where('category', '>=', now()->startOfWeek(Carbon::MONDAY)->toDateString())))
             ->pluck('id')
             ->mapWithKeys(fn ($id) => ["yt/week-{$id}.mp4" => true])

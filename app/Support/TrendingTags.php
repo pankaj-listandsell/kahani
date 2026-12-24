@@ -37,7 +37,7 @@ class TrendingTags
     ];
 
     private const TYPE_TOPIC = [
-        'rashifal' => 'rashi', 'rashifal_daily_video' => 'rashi', 'rashi_yog' => 'rashi', 'varshphal' => 'rashi', 'janm_mahina' => 'rashi',
+        'rashifal' => 'rashi', 'rashifal_daily_video' => 'rashi', 'rashifal_long' => 'rashi', 'rashi_yog' => 'rashi', 'varshphal' => 'rashi', 'janm_mahina' => 'rashi',
         'panchang' => 'bhakti', 'dharmik' => 'bhakti', 'khaas_din' => 'bhakti', 'toon_katha' => 'bhakti', 'custom_reel' => 'bhakti',
         'pandit_studio' => 'bhakti', 'dharma_carousel' => 'bhakti',
         'vastu' => 'vastu',

@@ -752,8 +752,13 @@ class YoutubeService
     public function clearVideoCache(): void
     {
         $disk = Storage::disk('public');
+        // Long Rashifal browser me banta hai — server ise dobara nahi bana sakta, isliye baaki wale mat hatao
+        $keep = Part::whereHas('story', fn ($q) => $q->where('type', 'rashifal_long')->where('category', '>=', now()->toDateString()))
+            ->pluck('id')->flatMap(fn ($id) => ["yt/week-{$id}.mp4", "yt/week-{$id}.json"])->flip();
         foreach ($disk->files('yt') as $file) {
-            $disk->delete($file);
+            if (! $keep->has($file)) {
+                $disk->delete($file);
+            }
         }
     }
 
@@ -1346,8 +1351,28 @@ class YoutubeService
         });
     }
 
+    /**
+     * 🎬 Long Rashifal: ek section (kai beat) = ek TTS call; beat ke beech ke pause se har beat ka samay.
+     * Aakhri beat ke baad 0.9 sec saans. Awaaz cache hoti hai — dobara banane par quota nahi lagta.
+     *
+     * @param  list<string>  $beats
+     * @return array{path: string, seconds: float, duration: float, beats: list<float>}  beats = har beat ka shuru (section ke andar)
+     */
+    public function longSectionVoice(array $beats, string $lang, ?int $userId = null): array
+    {
+        return \App\Support\GeminiClient::withUser($userId ?? $this->settingsUserId, function () use ($beats, $lang) {
+            $res = $this->speakWeekTexts(app(GeminiTtsService::class), $beats, $lang);
+            $sec = (float) $res['seconds'];
+            // Awaaz video me 0.25 sec baad shuru hoti hai (muxWeekAudio)
+            $starts = array_map(fn ($s) => $s > 0 ? round($s + 0.25, 2) : 0.0,
+                $this->splitWeekGroupByPause(Storage::disk('public')->path($res['path']), $beats, $sec, 2.0));   // hook ke beat chhote (4–6 sec) hote hain
+
+            return ['path' => $res['path'], 'seconds' => round($sec, 3), 'duration' => round($sec + 1.15, 2), 'beats' => $starts];
+        });
+    }
+
     /** Group WAV ke andar 3 rashiyon ke beech ke pause (silencedetect) par split points dhoondho. */
-    protected function splitWeekGroupByPause(string $wavAbs, array $texts, float $wavSec): array
+    protected function splitWeekGroupByPause(string $wavAbs, array $texts, float $wavSec, float $minGap = 5.0): array
     {
         $weights = array_map(fn ($t) => max(1, mb_strlen($t)) + 6, $texts);
         $sum = array_sum($weights);
@@ -1377,7 +1402,7 @@ class YoutubeService
             $bestDist = 2.6;
             foreach ($silences as $mid) {
                 $d = abs($mid - $guess);
-                if ($d < $bestDist && $mid > ($splits[$i - 1] + 5.0)) {
+                if ($d < $bestDist && $mid > ($splits[$i - 1] + $minGap)) {
                     $bestDist = $d;
                     $best = $mid;
                 }

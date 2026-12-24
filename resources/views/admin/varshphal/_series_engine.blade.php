@@ -909,6 +909,7 @@ window.VarshphalSeriesEngine = (function () {
         }, onProgress);
     }
 
-    return Object.assign(api, { THEMES, COVER_LEAD, drawCoverAt, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });
+    // art = chitra ke hisse (kisi bhi canvas naap par) — Long Rashifal (16:9) bhi inhi ko use karta hai
+    return Object.assign(api, { art: { lotus, mandala, marigold, diya, shield, bead, rudraksha }, THEMES, COVER_LEAD, drawCoverAt, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });
 })();
 </script>

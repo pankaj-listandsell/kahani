@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\PremPatraController;
 use App\Http\Controllers\Admin\PartController;
 use App\Http\Controllers\Admin\PanchangController;
 use App\Http\Controllers\Admin\RashifalController;
+use App\Http\Controllers\Admin\RashifalLongController;
 use App\Http\Controllers\Admin\RashifalPostController;
 use App\Http\Controllers\Admin\SalahController;
 use App\Http\Controllers\Admin\RomanceController;
@@ -223,6 +224,15 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashifal-post', [RashifalPostController::class, 'store'])->name('rashifal_post.store');
     Route::post('rashifal-post/card/{card}/retry', [RashifalPostController::class, 'retry'])->whereNumber('card')->name('rashifal_post.retry');
     Route::delete('rashifal-post/{story}', [RashifalPostController::class, 'destroy'])->whereNumber('story')->name('rashifal_post.destroy');
+
+    // 🎬 Long Rashifal — roz 2 rashi ke 6–7 min ke video (ek din pehle 18:00 + 20:00). 'rashifal/{story}' se PEHLE hona zaroori
+    Route::get('rashifal/long', [RashifalLongController::class, 'index'])->name('rashifal.long.index');
+    Route::post('rashifal/long/script', [RashifalLongController::class, 'script'])->name('rashifal.long.script');
+    Route::post('rashifal/long/voice', [RashifalLongController::class, 'voice'])->name('rashifal.long.voice');
+    Route::post('rashifal/long/save', [RashifalLongController::class, 'save'])->name('rashifal.long.save');
+    Route::post('rashifal/long/auto', [RashifalLongController::class, 'auto'])->name('rashifal.long.auto');
+    Route::post('rashifal/long/{story}/upload', [RashifalLongController::class, 'upload'])->name('rashifal.long.upload');
+    Route::delete('rashifal/long/{story}', [RashifalLongController::class, 'destroy'])->name('rashifal.long.destroy');
 
     Route::get('rashifal/{story}', [RashifalController::class, 'show'])->name('rashifal.show');
     Route::delete('rashifal/{story}', [RashifalController::class, 'destroy'])->name('rashifal.destroy');

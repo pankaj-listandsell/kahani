@@ -99,6 +99,18 @@ class VarshphalService
         'ketu'  => [[3, '2027-01-01', '2027-12-31']],
     ];
 
+    /** Rashi ke swami grah ki kit ek bhasha me: mantra, rang, din, ank, devta (Long Rashifal bhi isi se). */
+    public static function kitFor(int $rashi, string $lang): array
+    {
+        $lord = self::LORDS[$rashi];
+        $kit = self::KIT_BY_LORD[$lord];
+
+        return [
+            'lord' => $lord, 'devta' => $kit['devta'], 'mukhi' => $kit['mukhi'], 'num' => $kit['num'], 'color_hex' => $kit['color_hex'],
+            'mantra' => $kit['mantra'][$lang], 'color' => $kit['color'][$lang], 'day' => $kit['day'][$lang],
+        ];
+    }
+
     /** Bhaav (1-12) => points. Guru 2/5/7/9/11 shubh; Shani & Rahu 3/6/11 shubh, Shani 12/1/2 = Sade Sati. */
     private const POINTS = [
         'shani' => [1 => -3, 2 => -3, 3 => 3, 4 => -2, 5 => -1, 6 => 3, 7 => -1, 8 => -2, 9 => -1, 10 => 0, 11 => 3, 12 => -3],

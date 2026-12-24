@@ -655,6 +655,8 @@ window.KhaasDinEngine = (function () {
         return cv.toDataURL('image/jpeg', 0.9);
     }
 
-    return { LEAD, speech, timeline, frame, drawCoverAt, coverDataUrl, preloadDeities, ICONS: Object.keys(ICON) };
+    // Neon chitra doosre engine (Long Rashifal) ke liye: pehle use(ctx, theme, font), phir icon / wheel …
+    const art = { use(c, theme, font) { ctx = c; FONT = font; useTheme({ theme }); }, icon: draw, orb, figure, wheel, hourglass, sky, particles, halo: drawMandalaHalo, neon, glowText };
+    return { art, LEAD, speech, timeline, frame, drawCoverAt, coverDataUrl, preloadDeities, ICONS: Object.keys(ICON) };
 })();
 </script>

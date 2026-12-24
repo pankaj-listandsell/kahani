@@ -663,6 +663,8 @@ window.RashiYogEngine = (function () {
         return cv.toDataURL('image/jpeg', 0.9);
     }
 
-    return { LEAD, speech, timeline, frame, drawCoverAt, coverDataUrl, THEMES: Object.keys(THEMES), UPAY: Object.keys(UPAY) };
+    // Chitra doosre engine (Long Rashifal) ke liye: pehle use(ctx, font, rashi), phir ILLUS / UPAY / ball …
+    const art = { use(c, font, ri = 0, lang = 'hindi') { ctx = c; FONT = font; RI = ri; WD = WORD[lang] || WORD.hindi; }, ILLUS, UPAY, ball: grahBall, particles, tattva, flame, coin, heart: heartShape, RASHI };
+    return { art, LEAD, speech, timeline, frame, drawCoverAt, coverDataUrl, THEMES: Object.keys(THEMES), UPAY: Object.keys(UPAY) };
 })();
 </script>

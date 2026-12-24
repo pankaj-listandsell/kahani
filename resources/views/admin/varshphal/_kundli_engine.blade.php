@@ -1165,6 +1165,8 @@ window.KundliEngine = (function () {
         }, onProgress);
     }
 
-    return Object.assign(api, { COVER_LEAD, drawCoverAt, L, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });
+    // art: chart 1080-coords me banta hai (box = X0,Y0,S) — Long Rashifal (16:9) ise scale karke lagata hai
+    const housePos = h => { const c = centroid(h), i = INNER[h]; return P([lerp(c[0], i[0], -0.12), lerp(c[1], i[1], -0.12)]); };
+    return Object.assign(api, { art: { chart, highlight, token, coins, usePalette, housePos, BOX: { x: X0, y: Y0, s: S }, planetOf }, COVER_LEAD, drawCoverAt, L, segments, sceneTitle, sceneEmoji, estimateTiming, drawAt, coverDataUrl, play, encode, frame, prep });
 })();
 </script>

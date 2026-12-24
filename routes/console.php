@@ -25,6 +25,9 @@ Schedule::command('instagram:post-scheduled')->everyMinute()->withoutOverlapping
 // 📸 Rashifal Post (alag account): agle din ke 2 carousel — 18:00 Mesh–Kanya, 20:00 Tula–Meen
 Schedule::command('instagram:rashifal-post')->everyMinute()->withoutOverlapping(30)->runInBackground();
 
+// 🎬 Long Rashifal: kal ki tarikh ke 2 rashi video — aaj 18:00 aur 20:00 (page par Auto ON ho to)
+Schedule::command('youtube:long-rashifal')->everyMinute()->withoutOverlapping(60)->runInBackground();
+
 // Facebook Page auto-post (photo/reel) — IG jaisa hi.
 Schedule::command('facebook:auto-post')->everyMinute()->withoutOverlapping(30);
 

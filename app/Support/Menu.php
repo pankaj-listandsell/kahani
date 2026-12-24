@@ -26,7 +26,12 @@ class Menu
             'growth'      => ['route' => 'admin.growth.index',    'active' => 'admin.growth.*',      'icon' => '📈', 'label' => 'Growth Tips Video',      'restrict' => true],
             'salah'       => ['route' => 'admin.salah.index',     'active' => 'admin.salah.*',       'icon' => '💬', 'label' => 'Salah (Q&A)',            'restrict' => true],
             'romance'     => ['route' => 'admin.romance.index',   'active' => 'admin.romance.*',     'icon' => '🔞', 'label' => 'Adult Kahani (1 Card)',  'restrict' => true],
-            'rashifal'    => ['route' => 'admin.rashifal.index',  'active' => 'admin.rashifal.*',    'icon' => '🔯', 'label' => 'Aaj nu Rashifal',        'restrict' => true],
+            'rashifal'    => ['route' => 'admin.rashifal.index',  'active' => 'admin.rashifal.*',    'icon' => '🔯', 'label' => 'Rashifal',               'restrict' => true,
+                              // Sub-menu: dono ek hi 'rashifal' permission par (guard admin.rashifal.* dono ko cover karta hai)
+                              'children' => [
+                                  ['route' => 'admin.rashifal.index',      'active' => 'admin.rashifal.*',      'except' => 'admin.rashifal.long.*', 'icon' => '♈', 'label' => 'Rashifal'],
+                                  ['route' => 'admin.rashifal.long.index', 'active' => 'admin.rashifal.long.*', 'icon' => '🎬', 'label' => 'Long Rashifal'],
+                              ]],
             'rashifal_post' => ['route' => 'admin.rashifal_post.index', 'active' => 'admin.rashifal_post.*', 'icon' => '📸', 'label' => 'Rashifal Post (Carousel)', 'restrict' => true],
             'dharmik'     => ['route' => 'admin.dharmik.index',   'active' => 'admin.dharmik.*',     'icon' => '🙏', 'label' => 'Dharmik Card',           'restrict' => true],
             'panchang'    => ['route' => 'admin.panchang.index',  'active' => 'admin.panchang.*',    'icon' => '📅', 'label' => 'Aaj nu Panchang',        'restrict' => true],

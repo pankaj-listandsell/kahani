@@ -1483,6 +1483,7 @@ window.WeekRashifalVideo = (function () {
     return {
         VW, VH, WEEK_I18N, WEEK_SP, configure,
         weekRangeLabel, buildPlan, drawThumb, drawScene, drawMovie,
+        art: { transition: drawTransition, TRANS: TRANS_KINDS, emblem: drawGoldEmblem },   // Long Rashifal bhi yahi use karta hai
     };
 })();
 </script>
