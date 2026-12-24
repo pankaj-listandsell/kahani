@@ -35,8 +35,22 @@ class GeminiTtsService
         return $this->edgeEnabled() && app(EdgeTtsService::class)->isAvailable();
     }
 
+    /** Settings chahe kuch bhi ho, is object se sirf Edge ki awaaz (ek video me do awaaz na mile). */
+    private bool $edgeOnly = false;
+
+    public function edgeOnly(bool $on = true): static
+    {
+        $this->edgeOnly = $on;
+
+        return $this;
+    }
+
     public function provider(): string
     {
+        if ($this->edgeOnly) {
+            return 'edge';
+        }
+
         $raw = strtolower(trim((string) (
             Setting::getFor(GeminiClient::currentUserId(), 'tts_provider')
                 ?: config('services.tts.provider', 'edge')

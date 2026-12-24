@@ -221,12 +221,15 @@
     const textOf = s => s.beats.map(b => b.say).join('|');
     async function makeVoice(S) {
         const ss = S.it.script.sections;
+        // Ek video = ek awaaz. Koi hissa Gemini ka nahi bana (limit) to poora video Edge se.
+        let edge = S.voices.some(v => v && v.engine && v.engine !== 'gemini');
         for (let i = 0; i < ss.length; i++) {
             let v = S.voices[i];
-            if (!v || v.text !== textOf(ss[i])) {
+            if (!v || v.text !== textOf(ss[i]) || !v.engine || (edge && v.engine !== 'edge')) {
                 say(S, `🎙 Awaaz ${i + 1}/${ss.length} — ${label(S.it, ss[i].key)}`, Math.round(100 * i / ss.length)); S.voices[i] = null;
-                const d = await again(S, 2, () => RE.turn('voice', () => post(URLS.voice, { language: S.it.lang, beats: ss[i].beats.map(b => b.say) })));
-                v = { path: d.path, seconds: d.seconds, duration: d.duration, beats: d.beats, text: textOf(ss[i]) }; S.voices[i] = v; S.saved = false; keep(S);
+                const d = await again(S, 2, () => RE.turn('voice', () => post(URLS.voice, { language: S.it.lang, beats: ss[i].beats.map(b => b.say), edge })).then(d => { if (edge && d.engine !== 'edge') throw new Error('Edge ki awaaz abhi nahi ban rahi — thodi der baad dobara dabao.'); return d; }));
+                v = { path: d.path, seconds: d.seconds, duration: d.duration, beats: d.beats, engine: d.engine, text: textOf(ss[i]) }; S.voices[i] = v; S.saved = false; keep(S);
+                if (!edge && d.engine !== 'gemini') { edge = true; i = -1; continue; }   // pehle ke hisse bhi Edge me dobara
             }
             if (!v.env) { v.url = URLS.storage + v.path; v.env = await LR.envelope(v.url); if (!v.env) { S.voices[i] = null; i--; if ((S.miss = (S.miss || 0) + 1) > 3) { S.miss = 0; throw new Error('Awaaz ki file nahi khuli — dobara Awaaz dabao.'); } } }
         }

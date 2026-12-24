@@ -208,6 +208,30 @@ class RashifalLongTest extends TestCase
         $this->assertSame('AAAAABBB', Storage::disk('public')->get(Long::mp4($new)));
     }
 
+    public function test_long_voice_tells_engine_and_edge_flag_skips_gemini(): void
+    {
+        \App\Models\Setting::putFor($this->user->id, 'tts_provider', 'auto');
+        \App\Models\Setting::putFor($this->user->id, 'gemini_api_key', 'AIzaTEST');
+        config(['services.gemini.key' => 'AIzaTEST']);
+        $gemini = 0;
+        \Illuminate\Support\Facades\Http::fake(function () use (&$gemini) {
+            $gemini++;
+
+            return \Illuminate\Support\Facades\Http::response(['candidates' => [['content' => ['parts' => [['inlineData' => ['data' => base64_encode(str_repeat("\1\0", 48000))]]]]]]]);
+        });
+        \Illuminate\Support\Facades\Process::fake();
+        $this->mock(\App\Services\EdgeTtsService::class, function ($m) {
+            $m->shouldReceive('isAvailable')->andReturn(true);
+            $m->shouldReceive('fetchPcm')->andReturn(str_repeat("\0\0", 48000));
+        });
+        $say = fn (array $x = []) => $this->actingAs($this->user)->postJson(route('admin.rashifal.long.voice'), $x + ['language' => 'gujarati', 'beats' => ['ek', 'do']])->assertOk();
+        $say()->assertJson(['engine' => 'gemini']);
+        $this->assertSame(1, $gemini);
+        $say(['edge' => true])->assertJson(['engine' => 'edge']);
+        $this->assertSame(1, $gemini);   // Edge wale me Gemini ko poocha hi nahi
+        $say()->assertJson(['engine' => 'gemini']);   // dono ki cache alag
+    }
+
     public function test_incomplete_video_is_not_saved(): void
     {
         Carbon::setTestNow('2026-12-25 10:00:00');

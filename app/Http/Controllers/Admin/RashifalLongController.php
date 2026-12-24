@@ -149,12 +149,13 @@ class RashifalLongController extends Controller
             'language' => ['required', 'in:gujarati,hindi'],
             'beats'    => ['required', 'array', 'min:1', 'max:8'],
             'beats.*'  => ['required', 'string', 'max:1200'],
+            'edge'     => ['nullable', 'boolean'],   // is video me Edge ki awaaz lag chuki — baaki bhi usi me
         ]);
         @set_time_limit(300);
 
         try {
             return response()->json(['ok' => true] + $youtube->forUser(auth()->id())
-                ->longSectionVoice(array_values($data['beats']), $data['language'], auth()->id()));
+                ->longSectionVoice(array_values($data['beats']), $data['language'], auth()->id(), (bool) ($data['edge'] ?? false)));
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
         }

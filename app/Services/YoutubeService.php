@@ -1356,18 +1356,21 @@ class YoutubeService
      * Aakhri beat ke baad 0.9 sec saans. Awaaz cache hoti hai — dobara banane par quota nahi lagta.
      *
      * @param  list<string>  $beats
-     * @return array{path: string, seconds: float, duration: float, beats: list<float>}  beats = har beat ka shuru (section ke andar)
+     * engine = 'gemini' | 'edge' | 'free'. Page poore video me ek hi rakhta hai: Gemini beech me ruke to $edgeOnly se sab dobara.
+     *
+     * @return array{path: string, seconds: float, duration: float, beats: list<float>, engine: string}  beats = har beat ka shuru (section ke andar)
      */
-    public function longSectionVoice(array $beats, string $lang, ?int $userId = null): array
+    public function longSectionVoice(array $beats, string $lang, ?int $userId = null, bool $edgeOnly = false): array
     {
-        return \App\Support\GeminiClient::withUser($userId ?? $this->settingsUserId, function () use ($beats, $lang) {
-            $res = $this->speakWeekTexts(app(GeminiTtsService::class), $beats, $lang);
+        return \App\Support\GeminiClient::withUser($userId ?? $this->settingsUserId, function () use ($beats, $lang, $edgeOnly) {
+            $tts = app(GeminiTtsService::class)->edgeOnly($edgeOnly);
+            $res = $this->speakWeekTexts($tts, $beats, $lang);
             $sec = (float) $res['seconds'];
             // Awaaz video me 0.25 sec baad shuru hoti hai (muxWeekAudio)
             $starts = array_map(fn ($s) => $s > 0 ? round($s + 0.25, 2) : 0.0,
                 $this->splitWeekGroupByPause(Storage::disk('public')->path($res['path']), $beats, $sec, 2.0));   // hook ke beat chhote (4–6 sec) hote hain
 
-            return ['path' => $res['path'], 'seconds' => round($sec, 3), 'duration' => round($sec + 1.15, 2), 'beats' => $starts];
+            return ['path' => $res['path'], 'seconds' => round($sec, 3), 'duration' => round($sec + 1.15, 2), 'beats' => $starts, 'engine' => $tts->engineOf($res['path'])];
         });
     }
 
