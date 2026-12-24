@@ -206,7 +206,7 @@ An opening line works when it
 - contains "{$facts['name']}" and one concrete picture the listener can see;
 - has a STAKE: something the listener may gain, lose, spoil or finally understand today. An event alone is not a hook ("will you talk about old work over tea?" fails, nobody cares). The same moment with a stake works ("one sentence you say over tea this morning can make or break an old friendship");
 - leaves one question open in the listener's mind that the video later answers.
-An opening line FAILS when it lists topics ("today work, money and family are important"), greets, gives the date, explains the Moon or a house, or says "in this video". Never threaten or frighten, never guarantee: no "sure-shot" or "unfailing" remedy, no "fate will change", no "huge loss". Curiosity comes from the moment, not from big words.
+An opening line FAILS when it lists topics ("today work, money and family are important"), greets, gives the date, explains the Moon or a house, or says "in this video". Never threaten or frighten, never guarantee: no "sure-shot" or "unfailing" remedy, no "fate will change", no "huge loss", no "you will regret it", no "beware". The three beats must tell ONE consistent moment and never contradict each other. Curiosity comes from the moment, not from big words.
 
 The hook is exactly 3 beats:
 - beat 1: the chosen opening line.
@@ -216,17 +216,36 @@ Each beat has `say` (spoken) and `show` (2-5 words in huge letters, punchy, no f
 
 Also:
 - `thumb`: thumbnail text, 2-4 words, makes one curious, truthful.
-- `title`: YouTube title part, 5-9 words, same moment as the hook, no emoji, no date, no sign name.
+- `title`: YouTube title part, 5-9 words, same moment as the hook, only in the output language and its script, no Latin letters, no emoji, no date, no sign name.
 
 Return ONLY raw JSON: {"candidates": ["...", "...", "...", "...", "..."], "beats": [{"show": "...", "say": "..."}, {"show": "...", "say": "..."}, {"show": "...", "say": "..."}], "thumb": "...", "title": "..."}
 PROMPT;
 
-        $data = $this->callGeminiJson($prompt, 120);
-        $beats = [];
-        foreach ((array) ($data['beats'] ?? []) as $b) {
-            $say = trim((string) ($b['say'] ?? ''));
-            if ($say !== '') {
-                $beats[] = ['show' => trim((string) ($b['show'] ?? '')) ?: mb_substr($say, 0, 30), 'say' => $say];
+        // AI aksar shabd-seema tod deta hai (33 second ka hook) — lamba ho to ek baar aur, phir jo chhota ho wahi
+        $data = $beats = [];
+        $best = PHP_INT_MAX;
+        foreach (['', "\n\nYour last answer was too long. Count the words: beat 1 at most 11, beat 2 at most 12, beat 3 at most 13. Shorter is stronger."] as $note) {
+            try {
+                $try = $this->callGeminiJson($prompt . $note, 60);
+            } catch (\Throwable $e) {
+                if ($beats) {
+                    break; // pehla jawab lamba sahi, par poora hai
+                }
+                throw $e;
+            }
+            $got = [];
+            foreach ((array) ($try['beats'] ?? []) as $b) {
+                $say = trim((string) ($b['say'] ?? ''));
+                if ($say !== '') {
+                    $got[] = ['show' => trim((string) ($b['show'] ?? '')) ?: mb_substr($say, 0, 30), 'say' => $say];
+                }
+            }
+            $words = count(preg_split('/\s+/u', implode(' ', array_column(array_slice($got, 0, 3), 'say'))));
+            if (count($got) >= 3 && $words < $best) {
+                [$data, $beats, $best] = [$try, $got, $words];
+            }
+            if ($best <= 38) {
+                break;
             }
         }
         if (count($beats) < 3) {
@@ -236,7 +255,8 @@ PROMPT;
         return [
             'beats' => array_slice($beats, 0, 3),
             'thumb' => trim((string) ($data['thumb'] ?? '')) ?: $beats[0]['show'],
-            'title' => trim((string) ($data['title'] ?? '')) ?: $beats[0]['show'],
+            // AI kabhi title ke peeche "Vrishabh" jaisa angrezi naam jod deta hai
+            'title' => trim((string) preg_replace('/\s+/u', ' ', preg_replace('/[A-Za-z]+/', '', (string) ($data['title'] ?? ''))), " \t\n-:|,") ?: $beats[0]['show'],
         ];
     }
 

@@ -133,19 +133,18 @@ class YoutubeController extends Controller
             ?->parts->first()?->cards->first();
         $dailyAhead = Story::where('user_id', $uid)->where('type', 'rashifal_daily_video')
             ->where('status', 'published')->where('category', '>', $now->toDateString())->count();
-        $rows[] = [
-            $dailyFirst ? $dailyFirst->yt_status !== 'failed' : null,
-            'Aaj ka Daily 12-Rashi Video',
-            (! $dailyFirst
-                ? 'Aaj (' . $now->format('d M') . ') ka full video save nahi hai — Rashifal page se banao.'
-                : match ($dailyFirst->yt_status) {
+        if ($dailyFirst || $dailyAhead) { // naya ab nahi banta — pehle se saved ho tabhi dikhao
+            $rows[] = [
+                $dailyFirst ? $dailyFirst->yt_status !== 'failed' : null,
+                'Aaj ka Daily 12-Rashi Video',
+                (! $dailyFirst ? 'Aaj ka nahi hai.' : match ($dailyFirst->yt_status) {
                     'posted'  => '✅ Upload ho gaya (' . $dailyFirst->yt_video_id . ').',
                     'posting' => '⏳ Abhi upload ho raha hai.',
                     'failed'  => '❌ Fail: ' . Str::limit((string) $dailyFirst->yt_error, 160),
                     default   => '⏳ Saved — agle time slot me upload hoga.',
-                })
-            . " Aage ke {$dailyAhead} din ke video ready.",
-        ];
+                }) . " Aage ke {$dailyAhead} din ke video ready.",
+            ];
+        }
 
         // ⏰ "Kal nu aaj": setting, us samay ke baad window, aur kal ka rashifal saved hai ya nahi
         $adv = trim((string) Setting::getFor($uid, Story::RASHI_ADVANCE_KEY, ''));
@@ -160,27 +159,24 @@ class YoutubeController extends Controller
                 . ($advWindow ? '' : "❌ {$adv} ke baad koi time window nahi — Settings me window jodo. ")
                 . 'Kal (' . $tomorrow->format('d M') . ') ka: ' . ($kalSaved ? '✅ saved.' : '❌ save nahi hai — Rashifal page se banao.')];
 
-        // 🎬 Is hafte ka Saptahik video
+        // 🎬 Is hafte ka Saptahik video (naya ab nahi banta — pehle se saved ho tabhi dikhao)
         $monday = $now->copy()->startOfWeek(Carbon::MONDAY);
         $weekFirst = Story::where('user_id', $uid)->where('status', 'published')
             ->where('type', 'rashifal_week')->where('category', $monday->toDateString())
             ->with(['parts.cards' => fn ($q) => $q->orderBy('sort_order')])->latest('id')->first()
             ?->parts->first()?->cards->first();
-        $nextMonday = $monday->copy()->addWeek();
-        $nextSaved = Story::where('user_id', $uid)->where('type', 'rashifal_week')->where('category', $nextMonday->toDateString())->exists();
-        $rows[] = [
-            $weekFirst ? $weekFirst->yt_status !== 'failed' : null,
-            'Is hafte ka Saptahik Video',
-            (! $weekFirst
-                ? 'Is hafte (' . $monday->format('d M') . ') ka video save nahi hai — Rashifal page par "🎬 Saptahik YouTube Video" se banao.'
-                : match ($weekFirst->yt_status) {
+        if ($weekFirst) {
+            $rows[] = [
+                $weekFirst->yt_status !== 'failed',
+                'Is hafte ka Saptahik Video',
+                match ($weekFirst->yt_status) {
                     'posted'  => '✅ Upload ho gaya (' . $weekFirst->yt_video_id . ').',
                     'posting' => '⏳ Abhi ban ke upload ho raha hai (5-10 min).',
                     'failed'  => '❌ Fail: ' . Str::limit((string) $weekFirst->yt_error, 160),
                     default   => '⏳ Saved — agle time slot me upload hoga (Shorts se pehle).',
-                })
-            . ' Agle hafte (' . $nextMonday->format('d M') . ') ka: ' . ($nextSaved ? '✅ ready' : 'abhi nahi bana') . '.',
-        ];
+                },
+            ];
+        }
 
         $note = Cache::get("autopost:yt:note:{$uid}");
         $rows[] = [null, 'Command ka aakhri faisla', $note ?: 'Abhi record nahi (nayi files ke baad agle minute me aayega).'];

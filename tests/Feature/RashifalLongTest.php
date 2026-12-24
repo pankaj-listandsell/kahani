@@ -60,6 +60,11 @@ class RashifalLongTest extends TestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->uploads as $id) {
+            foreach (glob(storage_path("app/long-upload/*-{$id}.part")) ?: [] as $f) {
+                @unlink($f);
+            }
+        }
         Carbon::setTestNow();
         parent::tearDown();
     }
@@ -153,13 +158,26 @@ class RashifalLongTest extends TestCase
         $this->assertSame([], $sent);
     }
 
+    private array $uploads = [];
+
+    /** Video do tukdon me bhejta hai (doosra tukda dobara bhi — net atakne jaisa). */
+    private function sendVideo(): string
+    {
+        $this->uploads[] = $id = (string) \Illuminate\Support\Str::uuid();
+        foreach ([[0, 'AAAAA'], [5, 'BBB'], [5, 'BBB']] as [$at, $data]) {
+            $this->actingAs($this->user)->post(route('admin.rashifal.long.chunk'), ['upload_id' => $id, 'offset' => $at, 'chunk' => UploadedFile::fake()->createWithContent('p.bin', $data)], ['Accept' => 'application/json'])->assertOk();
+        }
+
+        return $id;
+    }
+
     private function payload(array $over = []): array
     {
         return $over + [
             'date' => '2026-12-26', 'rashi' => 2, 'slot' => 1, 'language' => 'gujarati', 'caption' => "T\n\n[CHAPTERS]", 'text' => 'x', 'hook' => 'h',
             'thumbnail' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
             'sections' => json_encode(array_map(fn ($i) => ['label' => "S{$i}", 'duration' => 20, 'path' => "tts/a{$i}.wav"], range(1, 3))),
-            'video' => UploadedFile::fake()->create('long.mp4', 10, 'video/mp4'),
+            'upload_id' => $over['upload_id'] ?? $this->sendVideo(), 'size' => 8,
         ];
     }
 
@@ -167,7 +185,7 @@ class RashifalLongTest extends TestCase
     {
         $yt = Mockery::mock(YoutubeService::class)->makePartial();
         $yt->shouldReceive('forUser')->andReturnSelf();
-        $yt->shouldReceive('muxWeekAudio')->andReturnUsing(fn ($v, $out) => file_put_contents($out, 'done'));
+        $yt->shouldReceive('muxWeekAudio')->andReturnUsing(fn ($v, $out) => copy($v, $out));
         $this->app->instance(YoutubeService::class, $yt);
     }
 
@@ -187,7 +205,16 @@ class RashifalLongTest extends TestCase
         $this->assertSame(['S1', 'S2', 'S3'], Long::meta($new)['chapters']);
         $this->assertNull($new->parts[0]->cards[0]->yt_status);
         $this->assertSame('2026-12-25 18:00', Long::postAt($new)->format('Y-m-d H:i'));
-        Storage::disk('public')->assertExists(Long::mp4($new));
+        $this->assertSame('AAAAABBB', Storage::disk('public')->get(Long::mp4($new)));
+    }
+
+    public function test_incomplete_video_is_not_saved(): void
+    {
+        Carbon::setTestNow('2026-12-25 10:00:00');
+        $this->muxMock();
+        $old = $this->make('2026-12-26', 1, 7);
+        $this->actingAs($this->user)->post(route('admin.rashifal.long.save'), ['size' => 99] + $this->payload(), ['Accept' => 'application/json'])->assertStatus(422);
+        $this->assertNotNull(Story::find($old->id));
     }
 
     public function test_posted_video_cannot_be_replaced(): void
@@ -198,6 +225,26 @@ class RashifalLongTest extends TestCase
         $this->actingAs($this->user)->post(route('admin.rashifal.long.save'), $this->payload(), ['Accept' => 'application/json'])->assertStatus(422);
         $this->assertNotNull(Story::find($old->id));
         $this->assertSame(1, Story::where('type', Long::TYPE)->count());
+    }
+
+    public function test_page_opens_on_first_day_whose_two_videos_are_not_made(): void
+    {
+        Carbon::setTestNow('2026-12-25 10:00:00');
+        $open = fn () => $this->actingAs($this->user)->get(route('admin.rashifal.long.index'))->assertOk();
+        $open()->assertViewHas('next', '2026-12-26');
+        $this->make('2026-12-26', 1, 2);
+        $open()->assertViewHas('next', '2026-12-26')->assertViewHas('done', ['2026-12-26' => [1]]);   // sirf doosra banega
+        $this->make('2026-12-26', 2, 3);
+        $open()->assertViewHas('next', '2026-12-27')->assertViewHas('plan', fn ($p) => $p['2026-12-27'] === [4, 5]);
+        foreach (range(27, 31) as $d) {
+            $this->make("2026-12-{$d}", 1, 0);
+            $this->make("2026-12-{$d}", 2, 1);
+        }
+        foreach (range(1, 6) as $d) {
+            $this->make("2027-01-0{$d}", 1, 0);
+            $this->make("2027-01-0{$d}", 2, 1);
+        }
+        $open()->assertViewHas('next', '2027-01-07')->assertViewHas('plan', fn ($p) => isset($p['2027-01-07']));
     }
 
     public function test_page_menu_and_other_users_video(): void

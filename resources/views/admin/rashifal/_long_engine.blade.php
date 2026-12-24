@@ -398,9 +398,11 @@ window.LongRashifal = (function () {
         warning: [['shield', 'N:rahu', 'N:grahan'], ['hourglass', 'N:man'], ['breath', 'tea', 'N:man']],
         lucky: [['color'], ['clock']], upay: [['U:diya'], ['mantra'], ['deity']], outro: [['deity']],
     };
-    // Beat ki baat me ye shabd ho to wahi chitra
-    const WORDS = [[/તુલસી|तुलसी/, 'U:tulsi', 'upay'], [/પીપળ|पीपल/, 'U:peepal', 'upay'], [/પક્ષી|ચણ|पक्षी|दाना/, 'birds', 'upay'], [/રોટલી|ગાય|रोटी|गाय/, 'U:roti', 'upay'], [/દાન |दान /, 'U:daan', 'upay'], [/જળ|સૂર્ય|जल|सूर्य/, 'U:jal', 'upay'], [/દીવ|दीप|दीय/, 'U:diya', 'upay'],
-        [/બિલ|बिल/, 'bill'], [/સંદેશ|મેસેજ|ફોન|संदेश|मैसेज|फ़ोन|फोन/, 'phone'], [/ઊંઘ|नींद/, 'sleep'], [/ચા |ચા-|चाय/, 'tea']];
+    // Beat ki baat me ye shabd ho to wahi chitra. Poora shabd hi (W): "અડચણો" me "ચણ" ya "સાચા" me "ચા" nahi ginna. E = shabd wahin khatam.
+    const W0 = '(?:^|[^\\p{L}\\p{M}])', E0 = '(?![\\p{L}\\p{M}])', word = (a, end = false) => new RegExp(`${W0}(?:${a})${end ? E0 : ''}`, 'u');
+    const WORDS = [[word('તુલસી|तुलसी'), 'U:tulsi', 'upay'], [word('પીપળ|पीपल'), 'U:peepal', 'upay'], [word('પક્ષી|ચકલી|કબૂતર|पक्षी|पंछी|कबूतर|चिड़िय'), 'birds', 'upay'], [word('રોટલી|रोटी'), 'U:roti', 'upay'],
+        [word('દાન|दान', true), 'U:daan', 'upay'], [word('દીવ|દીપ|दीप|दीय|दिय[ाे]'), 'U:diya', 'upay'], [word('જળ|સૂર્ય|जल|सूर्य'), 'U:jal', 'upay'],
+        [word('બિલ|બીલ|बिल', true), 'bill'], [word('સંદેશ|મેસેજ|ફોન|संदेश|मैसेज|फ़ोन|फोन'), 'phone'], [word('ઊંઘ|नींद'), 'sleep'], [word('ચા|चाय', true), 'tea']];
 
     // ---------------- YOJANA: kaunsa beat kaise dikhega ----------------
     const PLANS = new WeakMap();
@@ -409,7 +411,7 @@ window.LongRashifal = (function () {
         const D = design(it.n), used = new Set(); let who = 0;
         const res = it.script.sections.map((s, i) => s.beats.map((b, j) => {
             const list = ((ART[s.key] || ART.hook)[j] || ['target']).filter(a => a !== 'guest' || it.facts.moon !== it.rashi); let art = null;
-            for (const [re, a, only] of WORDS) if ((only ? only === s.key && j === 0 : !['upay', 'lucky', 'grah', 'outro', 'din'].includes(s.key)) && re.test(b.show + ' ' + b.say) && !used.has(a)) { art = a; break; }
+            for (const [re, a, only] of WORDS) if ((only ? only === s.key && j === 0 : !['upay', 'lucky', 'grah', 'outro', 'din'].includes(s.key)) && (re.test(b.show) || re.test(b.say)) && !used.has(a)) { art = a; break; }
             if (!art) { const r = list.map((_, k) => list[(k + D.art) % list.length]); art = r.find(a => !used.has(a)) || r[0]; }
             if (s.key !== 'hook' || j === 1) used.add(art);                        // hook ke pehle aur teesre beat ka apna drishya hai
             // Lamba beat: aadhe raste me doosra chitra (screen ruki hui na lage)

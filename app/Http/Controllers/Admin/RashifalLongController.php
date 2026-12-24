@@ -80,6 +80,17 @@ class RashifalLongController extends Controller
             ->where('category', '>=', now()->subDays(7)->toDateString())
             ->with('parts.cards')->orderByDesc('category')->orderBy('id')->get();
 
+        // Kaunse din ke kaunse slot ban chuke — page seedha pehle adhoore din par khulta hai
+        $done = [];
+        foreach ($stories as $s) {
+            if ($s->parts->first()?->cards->first()?->yt_status === 'posted' || Storage::disk('public')->exists(self::mp4($s))) {
+                $done[$s->category][] = (int) (self::meta($s)['slot'] ?? 1);
+            }
+        }
+        for ($next = 1; count(array_unique($done[now()->addDays($next)->toDateString()] ?? [])) >= 2;) {
+            $next++;
+        }
+
         $toBytes = fn (string $v) => (int) $v * (['g' => 1073741824, 'm' => 1048576, 'k' => 1024][strtolower(substr(trim($v), -1))] ?? 1);
         $limits = array_filter([$toBytes(ini_get('upload_max_filesize')), $toBytes(ini_get('post_max_size'))]);
 
@@ -97,8 +108,10 @@ class RashifalLongController extends Controller
             'ytReady' => $youtube->forUser($uid)->isConfigured(),
             'names'   => VarshphalService::NAMES,
             'maxUpload' => $limits ? min($limits) : 0,
+            'done'    => $done,
+            'next'    => now()->addDays($next)->toDateString(),
             // Agle 8 din ka kram — page tarikh badalte hi rashi khud bharta hai
-            'plan'    => collect(range(0, 8))->mapWithKeys(fn ($d) => [now()->addDays($d)->toDateString() => array_values(self::rashisFor(now()->addDays($d)->toDateString()))]),
+            'plan'    => collect(range(0, max(8, $next + 1)))->mapWithKeys(fn ($d) => [now()->addDays($d)->toDateString() => array_values(self::rashisFor(now()->addDays($d)->toDateString()))]),
         ]);
     }
 
@@ -147,6 +160,41 @@ class RashifalLongController extends Controller
         }
     }
 
+    /**
+     * Video chhote tukdon me aata hai (100+ MB ek request me kai server / Cloudflare nahi lete).
+     * Tukda apni jagah (offset) par likha jaata hai — net atke to wahi tukda dobara bhejna surakshit.
+     */
+    public function chunk(Request $request)
+    {
+        $data = $request->validate([
+            'upload_id' => ['required', 'uuid'],
+            'offset'    => ['required', 'integer', 'min:0', 'max:524288000'],
+            'chunk'     => ['required', 'file', 'max:20480'],
+        ]);
+        $path = $this->chunkPath($data['upload_id']);
+        @mkdir(dirname($path), 0775, true);
+        if ((int) $data['offset'] === 0) {
+            foreach (glob(dirname($path) . '/*.part') ?: [] as $old) {
+                filemtime($old) < time() - 86400 && @unlink($old);
+            }
+        }
+
+        $fh = fopen($path, 'c+b');
+        fseek($fh, (int) $data['offset']);
+        $ok = fwrite($fh, (string) file_get_contents($request->file('chunk')->getRealPath()));
+        fclose($fh);
+
+        return $ok === $request->file('chunk')->getSize()
+            ? response()->json(['ok' => true])
+            : response()->json(['ok' => false, 'error' => 'Server par video ka tukda nahi likha gaya — disk bhar gayi hogi.'], 500);
+    }
+
+    /** Naam me user id — koi doosre ka tukda nahi chhu sakta. */
+    private function chunkPath(string $id): string
+    {
+        return storage_path('app/long-upload/' . auth()->id() . '-' . $id . '.part');
+    }
+
     /** Browser ka bana video + awaaz → final MP4. Usi din + usi rashi / slot ka purana (jo gaya nahi) badal jaata hai. */
     public function save(Request $request, YoutubeService $youtube)
     {
@@ -161,8 +209,13 @@ class RashifalLongController extends Controller
             'sections'  => ['required', 'json'], // [{label, duration, path}]
             'head'      => ['nullable', 'string', 'max:120'],
             'hook'      => ['nullable', 'string', 'max:300'],
-            'video'     => ['required', 'file', 'max:512000'],
+            'upload_id' => ['required', 'uuid'],
+            'size'      => ['required', 'integer', 'min:1'],
         ]);
+        $raw = $this->chunkPath($data['upload_id']);
+        if (! is_file($raw) || filesize($raw) !== (int) $data['size']) {
+            return response()->json(['ok' => false, 'error' => 'Video poora nahi pahuncha — dobara save karo.'], 422);
+        }
         @set_time_limit(900);
 
         $uid = auth()->id();
@@ -214,7 +267,7 @@ class RashifalLongController extends Controller
             $disk->makeDirectory('yt');
             $mp4 = "yt/week-{$part->id}.mp4";
             $youtube->forUser($uid)->muxWeekAudio(
-                $request->file('video')->getRealPath(), $disk->path($mp4), $total, $voices, $starts,
+                $raw, $disk->path($mp4), $total, $voices, $starts,
                 ReelMusic::path($uid, 'yt_music'), true, array_slice($starts, 1),
                 (string) Setting::getFor($uid, 'quiz_sfx_enabled', '1') !== '0'
             );
@@ -225,6 +278,7 @@ class RashifalLongController extends Controller
                 throw new \RuntimeException('Isi beech purana video upload hone laga — naya save nahi kiya.');
             }
             $previous->each(fn (Story $s) => $this->wipe($s));
+            @unlink($raw);
 
             return response()->json(['ok' => true, 'video_url' => asset('storage/' . $mp4), 'seconds' => round($total)]);
         } catch (\Throwable $e) {

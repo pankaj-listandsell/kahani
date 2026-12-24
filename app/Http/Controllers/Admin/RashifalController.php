@@ -83,16 +83,8 @@ class RashifalController extends Controller
             $query->where('user_id', auth()->id());
         }
 
-        // 🎬 Saptahik videos — pichhle 2 hafte + aage ke sab (naya pehle), har ek ka YouTube status
-        $weeks = Story::where('type', 'rashifal_week')->where('user_id', auth()->id())
-            ->where('category', '>=', now()->startOfWeek(Carbon::MONDAY)->subWeeks(2)->toDateString())
-            ->with(['parts' => fn ($q) => $q->orderBy('sort_order'), 'parts.cards' => fn ($q) => $q->orderBy('sort_order')])
-            ->orderByDesc('category')->latest('id')->get()
-            ->unique('category')->values();
-
         return view('admin.rashifal.index', [
             'collections'  => $query->get(),
-            'weeks'        => $weeks,
             'remake'       => $request->filled('remake') ? $this->remakePayload((int) $request->query('remake')) : null,
             'advanceFrom'  => (string) Setting::getFor(auth()->id(), Story::RASHI_ADVANCE_KEY, ''),
         ]);
@@ -361,44 +353,6 @@ class RashifalController extends Controller
             return response()->json(['ok' => true, 'story' => $story->id]);
         } catch (\Throwable $e) {
             return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
-        }
-    }
-
-    /**
-     * 🎬 Saptahik rashifal (YouTube ka lamba video) — AI se us hafte (Somvar–Ravivar) ka 12 rashi ka bhavishya.
-     * Frames browser me bante hain (16:9), phir saveWeek().
-     */
-    public function generateWeek(Request $request, ViralStudioAiService $ai)
-    {
-        $data = $request->validate([
-            'date'     => ['required', 'date_format:Y-m-d'],
-            'language' => ['required', 'in:gujarati,hindi,hinglish'],
-        ]);
-
-        try {
-            $monday = Carbon::parse($data['date'])->startOfWeek(Carbon::MONDAY);
-            $exists = Story::where('type', 'rashifal_week')->where('user_id', auth()->id())
-                ->where('category', $monday->toDateString())->exists();
-
-            $items = $ai->generateWeeklyRashifal($monday->toDateString(), $data['language']);
-
-            // Is hafte koi tyohar? (video ka "special" hissa us tyohar ka banta hai)
-            $festival = '';
-            $panchang = app(\App\Services\PanchangService::class);
-            for ($d = 0; $d < 7 && $festival === ''; $d++) {
-                $festival = $panchang->festival($monday->copy()->addDays($d)->toDateString());
-            }
-
-            return response()->json([
-                'ok'         => true,
-                'items'      => $items,
-                'week_start' => $monday->toDateString(),
-                'week_end'   => $monday->copy()->addDays(6)->toDateString(),
-                'festival'   => $festival,
-                'exists'     => $exists,
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
         }
     }
 

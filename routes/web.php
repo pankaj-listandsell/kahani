@@ -215,7 +215,6 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashifal/short/{part}/upload', [RashifalController::class, 'uploadShort'])->name('rashifal.short.upload');
     Route::post('rashifal/short/{part}/facebook', [RashifalController::class, 'facebookShort'])->name('rashifal.short.facebook');
     Route::post('rashifal/{story}/facebook', [RashifalController::class, 'facebookAlbum'])->name('rashifal.facebook');
-    Route::post('rashifal/week/generate', [RashifalController::class, 'generateWeek'])->name('rashifal.week.generate');
     Route::post('rashifal/week/voice', [RashifalController::class, 'weekVoice'])->name('rashifal.week.voice');
     Route::post('rashifal/week/save', [RashifalController::class, 'saveWeek'])->name('rashifal.week.save');
     // 📸 Rashifal Post — alag account ke liye agle din ke 2 carousel (18:00 + 20:00 auto)
@@ -229,6 +228,7 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::get('rashifal/long', [RashifalLongController::class, 'index'])->name('rashifal.long.index');
     Route::post('rashifal/long/script', [RashifalLongController::class, 'script'])->name('rashifal.long.script');
     Route::post('rashifal/long/voice', [RashifalLongController::class, 'voice'])->name('rashifal.long.voice');
+    Route::post('rashifal/long/chunk', [RashifalLongController::class, 'chunk'])->name('rashifal.long.chunk');       // video tukdon me
     Route::post('rashifal/long/save', [RashifalLongController::class, 'save'])->name('rashifal.long.save');
     Route::post('rashifal/long/auto', [RashifalLongController::class, 'auto'])->name('rashifal.long.auto');
     Route::post('rashifal/long/{story}/upload', [RashifalLongController::class, 'upload'])->name('rashifal.long.upload');
