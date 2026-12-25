@@ -83,6 +83,11 @@
                             <div class="mt-1">
                                 @if ($c->ig_status === 'posted')
                                     <span class="text-xs font-semibold text-emerald-700">✅ Post ho gaya {{ $c->ig_posted_at?->format('d-m H:i') }}</span>
+                                    @if ($c->ig_media_id)
+                                        <a href="{{ route('admin.rashifal_post.channel', $c) }}" target="_blank" rel="noopener" data-channel="{{ $row['line'] }}"
+                                            class="mt-1.5 block w-fit text-sm font-semibold bg-pink-600 text-white rounded-lg px-3 py-2 hover:bg-pink-700">📲 Channel par bhejo</a>
+                                        <div class="text-[11px] text-slate-500 mt-1" data-channel-note>Line copy hogi aur post khulegi → Share ✈ → apna channel → paste → Send</div>
+                                    @endif
                                 @elseif ($c->ig_status === 'posting')
                                     <span class="text-xs font-semibold text-blue-700">⏳ Ja raha hai…</span>
                                 @elseif ($c->ig_status === 'failed')
@@ -116,6 +121,23 @@
 
 @push('scripts')
 @include('admin.partials._canvas_kit')
+<script>
+// 📲 Channel par bhejo: line copy, phir link apne aap post kholta hai. execCommand isliye ki http par navigator.clipboard nahi hota.
+document.querySelectorAll('[data-channel]').forEach(a => a.addEventListener('click', () => {
+    const t = document.createElement('textarea');
+    t.value = a.dataset.channel;
+    t.readOnly = true;
+    t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(t);
+    t.select();
+    t.setSelectionRange(0, t.value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    t.remove();
+    const note = a.parentElement.querySelector('[data-channel-note]');
+    note.textContent = ok ? '✅ Line copy ho gayi. Post me: Share ✈ → apna channel → paste → Send' : '⚠ Copy nahi hui — ye line khud copy karo: ' + a.dataset.channel;
+}));
+</script>
 <script>
 (function () {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;

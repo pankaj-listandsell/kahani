@@ -53,6 +53,7 @@ class RashifalPostController extends Controller
             'cards' => $s->parts->flatMap->cards->sortBy('sort_order')->values()->map(fn (PartCard $c) => [
                 'card'   => $c,
                 'at'     => self::postAt($s, $c),
+                'line'   => self::channelLine($s, $c),
                 'slides' => array_map(fn ($p) => asset('storage/' . $p) . '?v=' . $c->updated_at?->timestamp, CarouselController::decodeSlides($c)),
             ]),
         ]);
@@ -190,6 +191,34 @@ class RashifalPostController extends Controller
             return back()->with('success', "📸 Carousel Instagram par chala gaya (Media ID: {$id})");
         } catch (\Throwable $e) {
             return back()->with('error', 'Instagram par nahi gaya: ' . $e->getMessage());
+        }
+    }
+
+    /** Instagram channel me post ke saath bhejne ki line (channel ka API nahi hai — share phone se haath se hota hai). */
+    public static function channelLine(Story $story, PartCard $card): string
+    {
+        $date = Carbon::parse($story->category);
+        $first = (int) $card->sort_order === 1;
+
+        return $story->language === 'hindi'
+            ? "🔮 {$date->locale('hi')->translatedFormat('j F')} का राशिफल आ गया! " . ($first ? 'मेष से कन्या' : 'तुला से मीन') . " — अपनी राशि देखें और ❤️ दें 🙏"
+            : "🔮 {$date->locale('gu')->translatedFormat('j F')}નું રાશિફળ આવી ગયું! " . ($first ? 'મેષથી કન્યા' : 'તુલાથી મીન') . " — તમારી રાશિ જુઓ અને ❤️ આપો 🙏";
+    }
+
+    /** 📲 Live Instagram post kholo — wahan se Share → apna channel. */
+    public function channel(PartCard $card, InstagramService $instagram)
+    {
+        $story = $this->ensurePostCard($card);
+        $this->authorize('update', $story);
+
+        if (! $card->isPosted() || ! $card->ig_media_id) {
+            return redirect()->route('admin.rashifal_post.index')->with('error', 'Ye carousel abhi Instagram par live nahi hai.');
+        }
+
+        try {
+            return redirect()->away($instagram->forUser($story->user_id)->permalink($card));
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.rashifal_post.index')->with('error', 'Post ka link nahi mila: ' . $e->getMessage());
         }
     }
 

@@ -222,6 +222,7 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('rashifal-post/generate', [RashifalPostController::class, 'generate'])->name('rashifal_post.generate');
     Route::post('rashifal-post', [RashifalPostController::class, 'store'])->name('rashifal_post.store');
     Route::post('rashifal-post/card/{card}/retry', [RashifalPostController::class, 'retry'])->whereNumber('card')->name('rashifal_post.retry');
+    Route::get('rashifal-post/card/{card}/channel', [RashifalPostController::class, 'channel'])->whereNumber('card')->name('rashifal_post.channel');
     Route::delete('rashifal-post/{story}', [RashifalPostController::class, 'destroy'])->whereNumber('story')->name('rashifal_post.destroy');
 
     // 🎬 Long Rashifal — roz 2 rashi ke 6–7 min ke video (ek din pehle 18:00 + 20:00). 'rashifal/{story}' se PEHLE hona zaroori

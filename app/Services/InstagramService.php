@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PartCard;
 use App\Models\Setting;
 use App\Support\TrendingTags;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -1228,6 +1229,24 @@ class InstagramService
     /* ===================================================================
      |  Status helpers + caption
      * =================================================================== */
+
+    /** Live post ka instagram.com link (ek baar mila to hamesha cache). */
+    public function permalink(PartCard $card): string
+    {
+        $key = 'ig.permalink.' . $card->ig_media_id;
+        if ($link = Cache::get($key)) {
+            return $link;
+        }
+
+        $res = Http::timeout(15)->get($this->apiBase() . '/' . $card->ig_media_id, ['fields' => 'permalink', 'access_token' => $this->token()]);
+        $link = (string) $res->json('permalink');
+        if (! preg_match('~^https://(www\.)?instagram\.com/~', $link)) {
+            throw new \RuntimeException($res->json('error.message') ?? 'Instagram ne post ka link nahi diya.');
+        }
+        Cache::forever($key, $link);
+
+        return $link;
+    }
 
     protected function markPosted(PartCard $card, string $mediaId): void
     {
