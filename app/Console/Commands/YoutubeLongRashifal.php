@@ -8,12 +8,14 @@ use App\Models\Setting;
 use App\Models\Story;
 use App\Services\YoutubeService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
  * 🎬 Long Rashifal ke 2 video samay par YouTube bhejo: rashifal ki tarikh se ek din pehle 18:00 aur 20:00.
  * Har minute chalta hai; sirf un users ka jinhone page par Auto ON kiya hai. Purane rashifal ke slot alag hain.
- * Fail hua video apne aap dobara nahi jaata (duplicate ka dar) — page par button hai. Beeti tarikh ka kabhi nahi.
+ * YouTube ki roz ki limit poori ho to video line me rehta hai aur har ghante dobara try hota hai.
+ * Baaki wajah se fail hua video apne aap dobara nahi jaata (duplicate ka dar) — page par button hai. Beeti tarikh ka kabhi nahi.
  */
 class YoutubeLongRashifal extends Command
 {
@@ -33,6 +35,10 @@ class YoutubeLongRashifal extends Command
             $card?->failIfStuck('yt_status', 60);
             if (! $card || $card->yt_status !== null || Long::postAt($story)->gt(now())
                 || Setting::getFor($story->user_id, Long::AUTO_KEY, '0') !== '1') {
+                continue;
+            }
+            $retryAt = Setting::getFor($story->user_id, Long::RETRY_KEY);
+            if ($retryAt && Carbon::parse($retryAt)->gt(now())) {
                 continue;
             }
 

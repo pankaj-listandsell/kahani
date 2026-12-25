@@ -60,6 +60,7 @@
                         @elseif ($st === 'failed') <span class="text-red-700 font-semibold">❌ {{ $v['card']->yt_error }}</span>
                         @elseif (! $v['url']) <span class="text-red-700 font-semibold">⚠ Video file nahi mili — dobara banao</span>
                         @else <span class="{{ $auto ? 'text-amber-700' : 'text-red-700' }} font-semibold">{{ $auto ? '🕕 Jayega' : '⏸ Auto OFF hai · samay' }}: {{ $v['at']->format('d M, h:i A') }}</span>
+                            @if ($v['card']?->yt_error) <span class="block text-red-700">⚠ {{ $v['card']->yt_error }}{{ $auto ? ' Har ghante apne aap dobara try hoga.' : '' }}</span> @endif
                         @endif
                         <span class="text-slate-400">· {{ gmdate('i:s', $v['meta']['seconds'] ?? 0) }} min</span>
                     </div>

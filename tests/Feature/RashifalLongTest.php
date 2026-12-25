@@ -158,6 +158,50 @@ class RashifalLongTest extends TestCase
         $this->assertSame([], $sent);
     }
 
+    public function test_daily_upload_limit_keeps_video_waiting_and_auto_retries_hourly(): void
+    {
+        $tries = [];
+        $full = true;
+        $yt = Mockery::mock(YoutubeService::class)->makePartial();
+        $yt->shouldReceive('forUser')->andReturnSelf();
+        $yt->shouldReceive('postWeekVideo')->andReturnUsing(function ($part) use (&$tries, &$full) {
+            $tries[] = $part->story_id;
+            $part->cards->first()->update($full ? ['yt_status' => 'failed', 'yt_error' => 'x'] : ['yt_status' => 'posted', 'yt_error' => null]);
+            if ($full) {
+                throw new \RuntimeException('The user has exceeded the number of videos they may upload.');
+            }
+
+            return 'vid';
+        });
+        $this->app->instance(YoutubeService::class, $yt);
+        Setting::putFor($this->user->id, Long::AUTO_KEY, '1');
+        $a = $this->make('2026-12-26', 1, 2);
+        $b = $this->make('2026-12-26', 2, 3);
+        $status = fn (Story $s) => $s->fresh('parts.cards')->parts->first()->cards->first()->yt_status;
+
+        // Button: saaf wajah dikhe, card 'failed' na ho
+        Carbon::setTestNow('2026-12-25 20:00:00');
+        $this->actingAs($this->user)->post(route('admin.rashifal.long.upload', $a))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'upload limit poori'));
+        $this->assertNull($status($a));
+        $this->actingAs($this->user)->get(route('admin.rashifal.long.index'))->assertOk()->assertSee('Har ghante apne aap dobara try hoga');
+
+        Carbon::setTestNow('2026-12-25 20:59:00');
+        $this->artisan('youtube:long-rashifal');
+        $this->assertSame([$a->id], $tries);
+
+        // Ghante baad ek hi koshish (doosra video bhi limit par nahi maarta)
+        Carbon::setTestNow('2026-12-25 21:01:00');
+        $this->artisan('youtube:long-rashifal');
+        $this->assertSame([$a->id, $a->id], $tries);
+        $this->assertNull($status($a));
+
+        $full = false;
+        Carbon::setTestNow('2026-12-25 22:02:00');
+        $this->artisan('youtube:long-rashifal');
+        $this->assertSame(['posted', 'posted'], [$status($a), $status($b)]);
+    }
+
     private array $uploads = [];
 
     /** Video do tukdon me bhejta hai (doosra tukda dobara bhi — net atakne jaisa). */

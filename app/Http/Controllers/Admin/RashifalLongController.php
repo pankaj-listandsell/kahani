@@ -34,6 +34,9 @@ class RashifalLongController extends Controller
 
     public const AUTO_KEY = 'rashi_long_auto';
 
+    /** YouTube ki roz ki limit poori ho to auto is samay tak rukta hai. */
+    public const RETRY_KEY = 'rashi_long_retry_at';
+
     /** slot => pichhle din kis samay upload ho */
     public const TIMES = [1 => '18:00', 2 => '20:00'];
 
@@ -328,7 +331,21 @@ class RashifalLongController extends Controller
             throw new \RuntimeException($msg);
         }
 
-        return $youtube->postWeekVideo($part->setRelation('story', $story));
+        try {
+            return $youtube->postWeekVideo($part->setRelation('story', $story));
+        } catch (\Throwable $e) {
+            if (! YoutubeService::isDailyLimit($e->getMessage())) {
+                throw $e;
+            }
+            // Video ki galti nahi: 'failed' nahi, line me rakho — auto har ghante dobara try karega
+            $msg = 'YouTube channel ki roz ki upload limit poori ho gayi (Shorts bhi isi me ginte hain).';
+            $part->cards->first()->update(['yt_status' => null, 'yt_error' => $msg]);
+            Setting::putFor($story->user_id, self::RETRY_KEY, now()->addHour()->toIso8601String());
+
+            throw new \RuntimeException($msg . (Setting::getFor($story->user_id, self::AUTO_KEY, '0') === '1'
+                ? ' Video line me hai — apne samay ke baad har ghante apne aap try hoga.'
+                : ' Auto OFF hai — kuch ghante baad dobara bhejo, ya Auto ON karo.'), 0, $e);
+        }
     }
 
     public function destroy(Story $story)

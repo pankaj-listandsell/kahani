@@ -766,10 +766,13 @@ class YoutubeService
      |  UPLOAD (YouTube Data API v3 — resumable)
      * =================================================================== */
 
+    /** story.language => YouTube ka bhasha code (hinglish = Hindi awaaz). */
+    private const LANGUAGE_CODES = ['gujarati' => 'gu', 'hindi' => 'hi', 'hinglish' => 'hi', 'english' => 'en'];
+
     /**
      * mp4 file ko YouTube par upload karo, video id return karo.
      */
-    public function uploadShort(string $absPath, string $title, string $description, string $privacy = 'public', string $categoryId = '24'): string
+    public function uploadShort(string $absPath, string $title, string $description, string $privacy = 'public', string $categoryId = '24', ?string $language = null): string
     {
         if (! is_file($absPath)) {
             throw new \RuntimeException('Video file nahi mili: ' . $absPath);
@@ -790,6 +793,11 @@ class YoutubeService
                 'selfDeclaredMadeForKids' => false,
             ],
         ];
+
+        // Title + awaaz ki bhasha: YouTube sahi darshakon ko dikhaye aur captions sahi bhasha me banaye
+        if ($lang = self::LANGUAGE_CODES[(string) $language] ?? null) {
+            $meta['snippet'] += ['defaultLanguage' => $lang, 'defaultAudioLanguage' => $lang];
+        }
 
         // 1) Resumable session shuru karo → Location header me upload URL
         $init = Http::withToken($token)
@@ -851,6 +859,7 @@ class YoutubeService
                 $this->buildTitle($card),
                 TrendingTags::add($this->buildDescription($card), 'youtube', $card->part?->story),
                 (string) $this->setting('yt_privacy', 'public'),
+                language: $card->part?->story?->language,
             );
 
             $this->markCardPosted($card, $id);
@@ -1021,6 +1030,7 @@ class YoutubeService
                 $this->buildTitle($first, $part),
                 TrendingTags::add($this->buildDescription($first, $part), 'youtube', $part->story),
                 (string) $this->setting('yt_privacy', 'public'),
+                language: $part->story?->language,
             );
 
             foreach ($cards as $card) {
@@ -1738,6 +1748,7 @@ class YoutubeService
                 $description,
                 (string) $this->setting('yt_privacy', 'public'),
                 '22', // People & Blogs
+                $part->story?->language,
             );
 
             foreach ($cards as $card) {
@@ -1796,6 +1807,15 @@ class YoutubeService
         if (! $res->successful()) {
             throw new \RuntimeException($res->json('error.message') ?? ('HTTP ' . $res->status()));
         }
+    }
+
+    /** Channel ki roz ki upload limit ya API quota poora — video ki galti nahi, baad me wahi video chala jayega. */
+    public static function isDailyLimit(string $error): bool
+    {
+        return (bool) preg_match(
+            '/exceeded the number of videos|uploadLimitExceeded|quotaExceeded|exceeded your quota|dailyLimitExceeded/i',
+            $error
+        );
     }
 
     protected function markCardPosted(PartCard $card, string $videoId): void

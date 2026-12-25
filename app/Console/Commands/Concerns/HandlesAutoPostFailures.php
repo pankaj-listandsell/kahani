@@ -246,10 +246,7 @@ trait HandlesAutoPostFailures
     /** YouTube / Instagram ki roz ki upload ya API limit poori ho gayi. */
     protected function isDailyLimitError(\Throwable $e): bool
     {
-        return (bool) preg_match(
-            '/exceeded the number of videos|uploadLimitExceeded|quotaExceeded|exceeded your quota|dailyLimitExceeded/i',
-            $e->getMessage()
-        );
+        return \App\Services\YoutubeService::isDailyLimit($e->getMessage());
     }
 
     /**

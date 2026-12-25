@@ -686,6 +686,9 @@ class RashifalVideoVoiceTest extends TestCase
         $long = 'allowed';
         $this->post($url)->assertSessionHas('success');
         $this->assertSame(['posted', 'NEW'], [$first()->yt_status, $first()->yt_video_id]);
+        $code = ['gujarati' => 'gu', 'hindi' => 'hi'][$part->story->language];
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/upload/youtube/v3/videos')
+            && $r['snippet']['defaultLanguage'] === $code && $r['snippet']['defaultAudioLanguage'] === $code);
     }
 
     /** ⚡ Browser ki video Reels spec me ho to server sirf awaaz jodta hai (copy); warna pehle jaisa re-encode. */
