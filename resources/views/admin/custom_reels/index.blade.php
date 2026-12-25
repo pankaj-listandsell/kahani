@@ -104,6 +104,25 @@
                 </div>
             </div>
             <div class="lg:col-span-8 space-y-3 text-xs">
+                {{-- 🎨 Look (sirf Pandit): background + design theme + animation --}}
+                <div id="exLook" class="hidden rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-bold text-slate-800">🎨 Video ka Look <span id="exLookNow" class="font-normal text-slate-500"></span></span>
+                        <button id="exLookNext" type="button" class="font-bold bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg">🎲 Naya Look</button>
+                    </div>
+                    <div class="grid sm:grid-cols-2 gap-2">
+                        <label class="block font-semibold text-slate-600">🖌 Design Theme
+                            <select id="exSkin" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"><option value="">🔄 Auto (har video alag)</option></select>
+                        </label>
+                        <label class="block font-semibold text-slate-600">✨ Animation
+                            <select id="exAnim" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"><option value="">🔄 Auto (har video alag)</option></select>
+                        </label>
+                    </div>
+                    <div>
+                        <span class="block font-semibold text-slate-600 mb-1">🏞 Background</span>
+                        <div id="exBgs" class="flex items-start gap-2 overflow-x-auto pb-1.5"></div>
+                    </div>
+                </div>
                 <div class="grid sm:grid-cols-2 gap-3">
                     <label class="block font-bold text-slate-700">📌 Title <input id="exTitle" type="text" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-normal"></label>
                     <label class="block font-bold text-slate-700">🖼 Cover Title <input id="exCoverTitle" type="text" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-normal"></label>
@@ -284,6 +303,7 @@
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.min.js"></script>
 @include('admin.partials._reel_encoder')
 @include('admin.custom_reels._explainer_engine')
+@include('admin.custom_reels._pandit_looks')
 @include('admin.custom_reels._pandit_engine')
 <script>
 document.querySelectorAll('.copy-btn').forEach(btn => {
@@ -353,6 +373,58 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
         img.src = eng.coverDataUrl(cur);
     };
 
+    // ---------- 🎨 Look: khali = auto (cur.look se); chuna hua agli script par bhi rehta hai ----------
+    const PE = window.PanditEngine, LK = PE.looks, pick = { bg: '', skin: '', anim: '' };
+    Object.entries(LK.SKINS).forEach(([k, s]) => el('exSkin').add(new Option(s.name, k)));
+    Object.entries(LK.ANIMS).forEach(([k, a]) => el('exAnim').add(new Option(a.name, k)));
+    const applyLook = (redraw = true) => {
+        el('exLook').classList.toggle('hidden', !cur || (cur.presenter || el('exPresenter').value) !== 'pandit');
+        if (!cur) return;
+        Object.assign(cur, pick);
+        el('exSkin').value = pick.skin;
+        el('exAnim').value = pick.anim;
+        el('exBgs').querySelectorAll('button').forEach(b => {
+            const on = b.dataset.bg === pick.bg;
+            b.classList.toggle('border-amber-500', on);
+            b.classList.toggle('border-transparent', !on);
+            b.setAttribute('aria-pressed', on);
+        });
+        el('exLookNow').textContent = '— ' + [pick.bg === 'mix' ? '🎞 Har beat me alag' : LK.BGS[LK.bgAt(cur, 0)], LK.skin(cur).name, LK.anim(cur).name].join(' · ');
+        if (redraw) redrawCover();
+    };
+    const buildBgPicker = () => {
+        if (el('exBgs').childElementCount) return;
+        [['', '🔄 Auto'], ['mix', '🎞 Har beat alag'], ...Object.entries(LK.BGS)].forEach(([k, name]) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.dataset.bg = k;
+            b.className = 'shrink-0 w-[76px] rounded-lg border-4 border-transparent bg-white overflow-hidden text-[10px] font-semibold text-slate-700';
+            if (LK.BGS[k]) {
+                const cv = document.createElement('canvas');
+                cv.width = 135; cv.height = 240; cv.className = 'w-full aspect-[9/16] block';
+                PE.bgThumb(cv, k, cur?.palette);
+                b.appendChild(cv);
+            } else {
+                const d = document.createElement('div');
+                d.className = 'w-full aspect-[9/16] flex items-center justify-center text-2xl bg-slate-100';
+                d.textContent = name.split(' ')[0];
+                b.appendChild(d);
+            }
+            const s = document.createElement('span');
+            s.className = 'block px-0.5 py-1 leading-tight text-center'; s.textContent = name;
+            b.appendChild(s);
+            b.addEventListener('click', () => { pick.bg = k; applyLook(); });
+            el('exBgs').appendChild(b);
+        });
+    };
+    el('exSkin').addEventListener('change', () => { pick.skin = el('exSkin').value; applyLook(); });
+    el('exAnim').addEventListener('change', () => { pick.anim = el('exAnim').value; applyLook(); });
+    el('exLookNext').addEventListener('click', () => {
+        if (!cur) return;
+        cur.look = (cur.look || 0) + 1;
+        Object.assign(pick, { bg: '', skin: '', anim: '' });
+        applyLook();
+    });
+
     const renderBeatsEditor = () => {
         const wrap = el('exBeatsList');
         wrap.innerHTML = '';
@@ -410,7 +482,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
 
 
     el('exPresenter').addEventListener('change', () => {
-        if (cur) { cur.presenter = el('exPresenter').value; voiceCache = null; renderBeatsEditor(); redrawCover(); }
+        if (cur) { cur.presenter = el('exPresenter').value; voiceCache = null; renderBeatsEditor(); applyLook(); }
     });
     el('exPersona').addEventListener('change', () => { voiceCache = null; });
     el('exTitle').addEventListener('input', () => { if (cur) cur.title = el('exTitle').value; });
@@ -457,6 +529,8 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
             el('exHashtags').value = cur.hashtags;
             el('exWorkspace').classList.remove('hidden');
             renderBeatsEditor();
+            buildBgPicker();
+            applyLook(false);
             await redrawCover();
             setProg(100, '✅ Script & Preview ready! Ab neeche "Build & Save" dabao.');
             status('✅ Script ready! Preview ya Build karein.');

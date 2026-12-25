@@ -20,6 +20,15 @@ class ExplainerReelAiService extends ShayariStudioAiService
         return self::PALETTES[$n % count(self::PALETTES)];
     }
 
+    /** 🎨 Pandit video ke look ki ginti — background + design theme + animation isi se (_pandit_looks), har script par agla. */
+    public static function nextLook(): int
+    {
+        $cache = \Illuminate\Support\Facades\Cache::store();
+        $cache->add('pandit_reel_look_turn', random_int(0, 55), now()->addYears(5));
+
+        return (int) $cache->increment('pandit_reel_look_turn');
+    }
+
     /**
      * 🎨 Pandit video ka theme background — topic ke hisaab se poora alag scene (sirf rang nahi).
      * mandir = puja/vrat/aam · dhan = Lakshmi/Kuber/paisa · kailash = Shiv/Mahadev · utsav = naya saal/tyohar
@@ -107,7 +116,8 @@ class ExplainerReelAiService extends ShayariStudioAiService
 
             $raw = $this->decodeObject($responseText);
             if ($this->isValid($raw, $language)) {
-                return $this->normalize($raw, $topic ?: ($raw['title'] ?? 'Vedic Reel'), $language, $palette, $beatCount, $presenter);
+                return $this->normalize($raw, $topic ?: ($raw['title'] ?? 'Vedic Reel'), $language, $palette, $beatCount, $presenter)
+                    + ['look' => self::nextLook()];
             }
         }
 

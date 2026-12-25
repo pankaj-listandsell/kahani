@@ -400,4 +400,21 @@ class CustomReelVaultTest extends TestCase
         [$title, $notes] = CustomReelController::splitTitleAndNotes("अंत का उपाय\n\nઅંત");
         $this->assertSame(['अंत का उपाय', 'અંત'], [$title, $notes]);
     }
+
+    public function test_pandit_looks_cover_every_ai_scene_and_change_each_time(): void
+    {
+        config(['cache.default' => 'array']);
+        $first = \App\Services\ExplainerReelAiService::nextLook();
+        $this->assertSame($first + 1, \App\Services\ExplainerReelAiService::nextLook());
+
+        // AI jo bhi scene de, uske liye background ki soochi ho
+        $looks = file_get_contents(resource_path('views/admin/custom_reels/_pandit_looks.blade.php'));
+        foreach (\App\Services\ExplainerReelAiService::SCENES as $scene) {
+            $this->assertMatchesRegularExpression("/^\s+{$scene}:\s+\['{$scene}',/m", $looks);
+        }
+
+        $html = $this->actingAs($this->makeUser('admin'))->get(route('admin.pandit_studio.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('id="exBgs"', $html);
+        $this->assertLessThan(strpos($html, 'window.PanditEngine = '), strpos($html, 'window.PanditLooks = '));   // looks pehle load ho
+    }
 }

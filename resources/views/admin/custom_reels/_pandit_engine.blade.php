@@ -6,7 +6,7 @@
     beat badalne par smooth zoom/pan. Saans, halka jhoolna, asli jaisi palak jhapakna.
     Lip-sync: awaaz ki WAV se loudness envelope (envelope()), munh usi hisaab se khulta hai — chup = band.
     Munh / palak tasveer ke upar canvas se banti hain (chehre ke landmark niche FACE me).
-    Saara text Reels ki safe jagah (ReelSafe ZONE: y 160–1480) ke andar.
+    Hook aur subtitle Reels ki safe jagah (ReelSafe ZONE: y 160–1480) ke andar; beat ka dabba jaan-boojhkar uske neeche (y 1540).
 --}}
 <script>
 window.PanditEngine = (function () {
@@ -527,6 +527,10 @@ window.PanditEngine = (function () {
 
     function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
+    // 🎨 Background / design theme / animation (_pandit_looks) — it.bg, it.skin, it.anim; khali = auto (it.look)
+    const LK = window.PanditLooks({ W, H, TAU, vGrad, glow, rays, diya, toran, shikhar, bottomFade, stars, rnd, rr, clamp, lerp, easeOut, easeInOut, easeBack });
+    Object.assign(SCENE_DRAW, LK.scenes);
+
     /** Ek line ko maxW me fit karo — font chhota karke (text kabhi pichkaya nahi jaata). */
     function fitFont(ctx, text, weight, size, minSize, maxW) {
         let s = size;
@@ -567,7 +571,17 @@ window.PanditEngine = (function () {
         return 0;
     }
 
-    function drawBackdrop(ctx, it, t) {
+    /** Camera ki chaal ke saath; 'mix' me beat badalne par purana background 0.4 sec me ghul jaata hai. */
+    function drawBackdrop(ctx, it, t, seg = 0, since = 9) {
+        const id = LK.bgAt(it, seg), prev = seg > 0 ? LK.bgAt(it, seg - 1) : id, p = clamp(since / 0.4);
+        const layer = (bg, a) => { ctx.save(); LK.camera(ctx, LK.anim(it), t); ctx.globalAlpha = a; drawScene(ctx, it, t, bg); ctx.restore(); };
+        if (!customBgImg && prev !== id && p < 1) {
+            // Scene khud alpha set nahi karte, isliye globalAlpha poore scene par lagta hai
+            layer(prev, 1); layer(id, p);
+        } else layer(id, 1);
+    }
+
+    function drawScene(ctx, it, t, bg) {
         if (customBgImg) {
             const zoom = 1.03 + 0.02 * Math.sin(t * 0.35);
             const iw = customBgImg.naturalWidth || W, ih = customBgImg.naturalHeight || H;
@@ -579,9 +593,9 @@ window.PanditEngine = (function () {
             scrim.addColorStop(0.5, 'rgba(0,0,0,0.12)');
             scrim.addColorStop(1, 'rgba(2,10,8,0.92)');
             ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H);
-        } else if (SCENE_DRAW[it.scene]) {
+        } else if (SCENE_DRAW[bg]) {
             ctx.save();
-            SCENE_DRAW[it.scene](ctx, t);
+            SCENE_DRAW[bg](ctx, t);
             ctx.restore();
             return;   // scene ke apne particles (sikke/barf/confetti) — upar wale dhool-kan nahi
         } else {
@@ -691,7 +705,7 @@ window.PanditEngine = (function () {
         };
     }
 
-    function drawPandit(ctx, t, cam, open, blink, warn, mo = null, stg = STAGINGS[0]) {
+    function drawPandit(ctx, t, cam, open, blink, warn, mo = null, stg = STAGINGS[0], skin = null) {
         if (!pandit) return;
         mo = mo || { a: 0, lift: 0, lean: 0, hs: 1 };
         // Close-up me chehra beech ki taraf khiske (side wala staging bhi close me centred)
@@ -704,6 +718,7 @@ window.PanditEngine = (function () {
 
         // Sir ke peeche roshni (warning par laal)
         const [hx, hy] = map(505, 190);
+        if (skin) LK.aura(ctx, skin, hx, hy, t);
         const halo = ctx.createRadialGradient(hx, hy, 30, hx, hy, 420 * cam.z);
         halo.addColorStop(0, warn ? 'rgba(254, 202, 202, 0.55)' : 'rgba(254, 240, 138, 0.62)');
         halo.addColorStop(0.55, warn ? 'rgba(239, 68, 68, 0.18)' : 'rgba(251, 191, 36, 0.20)');
@@ -782,7 +797,7 @@ window.PanditEngine = (function () {
         return { P, sc, bottom, cx, top: bottom - P.h * sc, left: cx - (P.w * sc) / 2, standing, mirror: stg.mirror && P.mirror };
     }
 
-    function drawOnePose(ctx, id, box, t, alpha, pop, open, lvl, warn) {
+    function drawOnePose(ctx, id, box, t, alpha, pop, open, lvl, warn, skin = null) {
         const img = POSE_IMG[id];
         if (!img || alpha <= 0.01) return;
         const { P, sc, bottom, cx, top, left, standing, mirror } = box;
@@ -800,6 +815,7 @@ window.PanditEngine = (function () {
         }
         // sir ke peeche roshni
         const hy = top + (P.mouth[1] - 14) * sc;
+        if (skin) LK.aura(ctx, skin, cx, hy, t);
         const halo = ctx.createRadialGradient(cx, hy, 20, cx, hy, 300);
         halo.addColorStop(0, warn ? 'rgba(254, 202, 202, 0.55)' : 'rgba(254, 240, 138, 0.6)');
         halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
@@ -853,11 +869,12 @@ window.PanditEngine = (function () {
             drawOnePose(ctx, plan[seg - 1], poseBox(plan[seg - 1], stg, shiftOf(seg - 1)), t, 1 - fade, 1, 0, 0, false);
         }
         const pop = intro ? lerp(0.94, 1, easeBack(t / 0.6)) : (seg === 0 ? 1 : lerp(0.96, 1, easeBack(local / 0.45)));
-        drawOnePose(ctx, plan[seg], cur, t, fade, pop, fade > 0.6 ? open : 0, lvl, warn);
+        drawOnePose(ctx, plan[seg], cur, t, fade, pop, fade > 0.6 ? open : 0, lvl, warn, LK.skin(it));
         ctx.restore();
     }
 
     function drawTopHook(ctx, it) {
+        const S = LK.skin(it);
         const rows = [it.cover_title || it.title || '', it.cover_sub || ''].filter(Boolean);
         ctx.save();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -866,14 +883,15 @@ window.PanditEngine = (function () {
             const bw = Math.min(W - 120, ctx.measureText(line).width + 72), bh = idx === 0 ? 82 : 70;
             const bx = (W - bw) / 2, by = 182 + idx * 96;
             ctx.save();
-            ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-            ctx.fillStyle = idx === 0 ? '#fef08a' : '#ffffff';
-            rr(ctx, bx, by, bw, bh, 24); ctx.fill();
+            const [fill, edge, ink] = S.hook[idx];
+            ctx.shadowColor = S.neon ? edge : 'rgba(0,0,0,0.35)'; ctx.shadowBlur = S.neon ? 30 : 18; ctx.shadowOffsetY = S.neon ? 0 : 6;
+            ctx.fillStyle = fill;
+            LK.path(ctx, bx, by, bw, bh, S.shape); ctx.fill();
             ctx.restore();
-            ctx.strokeStyle = idx === 0 ? '#dc2626' : '#f59e0b'; ctx.lineWidth = 4.5;
-            rr(ctx, bx, by, bw, bh, 24); ctx.stroke();
+            ctx.strokeStyle = edge; ctx.lineWidth = 4.5;
+            LK.path(ctx, bx, by, bw, bh, S.shape); ctx.stroke();
             ctx.font = `800 ${size}px ${FONT}`;
-            ctx.fillStyle = idx === 0 ? '#991b1b' : '#111827';
+            ctx.fillStyle = ink;
             ctx.fillText(line, W / 2, by + bh / 2 + 2);
         });
         ctx.restore();
@@ -886,23 +904,23 @@ window.PanditEngine = (function () {
         return { icon: m ? m[1] : '✨', text: m ? raw.slice(m[0].length) : raw };
     }
 
-    function drawBeatCard(ctx, b, local, idx) {
-        const ease = easeOut(local / 0.35);
-        if (ease <= 0.01) return;
-        const y = 1250 + (1 - ease) * 40, cx = 60, cw = W - 120, ch = 132;
+    function drawBeatCard(ctx, b, local, idx, it) {
+        if (easeOut(local / 0.35) <= 0.01) return;
+        const S = LK.skin(it), [fill, line, head, body2] = S.card;
+        const y = 1540, cx = 60, cw = W - 120, ch = 132;   // subtitle aur progress ke neeche — Pandit ji par nahi chadhta
         const { icon, text } = splitBadge(b, idx);
         const sub = String(b.line1 || b.line2 || '').replace(/\*/g, '').trim();
         const alertIcon = b.alert === 'forbidden' ? '✗' : (b.alert === 'check' ? '✓' : null);
         const circle = b.alert === 'forbidden' || b.gesture === 'warn' ? '#dc2626' : (b.alert === 'check' || b.gesture === 'namaste' ? '#047857' : '#d97706');
 
         ctx.save();
-        ctx.globalAlpha = ease;
-        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 24;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
-        rr(ctx, cx, y, cw, ch, 30); ctx.fill();
+        LK.enter(ctx, LK.anim(it), local, W / 2, y + ch / 2);
+        ctx.shadowColor = S.neon ? line : 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 24;
+        ctx.fillStyle = fill;
+        LK.path(ctx, cx, y, cw, ch, S.shape); ctx.fill();
         ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4.5;
-        rr(ctx, cx, y, cw, ch, 30); ctx.stroke();
+        ctx.strokeStyle = line; ctx.lineWidth = 4.5;
+        LK.path(ctx, cx, y, cw, ch, S.shape); ctx.stroke();
 
         ctx.fillStyle = circle;
         ctx.beginPath(); ctx.arc(cx + 76, y + ch / 2, 44, 0, TAU); ctx.fill();
@@ -913,17 +931,18 @@ window.PanditEngine = (function () {
 
         ctx.textAlign = 'left';
         const maxW = cw - 170;
-        fitFont(ctx, text, 800, 40, 26, maxW); ctx.fillStyle = '#fde047';
+        fitFont(ctx, text, 800, 40, 26, maxW); ctx.fillStyle = head;
         ctx.fillText(text, cx + 140, y + (sub ? 46 : ch / 2 + 2));
         if (sub) {
-            fitFont(ctx, sub, 600, 31, 22, maxW); ctx.fillStyle = '#f8fafc';
+            fitFont(ctx, sub, 600, 31, 22, maxW); ctx.fillStyle = body2;
             ctx.fillText(sub, cx + 140, y + 94);
         }
         ctx.restore();
     }
 
     /** Karaoke: 4-4 shabd, bola ja raha shabd peela. Reels ke neeche wale UI se upar (y ≤ 1480). */
-    function drawKaraoke(ctx, text, local, dur) {
+    function drawKaraoke(ctx, text, local, dur, it) {
+        const S = LK.skin(it), A = LK.anim(it), [pill, ink, on, edge] = S.kar;
         const words = String(text || '').trim().split(/\s+/).filter(Boolean);
         if (!words.length) return;
         const p = clamp(local / Math.max(0.5, dur - 0.3), 0, 0.999);
@@ -943,26 +962,31 @@ window.PanditEngine = (function () {
         const lineW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, slice.length - 1);
         const scale = Math.min(1, (W - 160) / lineW);
         const pillW = lineW * scale + 64;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+        ctx.fillStyle = pill;
         rr(ctx, (W - pillW) / 2, 1392, pillW, 84, 24); ctx.fill();
         ctx.translate(W / 2, 1435);
         ctx.scale(scale, scale);
         let x = -lineW / 2;
         slice.forEach((word, k) => {
-            ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = '#09090b';
-            ctx.strokeText(word, x, 0);
-            ctx.fillStyle = k === localActive ? '#fde047' : '#ffffff';
-            ctx.fillText(word, x, 0);
+            const act = k === localActive, m = act ? LK.word(A, local) : { s: 1, dy: 0 };
+            ctx.save();
+            ctx.translate(x + widths[k] / 2, m.dy); ctx.scale(m.s, m.s);
+            ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = edge;
+            ctx.strokeText(word, -widths[k] / 2, 0);
+            if (act && A.word === 'glow') { ctx.shadowColor = on; ctx.shadowBlur = 26; }
+            ctx.fillStyle = act ? on : ink;
+            ctx.fillText(word, -widths[k] / 2, 0);
+            ctx.restore();
             x += widths[k] + gap;
         });
         ctx.restore();
     }
 
-    function drawProgress(ctx, p) {
+    function drawProgress(ctx, p, it) {
         ctx.save();
         ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
         rr(ctx, 90, 1500, W - 180, 8, 4); ctx.fill();
-        ctx.fillStyle = '#fbbf24';
+        ctx.fillStyle = LK.skin(it).bar;
         rr(ctx, 90, 1500, (W - 180) * clamp(p), 8, 4); ctx.fill();
         ctx.restore();
     }
@@ -998,18 +1022,20 @@ window.PanditEngine = (function () {
         const dur = Math.max(1.0, segEnd - segStart);
         const intro = t < LEAD;
 
-        drawBackdrop(ctx, it, t);
+        const since = seg > 0 ? t - tl.cuts[seg] : 9, until = tl.cuts[seg + 1] !== undefined ? tl.cuts[seg + 1] - t : 9;
+        drawBackdrop(ctx, it, t, seg, since);
         if (modeOf(it) !== 'hd' && Object.keys(POSE_IMG).length) {
             drawLibrary(ctx, it, tl, seg, t, local, dur, intro);
         } else {
         const cam = camera(it, seg, local, dur, intro);
         drawPandit(ctx, t, cam, intro ? 0 : mouthOpen(tl.voice, vt, local, dur), blinkAmount(t), !intro && b.gesture === 'warn',
-            motion(it, tl, seg, t, local, dur, intro), stagingOf(it));
+            motion(it, tl, seg, t, local, dur, intro), stagingOf(it), LK.skin(it));
         }
+        ctx.save(); LK.transition(ctx, LK.anim(it), LK.skin(it), since, until, seg); ctx.restore();
         drawTopHook(ctx, it);
-        drawBeatCard(ctx, b, intro ? 0 : local, seg);
-        if (!intro) drawKaraoke(ctx, b.say, local, dur);
-        drawProgress(ctx, t / Math.max(1, tl.total));
+        drawBeatCard(ctx, b, intro ? 0 : local, seg, it);
+        if (!intro) drawKaraoke(ctx, b.say, local, dur, it);
+        drawProgress(ctx, t / Math.max(1, tl.total), it);
     }
 
     function coverDataUrl(it) {
@@ -1022,10 +1048,10 @@ window.PanditEngine = (function () {
         if (modeOf(it) !== 'hd' && Object.keys(POSE_IMG).length) {
             drawLibrary(ctx, it, { voice: null, cuts: [0], total: 10 }, 0, LEAD + 1.0, 1.0, 5, false);
         } else {
-            drawPandit(ctx, 1.0, { ...SHOTS.wide }, 0, 0, false, gestureMotion('namaste', 1.0, 0, 0), stagingOf(it));
+            drawPandit(ctx, 1.0, { ...SHOTS.wide }, 0, 0, false, gestureMotion('namaste', 1.0, 0, 0), stagingOf(it), LK.skin(it));
         }
         drawTopHook(ctx, it);
-        drawBeatCard(ctx, (it.beats || [])[0] || {}, 1, 0);
+        drawBeatCard(ctx, (it.beats || [])[0] || {}, 1, 0, it);
         const cta = String(it.cover_cta || '').trim();
         if (cta) {
             ctx.save();
@@ -1044,6 +1070,15 @@ window.PanditEngine = (function () {
     // HD: poora 1080×1920 canvas + 6 Mbps (720p / 2 Mbps par chehra aur kapde dhundhle the)
     const encodeOpts = { width: 1080, height: 1920, bitrate: 6_000_000 };
 
-    return { LEAD, speech, timeline, frame, coverDataUrl, preloadDeities, envelope, encodeOpts };
+    /** Panel ke chhote chitra ke liye: sirf background. */
+    function bgThumb(canvas, bg, palette = 'royal') {
+        const ctx = canvas.getContext('2d', { alpha: false }), keep = customBgImg;
+        ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+        customBgImg = null;
+        drawScene(ctx, { palette }, 1.5, bg);
+        customBgImg = keep;
+    }
+
+    return { looks: LK, bgThumb, LEAD, speech, timeline, frame, coverDataUrl, preloadDeities, envelope, encodeOpts };
 })();
 </script>
