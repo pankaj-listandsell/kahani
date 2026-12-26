@@ -89,6 +89,7 @@
                 </select>
                 <span class="text-xs text-slate-500 basis-full sm:basis-auto">(rashi no mascot bhavishya bole chhe • har rashi ni Gemini awaaz • video ~45 sec)</span>
             </label>
+            <p id="hindiLookHint" class="hidden text-xs font-medium text-indigo-700">🇮🇳 Hindi ka video alag banta hai: Long Rashifal jaisi animation (Pandit ji, roz naya theme, bade chitra) aur alag content (hook → Chandra → kaam / paisa / prem → saavdhani → upay) • ~40 sec. Gujarati jaisa tha waisa hi.</p>
         </div>
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm pt-1">
             <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -201,6 +202,14 @@
 @include('admin.partials._reel_deities')
 @include('admin.rashifal._mascots')
 @include('admin.rashifal._video_engine')
+{{-- 🇮🇳 Hindi ka alag video engine: Long Rashifal wali animation (Pandit ji, theme, bade chitra) — isliye Long ke saare engine yahan bhi --}}
+@include('admin.rashifal._week_video_engine')
+@include('admin.rashi_yog._engine')
+@include('admin.khaas_din._engine')
+@include('admin.varshphal._kundli_engine')
+@include('admin.varshphal._series_engine')
+@include('admin.rashifal._long_engine')
+@include('admin.rashifal._hindi_engine')
 <script>
 (function() {
     const CSRF = document.querySelector('meta[name=csrf-token]').content;
@@ -218,8 +227,13 @@
     let itemsLang = 'gujarati';
     let itemsDate = '';
     let dateExists = false;
-    let itemsPanchang = null; // server ka ganit: {chandra, tithi, shubh:{name,from,to}, rahu:{from,to}}
+    let itemsPanchang = null; // server ka ganit: {chandra, tithi, shubh:{name,from,to}, rahu:{from,to}, planets:{shani:…}}
     const el = id => document.getElementById(id);
+    /** 🎬 Rashi video ka engine: Hindi ka apna (Long Rashifal wali animation + alag content), baaki bhasha ka pehle wala. */
+    const videoEngine = (lang = itemsLang) => (lang === 'hindi' && window.RashifalVideoHindi) || window.RashifalVideo;
+    const hindiHint = () => el('hindiLookHint')?.classList.toggle('hidden', !(el('language').value === 'hindi' && window.RashifalVideoHindi));
+    el('language').addEventListener('change', hindiHint);
+    hindiHint();
 
     // 📺 YouTube Shorts banane hain? — pasand browser me yaad (khaali / blocked storage par default: haan)
     // 📺 Alag YouTube Shorts ab nahi bante — FB + YouTube par Instagram wali hi rashi video (din ki best 6) jaati hai
@@ -487,6 +501,7 @@
         itemsPanchang = d.panchang || null;
         dateExists = !!d.exists;
         await K.ensureFonts();
+        videoEngine().load?.();   // Hindi: Pandit ke pose pehle se — "🖼 6 frame" ki jhalak me bhi dikhein
         renderAllPreviews();
         renderShortPreviews();
         return d;
@@ -573,7 +588,7 @@
             drawRashi(canvas, item);
             // 📱 Reels UI + 🖼 is rashi ki animated video ke 6 frame (save se pehle dekh lo)
             window.ReelSafe?.attachOverlay(canvas, {
-                sheet: () => { const V = window.RashifalVideo, info = videoInfo(item), tl = V.timeline(item, info); return { total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t) }; },
+                sheet: () => { const V = videoEngine(), info = videoInfo(item), tl = V.timeline(item, info); return { total: tl.total, draw: (ctx, t) => V.frame(ctx, item, info, tl, t) }; },
             });
 
             const fields = box.querySelector('.fields');
@@ -2027,6 +2042,7 @@
             cta: (el('ctaText')?.value || '').trim() ? ctaMessage() : ((C.ctaDays || [])[5] || L.cta), follow: C.follow, note: C.note,
             lang: itemsLang, devta: devtaInfo(),
             mascotStyle: (typeof item._style === 'number' ? item._style : (i % (window.RashiMascots?.STYLE_COUNT || 5))),
+            dateIso: itemsDate, panchang: itemsPanchang,   // Hindi engine: tareekh se design, Chandra / grah / shubh samay ke chitra
         };
     }
 
@@ -2125,10 +2141,11 @@
 
     /** Save ho chuke 12 cards ki animated video: browser me encode → server music jod kar card ko MP4 bana deta hai. */
     async function makeVideos(cardIds, onStep, mode = videoMode()) {
-        const V = window.RashifalVideo, R = window.ReelEncoder, off = document.createElement('canvas');
+        const V = videoEngine(), R = window.ReelEncoder, off = document.createElement('canvas');
         off.width = W; off.height = H;
         const secs = cardSeconds();
         if (mode === 'anim' && window.ReelDeities) await window.ReelDeities.load(DEVTA_KEYS);   // upay ke devta — encode se pehle taiyaar
+        if (mode === 'anim' && V.load) { onStep('🧘 Pandit ji aur chitra load ho rahe hain…', 0); await V.load(); }   // Hindi engine: pose + kirdaar
         let ok = 0;
         const failed = [], noVoice = [];
         // 🎙 Awaaz (sirf animated me): jab tak ek rashi ki video ban rahi hai, agli rashi ki awaaz server par ban rahi hoti hai
@@ -2137,7 +2154,7 @@
             if (!persona) return Promise.resolve(null);
             if (!voices.has(item)) {
                 const payload = { language: itemsLang, persona, segments: V.voiceSegments(item, videoInfo(item)).map(x => x.text) };
-                voices.set(item, R.turn('voice', () => postJson(VOICE_URL, payload)).then(d => ({ audio: d.audio, seconds: d.seconds, starts: d.starts, lead: VOICE_LEAD }), e => ({ error: e.message })));
+                voices.set(item, R.turn('voice', () => postJson(VOICE_URL, payload)).then(d => ({ audio: d.audio, seconds: d.seconds, starts: d.starts, lead: VOICE_LEAD, envelope: d.envelope }), e => ({ error: e.message })));
             }
             return voices.get(item);
         };
@@ -2194,6 +2211,7 @@
                 cues.whooshes.forEach(x => fd.append('whooshes[]', x.toFixed(3)));
                 fd.append('ding', cues.ding.toFixed(3));
                 if (voice) { fd.append('audio', voice.audio); fd.append('voice_at', voice.lead.toFixed(3)); }
+                if (V.look) fd.append('theme', V.look(tl));   // Hindi engine ka design — Analytics "kya chal raha hai" ke liye
                 onStep(`💾 Video ${n + 1}/${todo.length} — ${name}: ${voice ? 'awaaz + ' : ''}sound jod kar save…`, (n + 1) / todo.length);
                 await saveVideo(id, name, fd);
             } catch (e) {

@@ -242,7 +242,7 @@ window.LongRashifal = (function () {
         love: ['p16', 'p23', 'p02'], health: ['p09', 'p19', 'p17'], warning: ['p05', 'p15', 'p26', 'p22', 'p28'], lucky: ['p03', 'p25'], upay: ['p08', 'p18', 'p10'], outro: ['p01', 'p13', 'p24', 'p29'], mistake: ['p15', 'p05', 'p26'] };
     const poseOf = (D, key, b = 0) => { const g = (GEST[key] || GEST.din).filter(p => IMG[p]); return g[(D.art + b) % Math.max(1, g.length)]; };
     /** Pandit ji. h = lambai, bottom = pair / aasan. talk 0–1 = munh kitna khula. */
-    function pandit(ctx, D, id, cx, bottom, h, t, lt, talk, { side = 1, halo = true } = {}) {
+    function pandit(ctx, D, id, cx, bottom, h, t, lt, talk, { side = 1, halo = true, mid = W / 2 } = {}) {   // mid: screen ka beech (khadi video me 540)
         const img = IMG[id], P = POSES[id]; if (!img || !P) return;
         const s = h / P.h, dw = P.w * s, p = seg(lt, 0, .45);
         ctx.save(); ctx.globalAlpha *= clamp(p * 2);
@@ -250,7 +250,7 @@ window.LongRashifal = (function () {
         if (P.post === 'seated') { ctx.fillStyle = '#7f1d1d'; ctx.beginPath(); ctx.ellipse(cx, bottom - 16, dw * .54, 40, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 5; ctx.stroke(); }
         else { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(cx, bottom - 4, dw * .4, 20, 0, 0, TAU); ctx.fill(); }
         ctx.translate(cx + side * (1 - out(p)) * 160, bottom); ctx.rotate(Math.sin(t * .8) * .008); ctx.scale(1, 1 + Math.sin(t * 2.2) * .006); ctx.translate(0, -talk * 4);
-        if (P.mirror && side > 0 && cx > W / 2) ctx.scale(-1, 1);
+        if (P.mirror && side > 0 && cx > mid) ctx.scale(-1, 1);
         ctx.translate(-dw / 2, -h); ctx.drawImage(img, 0, 0, dw, h);
         if (talk > .05) {
             const mx = P.mouth[0] * s, w = P.mw * s * .5 * (1 - .12 * talk), mh = P.mw * s * (.05 + .28 * talk), my = P.mouth[1] * s + mh * .35;
@@ -670,6 +670,8 @@ window.LongRashifal = (function () {
         await loaded;
     }
 
-    return { W, H, L, design, hookIndex, load, plan, timeline, envelope, frame, thumb, dateLabel, nameOf, clock12 };
+    // kit: naap se azaad hisse — roz ka Hindi rashi video (9:16, rashifal/_hindi_engine) inhi se banta hai
+    const kit = { T, fit, one, kinetic, pill, glow, emblem, zodiac, pandit, mascot, drawArt, plate, tone, bigText, shock, burst, poseOf, rr, POSES, ART, WORDS, TRANS };
+    return { W, H, L, design, hookIndex, load, plan, timeline, envelope, frame, thumb, dateLabel, nameOf, clock12, kit };
 })();
 </script>

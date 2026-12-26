@@ -154,6 +154,7 @@ class RashifalController extends Controller
             // auto = tarikh se tyohar khud pehchano (panchang ke ganit se)
             'festival'      => ['nullable', 'in:auto,' . implode(',', array_keys(ViralStudioAiService::RASHIFAL_FESTIVALS))],
         ]);
+        @set_time_limit(300);   // 12 rashi ~80 sec + shabd filter + (Hindi) video ki lines ki chhoti call
 
         try {
             $exists = Story::where('type', 'rashifal')
@@ -208,6 +209,8 @@ class RashifalController extends Controller
             'rahu'    => $times['rahu'],
             // Shorts ka Poonam/Amas theme
             'moon'    => $astro['is_poonam'] ? 'poonam' : ($astro['is_amas'] ? 'amas' : ''),
+            // Dheere grah kis rashi me (Hindi video ke kundli / grah wale chitra) — tay samay ke bahar khaali
+            'planets' => (object) \App\Services\RashifalLongAiService::slowPlanets($date),
         ];
     }
 

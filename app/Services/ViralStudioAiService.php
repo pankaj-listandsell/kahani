@@ -378,7 +378,116 @@ Rules:
 Return ONLY a raw JSON array of 12 objects with keys: `rashi`, `prediction`, `love`, `career`, `health`, `lucky_number`, `lucky_color`, `caption`, `hashtags`, `short`, `rating`, `love_score`, `career_score`, `health_score`, `do`, `dont`, `upay`.
 PROMPT;
 
-        return $this->callGeminiJson($prompt, 120);
+        $items = $this->callGeminiJson($prompt, 120);
+
+        // 🇮🇳 Hindi ka rashi video alag engine se banta hai (rashifal/_hindi_engine) — uski apni 4 line alag, chhoti call se.
+        // Upar wala prompt har bhasha ke liye jaisa tha waisa hi: pehle hi ~80 sec leta hai, usme aur jodne se 120 sec ki seema paas aa jaati thi.
+        return $language === 'hindi'
+            ? $this->addHindiVideoLines($items, $date, $festival !== 'navu_varsh' ? $moonIdx : null, $signs)
+            : $items;
+    }
+
+    /**
+     * Roz ke Hindi rashi video ka kram-ank: tareekh + rashi (0–11). Isi se video ka design aur hook ka andaaz tay hota hai.
+     * View me yahi hisaab: rashifal/_hindi_engine → serial() — dono ek jaise rahein.
+     */
+    public static function rashiVideoSerial(string $date, int $rashi): int
+    {
+        $from = \Illuminate\Support\Carbon::parse('2026-01-01')->startOfDay();
+        $days = (int) round($from->diffInDays(\Illuminate\Support\Carbon::parse($date)->startOfDay(), false));
+
+        return max(0, $days) * 12 + $rashi;
+    }
+
+    /**
+     * Hindi rashi video ki apni lines — hook (pehli line), money, warning, aur Chandra pata ho to grah — 12 rashi ek chhoti (lite) call me.
+     * Har rashi ka hook us andaaz me jo us video ke hook ke drishya se mel khata hai (Long Rashifal wale 6 andaaz), aur us rashi ke
+     * likhe ja chuke bhavishya se mel khata hua.
+     * Call fail ho to items waise hi lautte hain: video purani lines se ban jaati hai (hook = `short`, saavdhani = `dont`) —
+     * rashifal banna kabhi nahi rukta.
+     */
+    protected function addHindiVideoLines(array $items, string $date, ?int $moonIdx, array $signs): array
+    {
+        $key = fn ($v) => strtolower((string) preg_replace('/[^a-z]/i', '', (string) $v));
+        $keys = array_map($key, $signs);
+        // Item rashi key se dhoondho (AI ne kram badal diya ho to bhi); key na mile aur poori 12 hon to kram se
+        $at = [];
+        foreach ($items as $n => $item) {
+            if (is_array($item)) {
+                $at[$key($item['rashi'] ?? '')] = $n;
+            }
+        }
+        $index = fn (int $i) => $at[$keys[$i] ?? ''] ?? (count($items) === 12 && isset($items[$i]) && is_array($items[$i]) ? $i : null);
+
+        try {
+            $readings = array_map(fn ($i) => ($n = $index($i)) !== null ? (string) ($items[$n]['prediction'] ?? '') : '', array_keys($signs));
+            // Lite model pehle (12 rashi ~10 sec); sirf 4 model tak — ye call atke to rashifal ko der tak na roke
+            $models = array_slice(array_values(array_unique(array_merge(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite-preview'], (array) config('services.gemini.text_models')))), 0, 4);
+            $res = GeminiClient::generateContent($models, [
+                'contents'         => [['parts' => [['text' => self::hindiVideoPrompt($date, $moonIdx, $signs, $readings)]]]],
+                'generationConfig' => ['temperature' => 0.8, 'thinkingConfig' => ['thinkingBudget' => 0], 'responseMimeType' => 'application/json', 'maxOutputTokens' => 8192],
+            ], 45, ['accept' => fn ($r) => is_array(self::decodeAiJson((string) $r->json('candidates.0.content.parts.0.text')))]);
+            $lines = self::decodeAiJson((string) $res->json('candidates.0.content.parts.0.text')) ?: [];
+            if (! array_is_list($lines)) {   // {"signs": [...]} jaisa lapeta hua jawab
+                $lines = collect($lines)->first(fn ($v) => is_array($v) && array_is_list($v)) ?? [];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Hindi rashi video ki lines nahi bani — video purani lines se banegi', ['date' => $date, 'error' => $e->getMessage()]);
+
+            return $items;
+        }
+
+        foreach (array_values(array_filter($lines, 'is_array')) as $pos => $line) {
+            $i = array_search($key($line['rashi'] ?? ''), $keys, true);
+            $n = $index($i === false ? $pos : $i);
+            if ($n === null) {
+                continue;
+            }
+            foreach (['hook', 'grah', 'money', 'warning'] as $field) {
+                $text = trim((string) preg_replace('/\s+/u', ' ', (string) ($line[$field] ?? '')));
+                if ($text !== '' && ($field !== 'grah' || $moonIdx !== null)) {
+                    $items[$n][$field] = \App\Support\WordFilter::cleanLocal($text);
+                }
+            }
+        }
+
+        return $items;
+    }
+
+    /** addHindiVideoLines() ka prompt. $readings = har rashi ka likha ja chuka bhavishya (kram Mesh → Meen). */
+    public static function hindiVideoPrompt(string $date, ?int $moonIdx, array $signs, array $readings = []): string
+    {
+        $day  = \Illuminate\Support\Carbon::parse($date)->locale('en')->isoFormat('dddd, D MMMM YYYY');
+        $moon = $moonIdx !== null && isset($signs[$moonIdx]) ? $signs[$moonIdx] : null;
+
+        $grah = $moon
+            ? "\n- `grah`: ONE sentence of 9-13 words, in plain words: the Moon is in {$moon} today (name the sign in Hindi), which house that is for this sign (given below) and what that means for the day. Mention no other planet."
+            : '';
+        $rows = '';
+        foreach ($signs as $i => $sign) {
+            $style   = RashifalLongAiService::HOOK_STYLES[RashifalLongAiService::hookIndex(self::rashiVideoSerial($date, $i))];
+            $house   = $moon ? ' the Moon is in house ' . (($moonIdx - $i + 12) % 12 + 1) . ';' : '';
+            $reading = trim((string) ($readings[$i] ?? ''));
+            $rows .= "\n" . ($i + 1) . ". {$sign}:{$house} hook style = {$style}" . ($reading !== '' ? "\n   reading: {$reading}" : '');
+        }
+        $keys = '`rashi`, `hook`, ' . ($moon ? '`grah`, ' : '') . '`money`, `warning`';
+
+        return <<<PROMPT
+You write the spoken lines of 12 short horoscope videos (one per Vedic moon sign) for {$day}, in Hindi (हिंदी).
+Each sign's reading for the day is already written (given below). Your lines must agree with it and never contradict it.
+
+For every sign write:
+- `hook`: the FIRST line of the video: ONE short, punchy sentence of 7-11 words, spoken straight to the listener and containing the sign's name in Hindi. It must make them stop scrolling: follow the hook style given for that sign. It FAILS if it greets, gives the date, lists topics ("work, money, family") or explains the Moon. Never threaten, frighten or guarantee anything.{$grah}
+- `money`: ONE sentence of 8-12 words about money today: income, spending or lending. Never promise profit, lottery or share-market gains.
+- `warning`: ONE sentence of 7-11 words: the one situation today that needs patience, and how to handle it calmly. Never frightening.
+
+The word counts are HARD limits: these lines are spoken in a 40-second video, so count the words of every line and shorten any line that is over (a 15-word hook FAILS).
+Every sign must sound different: never reuse a sentence pattern or an opening across signs. No emoji. No paid remedies, gemstones or fear.
+
+The 12 signs, in this order:{$rows}
+
+Return ONLY a raw JSON array of 12 objects with keys: {$keys}. `rashi` = the English key exactly as written above.
+PROMPT;
     }
 
     /**
