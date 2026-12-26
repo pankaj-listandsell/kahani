@@ -341,6 +341,9 @@
                 {{-- Voice-over (AI TTS) — sirf reel par lagta hai --}}
                 @include('admin.partials._voiceover')
 
+                {{-- 🎯 Best time par post --}}
+                @include('admin.partials._best_time', ['prefix' => 'ig'])
+
                 {{-- Time windows --}}
                 <div class="border-t pt-4">
                     <div class="flex items-center justify-between mb-2">

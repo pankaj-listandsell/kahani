@@ -24,7 +24,7 @@ class YoutubeAutoPost extends Command
     protected $description = 'Har user ke YouTube channel par next pending card/part ko Short bana ke auto-upload karo (unke time windows me)';
 
     /** "Sirf Rashifal/Varshphal" ON ho to card-pool me sirf ye types (rashifal/short/week/panchang alag raste se aate hain). */
-    private const ASTRO_TYPES = ['varshphal', 'vastu', 'pandit_studio'];
+    public const ASTRO_TYPES = ['varshphal', 'vastu', 'pandit_studio'];
 
     public function handle(YoutubeService $youtube): int
     {
@@ -83,26 +83,30 @@ class YoutubeAutoPost extends Command
             return;
         }
 
+        $lanes = ['all']; // --force: slot / lane ki koi shart nahi
         if (! $force) {
+            // Time window ka slot due hai? (na ho to wajah status box ke liye)
+            $windowDue = false;
             $window = $this->activeWindow($uid, $now);
             if (! $window) {
-                $this->note($uid, 'abhi koi time window nahi — skip');
-
-                return;
+                $why = 'abhi koi time window nahi — skip';
+            } elseif (($slot = $this->currentSlot($window, $now)) === null) {
+                $why = 'slot nahi mila — skip';
+            } else {
+                // Ek slot = ek upload (Instagram command jaisa hi align logic)
+                $slotTime = $now->copy()->startOfDay()->addMinutes($slot);
+                $last = Setting::getFor($uid, 'yt_auto_last_post_at');
+                if ($last && Carbon::parse($last)->greaterThanOrEqualTo($slotTime)) {
+                    $why = 'is slot (' . $slotTime->format('H:i') . ') me upload ho chuka — agle slot ka intezaar';
+                } else {
+                    $windowDue = true;
+                }
             }
 
-            $slot = $this->currentSlot($window, $now);
-            if ($slot === null) {
-                $this->note($uid, 'slot nahi mila — skip');
-
-                return;
-            }
-
-            // Ek slot = ek upload (Instagram command jaisa hi align logic)
-            $slotTime = $now->copy()->startOfDay()->addMinutes($slot);
-            $last = Setting::getFor($uid, 'yt_auto_last_post_at');
-            if ($last && Carbon::parse($last)->greaterThanOrEqualTo($slotTime)) {
-                $this->note($uid, 'is slot (' . $slotTime->format('H:i') . ') me upload ho chuka — agle slot ka intezaar');
+            // 🎯 Best Time ON ho to: time window = sirf rashifal/panchang, best ghante = baaki content
+            $lanes = $this->dueLanes($uid, 'yt', $now, $windowDue);
+            if (! $lanes) {
+                $this->note($uid, $why ?? 'abhi koi best-time slot due nahi — skip');
 
                 return;
             }
@@ -110,8 +114,21 @@ class YoutubeAutoPost extends Command
 
         // 🎬 Pehle Saptahik (Somvar), phir din ka rashifal: Daily full video + best 6 rashi
         // ("Kal nu aaj" ka samay ho chuka ho to sirf kal ka set — aaj ka bacha skip)
-        $week = Story::nextRashifalWeekPart($uid);
-        $next = $week ?? Story::nextRashifalForSlot($uid, 'youtube', 'yt_status');
+        $week = null;
+        $next = null;
+        $lane = 'all';
+        foreach ($lanes as $lane) {
+            if ($lane !== 'pool') {
+                $week = Story::nextRashifalWeekPart($uid);
+                $next = $week ?? Story::nextRashifalForSlot($uid, 'youtube', 'yt_status');
+            }
+            if (! $next && $lane !== 'dated') {
+                $next = $this->nextPendingCard($uid);
+            }
+            if ($next) {
+                break;
+            }
+        }
         if ($next instanceof Part) {
             $part = $next;
             $label = $week ? 'Saptahik video' : 'Daily 12-Rashi video';
@@ -122,14 +139,14 @@ class YoutubeAutoPost extends Command
             try {
                 $id = $youtube->postWeekVideo($part);
                 $this->info("User #{$uid}: uploaded {$label} (part #{$part->id}) → {$id}");
-                $this->recordSuccess($uid, 'yt', $now);
+                $this->recordSuccess($uid, 'yt', $now, $lane);
                 $this->note($uid, "{$label} (part #{$part->id}) upload ho gaya → {$id}");
                 Log::info("YT auto-post: {$label} ho gaya", ['user' => $uid, 'part' => $part->id, 'video' => $id]);
             } catch (CardBusyException $e) {
                 $this->note($uid, "{$label} busy: " . $e->getMessage());
             } catch (\Throwable $e) {
                 $this->error("User #{$uid} {$label} (part #{$part->id}) failed: " . $e->getMessage());
-                $this->recordFailure($uid, 'yt', $first, $e, $now);
+                $this->recordFailure($uid, 'yt', $first, $e, $now, $lane);
                 $this->note($uid, "{$label} (part #{$part->id}) fail: " . $e->getMessage());
             }
 
@@ -137,7 +154,7 @@ class YoutubeAutoPost extends Command
         }
 
         // 🔯 Rashifal: alag Shorts (rashifal_short) ab nahi — Instagram wali hi rashi video, din ki best 6
-        $card = $next ?? $this->nextPendingCard($uid);
+        $card = $next;
         if (! $card) {
             $this->note($uid, 'koi pending card nahi mila');
 
@@ -150,7 +167,7 @@ class YoutubeAutoPost extends Command
         try {
             $id = $youtube->postCard($card);
             $this->info("User #{$uid}: uploaded Short (card #{$card->id}) → {$id}");
-            $this->recordSuccess($uid, 'yt', $now);
+            $this->recordSuccess($uid, 'yt', $now, $lane);
             $this->note($uid, "card #{$card->id} upload ho gaya → {$id}");
             Log::info('YT auto-post: upload ho gaya', ['user' => $uid, 'card' => $card->id, 'video' => $id]);
         } catch (CardBusyException $e) {
@@ -158,7 +175,7 @@ class YoutubeAutoPost extends Command
             $this->note($uid, 'card busy: ' . $e->getMessage());
         } catch (\Throwable $e) {
             $this->error("User #{$uid} card #{$card->id} YouTube upload failed: " . $e->getMessage());
-            $this->recordFailure($uid, 'yt', $card, $e, $now);
+            $this->recordFailure($uid, 'yt', $card, $e, $now, $lane);
             $this->note($uid, "card #{$card->id} fail: " . $e->getMessage());
         }
     }

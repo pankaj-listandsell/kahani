@@ -71,25 +71,22 @@ class FacebookAutoPost extends Command
             return;
         }
 
+        $lanes = ['all']; // --force: slot / lane ki koi shart nahi
         if (! $force) {
-            $window = $this->activeWindow($uid, $now);
-            if (! $window) {
-                return;
-            }
-
-            $slot = $this->currentSlot($window, $now);
-            if ($slot === null) {
-                return;
-            }
-
-            $slotTime = $now->copy()->startOfDay()->addMinutes($slot);
-            $last = Setting::getFor($uid, 'fb_auto_last_post_at');
-            if ($last && Carbon::parse($last)->greaterThanOrEqualTo($slotTime)) {
+            // 🎯 Best Time ON ho to: time window = sirf rashifal/panchang, best ghante = baaki content
+            $lanes = $this->dueLanes($uid, 'fb', $now, $this->windowSlotDue($uid, $now));
+            if (! $lanes) {
                 return;
             }
         }
 
-        $job = $this->nextJob($uid, $facebook);
+        $job = null;
+        $lane = 'all';
+        foreach ($lanes as $lane) {
+            if ($job = $this->nextJob($uid, $facebook, $lane)) {
+                break;
+            }
+        }
         if (! $job) {
             return;
         }
@@ -97,7 +94,7 @@ class FacebookAutoPost extends Command
 
         try {
             $id = $post();
-            $this->recordSuccess($uid, 'fb', $now);
+            $this->recordSuccess($uid, 'fb', $now, $lane);
             $this->info("User #{$uid}: posted {$label} → {$id}");
         } catch (\App\Exceptions\FacebookRateLimitException $e) {
             // FB ne "We limit how often you can post…" diya — 2 ghante ruk jao.
@@ -107,7 +104,7 @@ class FacebookAutoPost extends Command
             $this->warn("User #{$uid}: " . $e->getMessage()); // button se post ho raha hai — slot rehne do
         } catch (\Throwable $e) {
             $this->error("User #{$uid} {$label} failed: " . $e->getMessage());
-            $this->recordFailure($uid, 'fb', $card, $e, $now);
+            $this->recordFailure($uid, 'fb', $card, $e, $now, $lane);
             // Album: account/limit error par pehla card wapas pending hua → baaki bhi, warna agla album aadha banega
             if (! empty($job[3]) && $card->fresh()?->fb_status === null) {
                 PartCard::whereIn('id', collect($job[3])->pluck('id'))->update(['fb_status' => null, 'fb_error' => null]);
@@ -118,9 +115,17 @@ class FacebookAutoPost extends Command
     /**
      * Is slot me kya post karna hai — [label, status wala card, fn() => post id].
      * Kram: 🎬 Saptahik video → 📅 Panchang / 🔯 aaj ka Rashifal (best 6 rashi, ek-ek Reel) → baaki cards.
+     *
+     * @param  string  $lane  all = sab kuch | dated = sirf rashifal / panchang / saptahik | pool = unke siwa sab
      */
-    protected function nextJob(int $uid, FacebookService $facebook): ?array
+    protected function nextJob(int $uid, FacebookService $facebook, string $lane = 'all'): ?array
     {
+        if ($lane === 'pool') {
+            $card = $this->nextPendingCard($uid);
+
+            return $card ? $this->cardJob($uid, $card, $facebook) : null;
+        }
+
         // 1) Is hafte ka Saptahik video (YouTube wala hi video)
         $ready = fn (Part $p) => $this->videoReady($uid, $p, 'yt/week-' . $p->id . '.mp4');
         $week = Story::nextRashifalWeekPart($uid, 'fb_status');
@@ -140,6 +145,9 @@ class FacebookAutoPost extends Command
             }
 
             return $this->cardJob($uid, $card, $facebook);
+        }
+        if ($lane === 'dated') {
+            return null;
         }
 
         $card = $this->nextPendingCard($uid);
@@ -175,6 +183,25 @@ class FacebookAutoPost extends Command
         }
 
         return ! ($ytActive && $ytStatus === null);
+    }
+
+    /** Time window ka slot abhi due hai aur use nahi hua? (Ek slot = ek post.) */
+    protected function windowSlotDue(int $uid, Carbon $now): bool
+    {
+        $window = $this->activeWindow($uid, $now);
+        if (! $window) {
+            return false;
+        }
+
+        $slot = $this->currentSlot($window, $now);
+        if ($slot === null) {
+            return false;
+        }
+
+        $slotTime = $now->copy()->startOfDay()->addMinutes($slot);
+        $last = Setting::getFor($uid, 'fb_auto_last_post_at');
+
+        return ! ($last && Carbon::parse($last)->greaterThanOrEqualTo($slotTime));
     }
 
     protected function activeWindow(int $userId, Carbon $now): ?array

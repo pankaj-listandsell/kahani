@@ -18,6 +18,7 @@ class Menu
         return [
             'dashboard'   => ['route' => 'admin.dashboard',       'active' => 'admin.dashboard',     'icon' => '🏠', 'label' => 'Dashboard',              'restrict' => false],
             'analytics'   => ['route' => 'admin.analytics.index', 'active' => 'admin.analytics.*',   'icon' => '📊', 'label' => 'Analytics',              'restrict' => false],
+            'calendar'    => ['route' => 'admin.calendar.index',  'active' => 'admin.calendar.*',    'icon' => '🗓️', 'label' => 'Content Calendar',       'restrict' => false],
             // Stories: sirf list/create/import block — story ke andar wale pages (show/edit/parts/cards)
             // Salah, Rashifal jaise modules bhi use karte hain, isliye unhe nahi roka.
             'stories'     => ['route' => 'admin.stories.index',   'active' => 'admin.stories.*',     'icon' => '📚', 'label' => 'Stories',                'restrict' => true,
@@ -47,6 +48,7 @@ class Menu
             'instagram'   => ['route' => 'admin.instagram.index', 'active' => 'admin.instagram.*',   'icon' => '📸', 'label' => 'Instagram',              'restrict' => false],
             'youtube'     => ['route' => 'admin.youtube.index',   'active' => 'admin.youtube.*',     'icon' => '▶️', 'label' => 'YouTube',                'restrict' => false],
             'facebook'    => ['route' => 'admin.facebook.index',  'active' => 'admin.facebook.*',    'icon' => '📘', 'label' => 'Facebook',               'restrict' => false],
+            'ai_usage'    => ['route' => 'admin.ai_usage.index',  'active' => 'admin.ai_usage.*',    'icon' => '🤖', 'label' => 'AI Quota',               'restrict' => false],
             'settings'    => ['route' => 'admin.settings.index',  'active' => 'admin.settings.*',    'icon' => '⚙️', 'label' => 'Settings',               'restrict' => false],
         ];
     }

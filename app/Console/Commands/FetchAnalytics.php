@@ -30,11 +30,30 @@ class FetchAnalytics extends Command
     /** Insights me pehle ye metrics maango; koi metric media type par na chale to chhota set. */
     private const IG_METRICS = ['views,reach,saved,shares', 'reach,saved,shares', 'reach'];
 
+    /** Reel ho to sabse pehle ye: saath me average watch time (millisecond). Photo par ye fail hota hai → upar wale set. */
+    private const IG_REEL_METRICS = 'views,reach,saved,shares,ig_reels_avg_watch_time';
+
+    /** Ek run me itne YouTube videos ka retention curve (har video = 1 API call). */
+    private const RETENTION_PER_RUN = 10;
+
     /** FB post insights — Meta metrics ke naam badalte rehte hain, isliye fallback list (pehla jo chale). */
     private const FB_POST_METRICS = ['post_media_view,post_total_media_view_unique', 'post_impressions,post_impressions_unique', 'post_impressions_unique'];
 
     /** FB video / reel insights. */
-    private const FB_VIDEO_METRICS = ['blue_reels_play_count,post_impressions_unique', 'total_video_views,total_video_impressions_unique', 'total_video_views'];
+    private const FB_VIDEO_METRICS = [
+        'blue_reels_play_count,post_impressions_unique,post_video_avg_time_watched', // + average watch time (millisecond)
+        'blue_reels_play_count,post_impressions_unique',
+        'total_video_views,total_video_impressions_unique',
+        'total_video_views',
+    ];
+
+    /** card_metrics me watch-time ke column hain? (live par migrate baaki ho to purana kaam chalta rahe) */
+    private ?bool $watchColumns = null;
+
+    private function watchColumns(): bool
+    {
+        return $this->watchColumns ??= \Illuminate\Support\Facades\Schema::hasColumn('card_metrics', 'avg_watch_seconds');
+    }
 
     public function handle(InstagramService $instagram, YoutubeService $youtube, FacebookService $facebook): int
     {
@@ -53,9 +72,39 @@ class FetchAnalytics extends Command
                     $this->warn("User #{$uid}: {$name} analytics fail — " . $e->getMessage());
                 }
             }
+
+            // 🧠 Naye numbers aa gaye — "kya chal raha hai" aur best time dobara ginein
+            try {
+                $this->rememberLengths($uid, $since);
+            } catch (\Throwable $e) {
+                $this->warn("User #{$uid}: video ki lambai naap nahi paye — " . $e->getMessage());
+            }
+            \App\Support\ContentInsights::forget($uid);
+            foreach (['ig', 'yt', 'fb'] as $prefix) {
+                \App\Support\BestTime::forget($uid, $prefix);
+            }
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Bane-banaye videos (cards/vp-….mp4) jinki lambai abhi yaad nahi — file se naap kar card par rakh do
+     * (naye videos ki lambai studio save karte waqt hi aa jaati hai). Ek run me 40 tak.
+     */
+    private function rememberLengths(int $uid, $since): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('part_cards', 'traits')) {
+            return;
+        }
+
+        PartCard::whereHas('part.story', fn ($q) => $q->where('user_id', $uid))
+            ->where('image_path', 'like', \App\Support\PrebuiltReel::PREFIX . '%')
+            ->where(fn ($q) => $q->where('ig_posted_at', '>=', $since)->orWhere('yt_posted_at', '>=', $since)->orWhere('fb_posted_at', '>=', $since))
+            ->get()
+            ->filter(fn (PartCard $c) => ! isset($c->traits['seconds']))
+            ->take(40)
+            ->each(fn (PartCard $c) => \App\Support\VideoTraits::rememberLength($c));
     }
 
     /**
@@ -108,6 +157,8 @@ class FetchAnalytics extends Command
         $base = $ig->apiBase();
         $token = (string) $ig->token();
         $saved = 0;
+        // Reel jaati ho tabhi watch time maango (photo par wo metric fail hota hai — ek call bekaar)
+        $postsReels = in_array(Setting::getFor($uid, 'ig_post_type', 'image'), ['reel', 'mix70', 'mix50'], true);
 
         foreach ($cards->chunk(20) as $chunk) {
             // Pool me network error exception ki tarah nahi, value ki tarah aata hai (neeche Response check)
@@ -122,7 +173,7 @@ class FetchAnalytics extends Command
                     continue; // post delete ho gaya / token issue
                 }
 
-                $insights = $this->igInsights($base, $token, (string) $c->ig_media_id);
+                $insights = $this->igInsights($base, $token, (string) $c->ig_media_id, $postsReels || \App\Support\PrebuiltReel::is($c));
 
                 $attrs = [
                     'likes'      => $res->json('like_count'),
@@ -138,6 +189,9 @@ class FetchAnalytics extends Command
                         'saves'  => $insights['saved'] ?? null,
                         'shares' => $insights['shares'] ?? null,
                     ];
+                    if (isset($insights['ig_reels_avg_watch_time']) && $this->watchColumns()) {
+                        $attrs['avg_watch_seconds'] = round($insights['ig_reels_avg_watch_time'] / 1000, 2);
+                    }
                 }
 
                 CardMetric::updateOrCreate(['part_card_id' => $c->id, 'platform' => 'ig'], $attrs);
@@ -149,9 +203,9 @@ class FetchAnalytics extends Command
     }
 
     /** @return array<string,int> metric name → value */
-    private function igInsights(string $base, string $token, string $mediaId): array
+    private function igInsights(string $base, string $token, string $mediaId, bool $reel = false): array
     {
-        foreach (self::IG_METRICS as $metric) {
+        foreach ($reel ? [self::IG_REEL_METRICS, ...self::IG_METRICS] : self::IG_METRICS as $metric) {
             try {
                 $res = Http::timeout(20)->get("{$base}/{$mediaId}/insights", ['metric' => $metric, 'access_token' => $token]);
             } catch (\Throwable $e) {
@@ -194,26 +248,77 @@ class FetchAnalytics extends Command
             return;
         }
 
+        // ⏱ Watch time (YouTube Analytics) — nayi permission ho tabhi. Fail ho to views/likes phir bhi save hon.
+        $watch = [];
+        $watchError = null;
+        $canWatch = $this->watchColumns() && $yt->canAnalytics();
+        if ($canWatch) {
+            try {
+                $watch = $yt->videoWatchStats($cards->pluck('yt_video_id')->all(), $since);
+            } catch (\Throwable $e) {
+                $watchError = $e->getMessage();
+                $this->warn("User #{$uid}: YouTube watch time fail — " . $watchError);
+            }
+        }
+
         $saved = 0;
         foreach ($cards as $c) {
             if (! $s = $stats[$c->yt_video_id] ?? null) {
                 continue;
             }
 
-            CardMetric::updateOrCreate(
-                ['part_card_id' => $c->id, 'platform' => 'yt'],
-                [
-                    'views'      => $s['views'],
-                    'likes'      => $s['likes'],
-                    'comments'   => $s['comments'],
-                    'permalink'  => 'https://youtube.com/shorts/' . $c->yt_video_id,
-                    'fetched_at' => now(),
-                ],
-            );
+            $attrs = [
+                'views'      => $s['views'],
+                'likes'      => $s['likes'],
+                'comments'   => $s['comments'],
+                'permalink'  => 'https://youtube.com/shorts/' . $c->yt_video_id,
+                'fetched_at' => now(),
+            ];
+            if ($w = $watch[$c->yt_video_id] ?? null) {
+                $attrs += ['avg_watch_seconds' => round($w['avg_seconds'], 2), 'avg_watch_percent' => $w['avg_percent'] !== null ? round($w['avg_percent'], 2) : null];
+            }
+
+            CardMetric::updateOrCreate(['part_card_id' => $c->id, 'platform' => 'yt'], $attrs);
             $saved++;
         }
 
+        if ($canWatch && $watchError === null) {
+            $watchError = $this->fetchRetention($yt, $cards);
+        }
+        // Analytics page par dikhane ke liye: watch time aa raha hai ya kyun nahi
+        \Illuminate\Support\Facades\Cache::forever("yt_watch_status.{$uid}", [
+            'at'    => now()->toIso8601String(),
+            'scope' => $yt->canAnalytics(),
+            'error' => $watchError,
+        ]);
+
         $this->info("User #{$uid}: YouTube {$saved}/{$cards->count()} videos updated");
+    }
+
+    /**
+     * Retention curve (log video kahan chhodte hain) — har video ka ek alag call, isliye ek run me thode hi:
+     * jinka curve abhi nahi aaya, 3+ din purane (YouTube ka data 2-3 din late aata hai), zyada views wale pehle.
+     * Data na mile to khaali [] save hota hai (baar-baar wahi video na poochhein).
+     *
+     * @return string|null  error (ho to)
+     */
+    private function fetchRetention(YoutubeService $yt, Collection $cards): ?string
+    {
+        $byCard = $cards->filter(fn (PartCard $c) => $c->yt_posted_at?->lt(now()->subDays(3)))->keyBy('id');
+        $rows = CardMetric::whereIn('part_card_id', $byCard->keys())->where('platform', 'yt')
+            ->whereNull('retention')->where('views', '>=', 20)
+            ->orderByDesc('views')->limit(self::RETENTION_PER_RUN)->get();
+
+        foreach ($rows as $row) {
+            $card = $byCard[$row->part_card_id];
+            try {
+                $row->update(['retention' => $yt->videoRetention((string) $card->yt_video_id, $card->yt_posted_at->copy()->subDay())]);
+            } catch (\Throwable $e) {
+                return $e->getMessage(); // permission / API band / limit — is run me aur nahi
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -264,6 +369,9 @@ class FetchAnalytics extends Command
                     'views' => $insights['blue_reels_play_count'] ?? $insights['total_video_views'] ?? $insights['post_media_view'] ?? $insights['post_impressions'] ?? null,
                     'reach' => $insights['post_impressions_unique'] ?? $insights['post_total_media_view_unique'] ?? $insights['total_video_impressions_unique'] ?? null,
                 ];
+                if (isset($insights['post_video_avg_time_watched']) && $this->watchColumns()) {
+                    $attrs['avg_watch_seconds'] = round($insights['post_video_avg_time_watched'] / 1000, 2);
+                }
             }
 
             CardMetric::updateOrCreate(['part_card_id' => $c->id, 'platform' => 'fb'], $attrs);

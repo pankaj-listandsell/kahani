@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AiUsage;
 use App\Models\Setting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -144,6 +145,10 @@ class GeminiClient
         $errors  = [];
         $lastRes = null;
 
+        // 🤖 AI Quota page ke liye har request ka hisaab (kis user ki key, kis studio ke liye)
+        $usageUser    = $userId ?? self::currentUserId();
+        $usageFeature = $options['feature'] ?? null;
+
         // Band/404 model ko cache karke skip karo (agar aur live models list me baaki hon)
         $live = array_values(array_filter($models, fn (string $m) => ! Cache::get('gemini.dead.' . sha1($m))));
         if ($live !== []) {
@@ -179,10 +184,12 @@ class GeminiClient
                         // Model latak gaya (timeout) → poora kaam mat roko, agla model try karo
                         Log::warning('Gemini timeout', ['model' => $model, 'error' => $e->getMessage()]);
                         $errors[] = "{$model}: jawab nahi aaya (timeout)";
+                        AiUsage::record($usageUser, $key, $model, null, $usageFeature);
                         break 2;
                     }
 
                     $lastRes = $res;
+                    AiUsage::record($usageUser, $key, $model, $res, $usageFeature);
 
                     if ($res->successful()) {
                         if (! $accept || $accept($res)) {
@@ -260,6 +267,24 @@ class GeminiClient
         usort($cooled, fn (array $a, array $b) => $a[0] <=> $b[0]);
 
         return $cooled !== [] ? [$cooled[0][1]] : [];
+    }
+
+    /**
+     * AI Quota page ke liye: ye key is model par abhi kis haal me hai.
+     *
+     * @return array{state: 'ok'|'cooldown'|'invalid', until: ?int}  until = unix time jab tak ruki hai
+     */
+    public static function keyState(string $key, string $model): array
+    {
+        $now     = time();
+        $invalid = (int) Cache::get('gemini.invalid.' . sha1($key), 0);
+        if ($invalid > $now) {
+            return ['state' => 'invalid', 'until' => $invalid];
+        }
+
+        $cooldown = (int) Cache::get('gemini.cd.' . sha1($key . '|' . $model), 0);
+
+        return $cooldown > $now ? ['state' => 'cooldown', 'until' => $cooldown] : ['state' => 'ok', 'until' => null];
     }
 
     protected static function cooldownUntil(string $key, string $model): int

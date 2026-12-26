@@ -263,6 +263,7 @@ class InstagramController extends Controller
         Setting::put('ig_post_type', $data['ig_post_type'] ?? 'image');
         Setting::put('ig_also_story', $request->boolean('ig_also_story') ? '1' : '0');
         Setting::put('ig_auto_windows', json_encode($windows));
+        \App\Support\BestTime::saveFromRequest($request, auth()->id(), 'ig'); // 🎯 best time par post
 
         // Voice-over (shared IG + YouTube ke beech)
         $prevVoice = Setting::get('tts_voice');

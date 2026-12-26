@@ -113,6 +113,30 @@
                         @endforeach
                     </div>
                 @endif
+
+                {{-- 🎯 Best time auto-post: har platform ke chune hue ghante --}}
+                <div class="mt-4 pt-3 border-t border-slate-100 space-y-2">
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">🎯 Best time auto-post</p>
+                    @foreach ($bestTime as $bt)
+                        <div class="text-xs">
+                            <span class="font-semibold text-slate-700">{{ $bt['name'] }}</span>
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ $bt['enabled'] ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">{{ $bt['enabled'] ? 'ON' : 'OFF' }}</span>
+                            <span class="block text-slate-500">
+                                {{ $bt['enabled'] ? 'Aaj ke slot' : 'ON karne par' }}: <b>{{ implode(', ', $bt['hours']) }}</b>
+                                <span class="text-slate-400">({{ $bt['sample'] }} posts se)</span>
+                            </span>
+                            @if ($bt['proven'])
+                                <span class="block text-slate-400">
+                                    Asli data:
+                                    @foreach ($bt['proven'] as $h)
+                                        {{ $h['time'] }} ({{ number_format($h['rel'], 1) }}×, {{ $h['posts'] }} posts)@if (! $loop->last), @endif
+                                    @endforeach
+                                </span>
+                            @endif
+                        </div>
+                    @endforeach
+                    <p class="text-[11px] text-slate-400">× = us ghante ke posts apne jaise posts ke average se kitna guna chale. ON / OFF har platform ke Auto Post settings me hai.</p>
+                </div>
             </div>
 
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
@@ -127,6 +151,122 @@
                 @endforelse
             </div>
         </div>
+    </div>
+
+    {{-- ⏱ Watch time + retention --}}
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="font-bold text-slate-800 text-sm mb-1">⏱ Log kitna dekhte hain, kahan chhodte hain</h2>
+        <p class="text-[11px] text-slate-400 mb-3">Average watch time har platform se; "kahan chhodte hain" wala graph sirf YouTube deta hai (video 3 din purana hone ke baad).</p>
+
+        @if ($ytWatch && $ytWatch['state'] === 'scope')
+            <div class="mb-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 flex items-center justify-between gap-3 flex-wrap">
+                <span>YouTube ka watch time dekhne ke liye channel ko nayi permission chahiye.</span>
+                <a href="{{ route('admin.youtube.index') }}" class="font-semibold text-amber-800 underline">YouTube page → "🔁 Nayi permission do"</a>
+            </div>
+        @elseif ($ytWatch && $ytWatch['state'] === 'error')
+            <div class="mb-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs px-3 py-2">
+                YouTube watch time nahi aaya — Google ka jawab: "{{ \Illuminate\Support\Str::limit($ytWatch['error'], 220) }}"
+                <span class="block text-red-700/80 mt-0.5">"has not been used" / "disabled" likha ho to Google Cloud project me <b>YouTube Analytics API</b> Enable karo.</span>
+            </div>
+        @endif
+
+        @if (! $watch['platforms'])
+            <p class="text-sm text-slate-400 py-4 text-center">Abhi watch time ka data nahi — "Abhi update karo" dabao (Reels / videos post hone ke baad aata hai).</p>
+        @else
+            <div class="grid sm:grid-cols-3 gap-3 mb-4">
+                @foreach ($watch['platforms'] as $p)
+                    <div class="rounded-lg bg-slate-50 border border-slate-100 p-3">
+                        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{{ $p['name'] }}</p>
+                        <p class="text-2xl font-extrabold text-slate-800">{{ $p['seconds'] }}<span class="text-sm font-semibold text-slate-400"> sec</span></p>
+                        <p class="text-[11px] text-slate-400">average dekha{{ $p['percent'] !== null ? ' • video ka ' . $p['percent'] . '%' : '' }} • {{ $p['posts'] }} videos</p>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        @if ($watch['curves']->isNotEmpty())
+            <div class="grid md:grid-cols-2 gap-3">
+                @foreach ($watch['curves'] as $c)
+                    @php
+                        $m = $c['metric']; $f = $c['facts']; $len = $m->videoSeconds();
+                        $at = fn (int $pct) => $len ? ' (' . (int) round($len * $pct / 100) . ' sec par)' : '';
+                    @endphp
+                    <div class="rounded-lg border border-slate-200 p-3 text-xs">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-800 truncate">{{ \Illuminate\Support\Str::limit(\App\Support\ContentInsights::hookOf($m->card) ?: $m->card->part->story->title, 60) }}</p>
+                                <p class="text-slate-400">{{ $n($m->views) }} views{{ $m->avg_watch_seconds ? ' • avg ' . round($m->avg_watch_seconds) . ' sec' : '' }}{{ $m->avg_watch_percent ? ' (' . round($m->avg_watch_percent) . '%)' : '' }}</p>
+                            </div>
+                            <svg viewBox="0 0 160 44" class="w-40 h-11 shrink-0" preserveAspectRatio="none" role="img" aria-label="Retention graph">
+                                <line x1="0" y1="22" x2="160" y2="22" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                                <polyline points="{{ $c['points'] }}" fill="none" stroke="#4f46e5" stroke-width="2"/>
+                            </svg>
+                        </div>
+                        @if ($f)
+                            <ul class="mt-2 space-y-0.5 text-slate-600">
+                                <li>🎣 Shuru ke 3 sec ke baad <b>{{ $f['hook'] }}%</b> log bache{{ $f['hook'] < 60 ? ' — hook kamzor hai' : '' }}</li>
+                                <li>
+                                    @if ($f['half_at'] === null) 👏 Aadhe se zyada log ant tak dekhte hain
+                                    @else ✂️ Aadhe log video ke <b>{{ $f['half_at'] }}%</b>{{ $at($f['half_at']) }} tak ja chuke hote hain @endif
+                                </li>
+                                @if ($f['drop_loss'] >= 5)
+                                    <li>📉 Sabse bada girav <b>{{ $f['drop_at'] }}%</b>{{ $at($f['drop_at']) }} — wahan {{ $f['drop_loss'] }}% log gaye</li>
+                                @endif
+                            </ul>
+                        @endif
+                        @if ($m->permalink)
+                            <a href="{{ $m->permalink }}" target="_blank" rel="noopener" class="inline-block mt-1 text-indigo-600 hover:underline font-semibold">Dekho ↗</a>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
+    {{-- 🧠 Kya chal raha hai --}}
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="font-bold text-slate-800 text-sm mb-1">🧠 Kya chal raha hai — hook, lambai, awaaz</h2>
+        <p class="text-[11px] text-slate-400 mb-3">
+            Aapke pichhle 90 din ke {{ $insights['posts'] }} posts se. <b>×</b> = apne hi type ke posts ke average se kitna guna (1.0× = barabar).
+            Smart Pick achhe andaaz wale cards ko zyada mauka deta hai, aur AI caption / Pandit Studio ka hook inhi top posts se seekhta hai.
+        </p>
+        @if (! $insights['dimensions'])
+            <p class="text-sm text-slate-400 py-4 text-center">Abhi tulna layak data nahi — har group me kam se kam 3 posts chahiye (post 1 din purana hone ke baad gina jaata hai).</p>
+        @else
+            <div class="grid md:grid-cols-2 gap-5">
+                @foreach ($insights['dimensions'] as $dim)
+                    @php $maxRel = max(1, max(array_column($dim['buckets'], 'rel'))); @endphp
+                    <div>
+                        <h3 class="font-semibold text-slate-700 text-xs mb-2">{{ $dim['title'] }}</h3>
+                        <div class="space-y-2">
+                            @foreach ($dim['buckets'] as $b)
+                                <div class="text-xs">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
+                                        <span class="text-slate-700">{{ $b['label'] }}</span>
+                                        <span class="shrink-0 {{ $b['rel'] >= 1.1 ? 'text-emerald-700 font-bold' : ($b['rel'] <= 0.9 ? 'text-red-600 font-semibold' : 'text-slate-600') }}">{{ number_format($b['rel'], 2) }}× <span class="font-normal text-slate-400">• {{ $b['posts'] }} posts</span></span>
+                                    </div>
+                                    <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                        <div class="h-1.5 {{ $b['rel'] >= 1.1 ? 'bg-emerald-500' : ($b['rel'] <= 0.9 ? 'bg-red-400' : 'bg-slate-400') }}" style="width: {{ round($b['rel'] / $maxRel * 100) }}%"></div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        @if ($insights['top'])
+            <h3 class="font-semibold text-slate-700 text-xs mt-5 mb-2">🏅 Sabse achhe hook (AI inhi se seekhta hai)</h3>
+            <ol class="space-y-1 text-xs text-slate-700 list-decimal list-inside">
+                @foreach ($insights['top'] as $r)
+                    <li>
+                        "{{ $r['hook'] }}"
+                        <span class="text-slate-400">— {{ number_format($r['rel'], 1) }}× • {{ $n($r['views']) }} views • {{ strtoupper($r['platform']) }}</span>
+                    </li>
+                @endforeach
+            </ol>
+        @endif
     </div>
 
     {{-- Top posts --}}
@@ -145,6 +285,7 @@
                             <th class="pb-2.5 text-right">Likes</th>
                             <th class="pb-2.5 text-right">Comments</th>
                             <th class="pb-2.5 text-right">Saves</th>
+                            <th class="pb-2.5 text-right">Avg dekha</th>
                             <th class="pb-2.5 text-right"></th>
                         </tr>
                     </thead>
@@ -161,6 +302,7 @@
                                 <td class="py-2.5 text-right text-rose-600">{{ $m->likes !== null ? $n($m->likes) : '—' }}</td>
                                 <td class="py-2.5 text-right text-amber-600">{{ $m->comments !== null ? $n($m->comments) : '—' }}</td>
                                 <td class="py-2.5 text-right text-slate-600">{{ $m->saves !== null ? $n($m->saves) : '—' }}</td>
+                                <td class="py-2.5 text-right text-slate-600 whitespace-nowrap">{{ $m->avg_watch_seconds ? round($m->avg_watch_seconds) . ' sec' . ($m->avg_watch_percent ? ' • ' . round($m->avg_watch_percent) . '%' : '') : '—' }}</td>
                                 <td class="py-2.5 text-right">
                                     @if ($m->permalink)
                                         <a href="{{ $m->permalink }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline font-semibold">Dekho ↗</a>

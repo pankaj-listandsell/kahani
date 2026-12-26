@@ -10,6 +10,7 @@ use App\Support\GeminiClient;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -169,5 +170,26 @@ class EdgeTtsFallbackTest extends TestCase
         }
 
         Http::assertNothingSent();
+    }
+
+    /** Windows par Node bina SystemRoot ke start hote hi crash hota hai — `php artisan serve` me PHP use khud nahi deta. */
+    public function test_node_gets_windows_system_root_even_when_php_does_not_pass_it(): void
+    {
+        $edge = new EdgeTtsService();
+
+        $this->assertSame([], $edge->nodeEnv('Linux'));
+        $this->assertNotEmpty($edge->nodeEnv('Windows')['SystemRoot']);
+
+        Storage::fake('public');
+        Process::fake(); // nakli process koi audio nahi banata, isliye fetchPcm error dega — yahan sirf env dekhna hai
+
+        try {
+            $edge->fetchPcm('नमस्ते');
+            $this->fail('Nakli process se audio nahi banna chahiye tha');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Edge TTS fail', $e->getMessage());
+        }
+
+        Process::assertRan(fn ($process) => $process->environment === $edge->nodeEnv());
     }
 }

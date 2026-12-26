@@ -82,6 +82,23 @@
             </div>
         </div>
 
+        {{-- 🆕 Purana connection: watch time / playlist / comment reply ki permission nahi --}}
+        @if ($configured && (! $canManage || ! $canAnalytics))
+            <div class="bg-amber-50 rounded-xl border border-amber-300 p-5 flex items-center justify-between gap-3 flex-wrap">
+                <div class="min-w-0 flex-1">
+                    <p class="font-semibold text-amber-900">🆕 Naye features ke liye ek baar nayi permission do</p>
+                    <p class="text-sm text-amber-800 mt-1">
+                        Watch time (log video kahan chhodte hain), playlist aur comment auto-reply ke liye Google se nayi permission chahiye.
+                        Button dabao aur Google par saare tick rehne do — channel wahi rahega, settings nahi badlengi.
+                    </p>
+                    <p class="text-xs text-amber-700 mt-1">
+                        Watch time ke liye Google Cloud project me <b>YouTube Analytics API</b> bhi Enable hona chahiye (APIs &amp; Services → Library).
+                    </p>
+                </div>
+                <a href="{{ route('admin.youtube.connect') }}" class="shrink-0 text-sm bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg px-4 py-2">🔁 Nayi permission do</a>
+            </div>
+        @endif
+
         {{-- 🔑 Apna Google project (har channel ka alag quota) --}}
         @php
             $ytSvc = app(\App\Services\YoutubeService::class);
@@ -182,6 +199,40 @@
                     </span>
                 </label>
 
+                {{-- 📚 Playlist + 💬 comment auto-reply --}}
+                <div class="border-t pt-4 space-y-4">
+                    @unless ($canManage)
+                        <p class="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2">
+                            ⚠️ Neeche ke dono kaam tab chalenge jab upar "🔁 Nayi permission do" se channel ko nayi permission mil jaaye.
+                        </p>
+                    @endunless
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" name="yt_playlists_enabled" value="1" class="mt-1 rounded border-slate-300" @checked($settings['yt_playlists_enabled'] === '1')>
+                        <span>
+                            <span class="text-sm font-medium">📚 Videos ko apne-aap playlist me daalo</span>
+                            <span class="block text-xs text-slate-500">Har rashi ki alag playlist (roz ka rashifal + Long Rashifal + Varshphal), aur Vastu / Pandit Studio / Khaas Din / Rashi Yog ki apni. Naya video sabse upar. Har 30 min chalta hai; pichhle 45 din ke purane videos bhi dheere-dheere jud jaate hain (roz zyada se zyada 60).</span>
+                            @if ($st = $settings['yt_playlist_status'])
+                                <span class="block text-xs mt-1 {{ $st['error'] ? 'text-red-600' : 'text-green-700' }}">
+                                    Last run {{ \Illuminate\Support\Carbon::parse($st['at'])->diffForHumans() }}: {{ $st['added'] }} video jude (ab tak {{ $st['total'] }}){{ $st['error'] ? ' — ⚠ ' . $st['error'] : '' }}
+                                </span>
+                            @endif
+                        </span>
+                    </label>
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" name="yt_auto_reply_enabled" value="1" class="mt-1 rounded border-slate-300" @checked($settings['yt_auto_reply_enabled'] === '1')>
+                        <span>
+                            <span class="text-sm font-medium">💬 Comments par auto-reply</span>
+                            <span class="block text-xs text-slate-500">Har 10 min naye comments par reply — Instagram wale hi templates (rashi, quiz sahi/galat, general). Jis comment par koi jawab de chuka ho us par nahi jaata. Ek baar me 10, roz zyada se zyada 80 reply.</span>
+                            @if ($st = $settings['yt_auto_reply_status'])
+                                <span class="block text-xs mt-1 {{ $st['error'] ? 'text-red-600' : 'text-green-700' }}">
+                                    Last run {{ \Illuminate\Support\Carbon::parse($st['at'])->diffForHumans() }}: {{ $st['sent'] }} reply bheje{{ $st['error'] ? ' — ⚠ ' . $st['error'] : '' }}
+                                    @isset($st['comments']) · {{ $st['comments'] }} comment dekhe, {{ $st['new'] }} naye @endisset
+                                </span>
+                            @endif
+                        </span>
+                    </label>
+                </div>
+
                 {{-- Privacy (YouTube par har card = ek alag Short) --}}
                 <div class="grid sm:grid-cols-2 gap-4 border-t pt-4">
                     <div>
@@ -223,6 +274,9 @@
 
                 {{-- Voice-over (AI TTS) --}}
                 @include('admin.partials._voiceover')
+
+                {{-- 🎯 Best time par post --}}
+                @include('admin.partials._best_time', ['prefix' => 'yt'])
 
                 {{-- Time windows --}}
                 <div class="border-t pt-4">

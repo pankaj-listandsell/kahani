@@ -71,31 +71,22 @@ class InstagramAutoPost extends Command
             return;
         }
 
+        $lanes = ['all']; // --force: slot / lane ki koi shart nahi
         if (! $force) {
-            $window = $this->activeWindow($uid, $now);
-            if (! $window) {
-                return; // is user ke window ke bahar
-            }
-
-            // Post sirf FIXED clock-slots par ho: window start se interval ke
-            // exact multiples (jaise 2:00, 2:10, 2:20 … 3:00). "Jab bhi mauka
-            // mila" wali approach nahi.
-            $slot = $this->currentSlot($window, $now);
-            if ($slot === null) {
-                return;
-            }
-
-            // Aaj ke is slot ka asli time. Agar last post is slot ke time par
-            // ya uske baad hua hai, matlab ye slot pehle hi serve ho chuka —
-            // dobara mat post karo. (Ek slot = ek post.)
-            $slotTime = $now->copy()->startOfDay()->addMinutes($slot);
-            $last = Setting::getFor($uid, 'ig_auto_last_post_at');
-            if ($last && Carbon::parse($last)->greaterThanOrEqualTo($slotTime)) {
-                return;
+            // 🎯 Best Time ON ho to: time window = sirf rashifal/panchang, best ghante = baaki content
+            $lanes = $this->dueLanes($uid, 'ig', $now, $this->windowSlotDue($uid, $now));
+            if (! $lanes) {
+                return; // abhi koi slot due nahi
             }
         }
 
-        $card = $this->nextPendingCard($uid);
+        $card = null;
+        $lane = 'all';
+        foreach ($lanes as $lane) {
+            if ($card = $this->nextPendingCard($uid, $lane)) {
+                break;
+            }
+        }
         if (! $card) {
             return; // is user ki saari cards post ho chuki
         }
@@ -105,14 +96,39 @@ class InstagramAutoPost extends Command
 
         try {
             $id = $type === 'reel' ? $instagram->postReel($card) : $instagram->postCard($card);
-            $this->recordSuccess($uid, 'ig', $now);
+            $this->recordSuccess($uid, 'ig', $now, $lane);
             $this->info("User #{$uid}: posted {$type} card #{$card->id} → media {$id}");
         } catch (CardBusyException $e) {
             $this->warn("User #{$uid}: " . $e->getMessage()); // button se post ho raha hai — slot rehne do
         } catch (\Throwable $e) {
             $this->error("User #{$uid} card #{$card->id} failed: " . $e->getMessage());
-            $this->recordFailure($uid, 'ig', $card, $e, $now);
+            $this->recordFailure($uid, 'ig', $card, $e, $now, $lane);
         }
+    }
+
+    /**
+     * Time window ka slot abhi due hai aur use nahi hua?
+     *
+     * Post sirf FIXED clock-slots par ho: window start se interval ke exact multiples
+     * (jaise 2:00, 2:10, 2:20 … 3:00). Agar last post is slot ke time par ya uske baad hua hai,
+     * matlab ye slot pehle hi serve ho chuka — dobara nahi. (Ek slot = ek post.)
+     */
+    protected function windowSlotDue(int $uid, Carbon $now): bool
+    {
+        $window = $this->activeWindow($uid, $now);
+        if (! $window) {
+            return false; // is user ke window ke bahar
+        }
+
+        $slot = $this->currentSlot($window, $now);
+        if ($slot === null) {
+            return false;
+        }
+
+        $slotTime = $now->copy()->startOfDay()->addMinutes($slot);
+        $last = Setting::getFor($uid, 'ig_auto_last_post_at');
+
+        return ! ($last && Carbon::parse($last)->greaterThanOrEqualTo($slotTime));
     }
 
     /**
@@ -182,12 +198,17 @@ class InstagramAutoPost extends Command
 
     /**
      * Sirf is user ki published stories → parts (order) → cards (order): pehla unposted card.
+     *
+     * @param  string  $lane  all = sab kuch | dated = sirf rashifal / panchang | pool = unke siwa sab
      */
-    protected function nextPendingCard(int $userId)
+    protected function nextPendingCard(int $userId, string $lane = 'all')
     {
         // Aaj ka rashifal sabse pehle (sirf apne din, Mesh→Meen kram me)
-        if ($rashi = Story::nextRashifalCard($userId, 'instagram', 'ig_status')) {
+        if ($lane !== 'pool' && $rashi = Story::nextRashifalCard($userId, 'instagram', 'ig_status')) {
             return $rashi;
+        }
+        if ($lane === 'dated') {
+            return null;
         }
 
         // 🔮 Varshphal video: Mesh → Meen kram me agli wali — baaki content ke saath random pool me (slot ke hisab se)

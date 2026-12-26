@@ -518,12 +518,25 @@ class InstagramWebhookController extends Controller
         return trim(preg_replace("/\n{3,}/", "\n\n", $text));
     }
 
+    /**
+     * YouTube jaise platform ke liye jahan DM hota hi nahi: true ho to "DM / inbox / 📩" wali lines
+     * chhod di jaati hain (jab tak koi aur line bachi ho). youtube:auto-reply ise ON karta hai.
+     */
+    public bool $skipDmLines = false;
+
+    public const DM_PATTERN = '/\bDM\b|inbox|📩/iu';
+
     /** Textbox ki non-empty lines; khaali ho to default ki lines. */
     protected function lines(?string $text, string $default): array
     {
-        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $text)), 'strlen'));
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $text)), 'strlen'))
+            ?: array_values(array_filter(array_map('trim', preg_split('/\R/u', $default)), 'strlen'));
 
-        return $lines ?: array_values(array_filter(array_map('trim', preg_split('/\R/u', $default)), 'strlen'));
+        if ($this->skipDmLines) {
+            $lines = array_values(array_filter($lines, fn (string $line) => ! preg_match(self::DM_PATTERN, $line))) ?: $lines;
+        }
+
+        return $lines;
     }
 
     /**

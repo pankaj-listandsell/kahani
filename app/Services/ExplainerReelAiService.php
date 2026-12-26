@@ -219,6 +219,9 @@ SRC;
             ? "BEATS COUNT: EXACTLY {$beatCount} beats."
             : 'BEATS COUNT: one beat per point of the source video (hook + every point/rashi/step + final upay/CTA) — between 4 and 10 beats total. If the video has more points, merge small ones; never drop one.';
 
+        // 🧠 Is account ke sabse zyada chale video ke hook — naya hook unke andaaz me (Pandit Studio + Video Vault dono)
+        $learn = \App\Support\ContentInsights::promptBlock(\App\Support\GeminiClient::currentUserId(), ['pandit_studio', 'custom_reel'], $language);
+
         $panditHint = $presenter === 'pandit'
             ? '- For each beat, choose "gesture" matching what is said: "warn" (caution/mistake/important — finger up), "explain" (facts/tips), "point" ("you"/"aap" — pointing at viewer), "think" (question/curiosity/why), "book" (shastra/puran/scripture says), "puja" (puja/aarti/remedy steps), "heart" (faith/emotion/shraddha), "bless" (blessing/result/benefit), "namaste" (greeting at start or final CTA). Vary gestures across beats. Keep "badge" crisp with an emoji (e.g. "♊ ૧. મિથુન રાશિ" or "🪔 સરળ ઉપાય") and "line1" short (<= 34 chars).'
             : '- Pick vivid "deity" and "prop" visuals matching the beat.';
@@ -234,7 +237,7 @@ TARGET LANGUAGE: {$langRule}
 Structure:
 - Beat 1: Powerful 2-second curiosity Hook ("सावधान / કઈ ૩ રાશિ / क्यों / Why / Secret").
 - Beats 2..N-1: Clear step-by-step points, zodiac signs/facts, aur practical remedies/upay.
-- Final Beat: Simple actionable takeaway/upay recap + engaging comment/share CTA.
+- Final Beat: Simple actionable takeaway/upay recap + engaging comment/share CTA.{$learn}
 
 Return STRICT JSON ONLY:
 {

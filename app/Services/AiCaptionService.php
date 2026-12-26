@@ -107,6 +107,9 @@ class AiCaptionService
             $tags = array_values(array_filter($tags, fn ($t) => ! str_contains($t, 'hindi')));
         }
 
+        // 🧠 Is account ke isi type ke sabse zyada chale hook — AI unke andaaz me pehli line / title likhe
+        $prompt .= \App\Support\ContentInsights::promptBlock($story?->user_id, (string) ($story?->type ?: 'story'), $story?->language);
+
         return GeminiClient::withUser($story?->user_id, function () use ($prompt, $tags, $maxTags, $story) {
             for ($try = 1; $try <= 2; $try++) {
                 $caption = $this->callAi($prompt);

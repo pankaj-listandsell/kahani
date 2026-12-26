@@ -29,13 +29,46 @@ class PartCard extends Model
         'fb_post_id',
         'fb_posted_at',
         'fb_error',
+        'traits',
     ];
 
     protected $casts = [
         'ig_posted_at' => 'datetime',
         'yt_posted_at' => 'datetime',
         'fb_posted_at' => 'datetime',
+        'traits'       => 'array',
     ];
+
+    /**
+     * Card / video ki chhoti jaankari jodo (seconds, voice, theme, yt_playlist…) — baad me "kya chal raha hai"
+     * seekhne aur playlist ke kaam aati hai. `updated_at` nahi chhedta (uspar 'posting' atakne ki jaanch chalti hai).
+     * Live par column abhi na bana ho (migrate baaki) to chup-chaap kuch nahi karta.
+     */
+    public function mergeTraits(array $traits): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('part_cards', 'traits')) {
+            return;
+        }
+
+        $merged = array_filter(array_merge((array) $this->traits, $traits), fn ($v) => $v !== null && $v !== '');
+        \Illuminate\Support\Facades\DB::table('part_cards')->where('id', $this->id)
+            ->update(['traits' => $merged ? json_encode($merged, JSON_UNESCAPED_UNICODE) : null]);
+        $this->setAttribute('traits', $merged ?: null);
+        $this->syncOriginalAttribute('traits');
+    }
+
+    /**
+     * 🎬 Studio ne video save kiya (request me video ki lambai / awaaz ki file hoti hai) → card par yaad rakho,
+     * taaki baad me pata chale kitni lambi video aur kaunsi awaaz zyada chalti hai (VideoTraits, ContentInsights).
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (PartCard $card) {
+            if ($traits = \App\Support\VideoTraits::fromRequest()) {
+                $card->mergeTraits($traits);
+            }
+        });
+    }
 
     public function part(): BelongsTo
     {

@@ -71,6 +71,12 @@ Route::middleware(['auth', 'menu'])->prefix('admin')->name('admin.')->group(func
     Route::post('analytics/refresh', [AnalyticsController::class, 'refresh'])->name('analytics.refresh');
     Route::post('followers/refresh', [AnalyticsController::class, 'refreshFollowers'])->name('followers.refresh');
 
+    // 🗓️ Content Calendar — agle 7 din: kis platform par kab kya jaayega, kaunse slot khaali hain
+    Route::get('calendar', [\App\Http\Controllers\Admin\CalendarController::class, 'index'])->name('calendar.index');
+
+    // 🤖 AI Quota — Gemini keys ka aaj ka istemal, limit, aur studio-wise kharch
+    Route::get('ai-usage', [\App\Http\Controllers\Admin\AiUsageController::class, 'index'])->name('ai_usage.index');
+
     // Settings
     Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::put('settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile');

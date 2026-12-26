@@ -105,6 +105,35 @@ class EdgeTtsService
     }
 
     /**
+     * Windows par Node ko `SystemRoot` chahiye — iske bina wo start hote hi crash hota hai
+     * ("Assertion failed: ncrypto::CSPRNG(nullptr, 0)" … node::InitializeOncePerProcess), aur awaaz
+     * chup-chaap robotic Google TTS par chali jaati thi.
+     *
+     * `php artisan serve` ki web request me $_SERVER me system ke variables nahi hote, isliye PHP
+     * child process ko sirf .env wale variables deta hai (cron / queue me sab milte hain — wahan theek tha).
+     * Isliye zaroori Windows variables yahan khud dete hain. Linux / Mac par kuch nahi badalta.
+     *
+     * @return array<string, string>
+     */
+    public function nodeEnv(?string $osFamily = null): array
+    {
+        if (($osFamily ?? PHP_OS_FAMILY) !== 'Windows') {
+            return [];
+        }
+
+        $env = [];
+        foreach (['SystemRoot', 'windir', 'TEMP', 'TMP'] as $name) {
+            $value = getenv($name);
+            if (is_string($value) && $value !== '') {
+                $env[$name] = $value;
+            }
+        }
+        $env['SystemRoot'] ??= $env['windir'] ?? 'C:\\Windows';
+
+        return $env;
+    }
+
+    /**
      * Language + persona + style se sahi Edge Neural voice aur prosody chuno.
      *
      * @return array{voice:string, rate:string, pitch:string}
@@ -164,7 +193,7 @@ class EdgeTtsService
             file_put_contents($txtAbs, $text);
 
             $node = $this->resolveNodeBinary();
-            $res  = Process::timeout(90)->run([
+            $res  = Process::timeout(90)->env($this->nodeEnv())->run([
                 $node,
                 $script,
                 '--voice', $profile['voice'],

@@ -144,6 +144,9 @@
                     </select>
                 </div>
 
+                {{-- 🎯 Best time par post --}}
+                @include('admin.partials._best_time', ['prefix' => 'fb'])
+
                 <div class="border-t pt-4">
                     <div class="flex items-center justify-between mb-2">
                         <div>

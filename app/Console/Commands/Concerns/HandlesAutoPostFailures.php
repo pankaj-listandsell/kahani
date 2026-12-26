@@ -4,6 +4,7 @@ namespace App\Console\Commands\Concerns;
 
 use App\Models\PartCard;
 use App\Models\Setting;
+use App\Support\BestTime;
 use App\Support\IgTokenAlert;
 use Illuminate\Support\Carbon;
 
@@ -123,9 +124,35 @@ trait HandlesAutoPostFailures
             }
         }
 
-        $cards = $byType[$type];
+        return $this->pickByTraits($uid, $prefix, $byType[$type]);
+    }
 
-        return $cards[array_rand($cards)];
+    /**
+     * 🧠 Chune hue type ke cards me se ek — jis card ka hook ka andaaz / lambai is platform par zyada chali hai
+     * use zyada mauka (ContentInsights::cardWeight, 0.5x – 2x). Seekhne layak data na ho to sab barabar = seedha random.
+     *
+     * @param  list<PartCard>  $cards
+     */
+    protected function pickByTraits(int $uid, string $prefix, array $cards): PartCard
+    {
+        try {
+            $weights = \App\Support\ContentInsights::cardWeights($uid, $prefix, $cards);
+        } catch (\Throwable $e) {
+            $weights = []; // seekhna fail ho to bhi post rukna nahi chahiye
+        }
+        if (count(array_unique($weights)) <= 1) {
+            return $cards[array_rand($cards)];
+        }
+
+        $r = mt_rand() / mt_getrandmax() * array_sum($weights);
+        foreach ($cards as $i => $card) {
+            $r -= $weights[$i];
+            if ($r <= 0) {
+                return $card;
+            }
+        }
+
+        return $cards[array_key_last($cards)];
     }
 
     /**
@@ -170,9 +197,39 @@ trait HandlesAutoPostFailures
         return $until && Carbon::parse($until)->greaterThan($now) ? $until : null;
     }
 
-    protected function recordSuccess(int $uid, string $prefix, Carbon $now): void
+    /**
+     * 🎯 Is minute kaunsi "lane" ke slot due hain (kram me try karo).
+     *
+     * Best Time OFF: ek hi lane 'all' — time window ka slot, kuch bhi ja sakta hai (pehle jaisa).
+     * Best Time ON:  'dated' = time window ka slot, sirf tarikh wala content (rashifal / panchang);
+     *                'pool'  = best ghante ka slot, baaki sab content.
+     * Dono ka "aakhri post" alag rakha jaata hai (laneKey), isliye ek hi minute par dono due hon to
+     * is baar ek jaata hai aur agle minute doosra.
+     *
+     * @param  bool  $windowSlotDue  time window ka slot abhi due hai aur use nahi hua
+     * @return list<string>
+     */
+    protected function dueLanes(int $uid, string $prefix, Carbon $now, bool $windowSlotDue): array
     {
-        Setting::putFor($uid, "{$prefix}_auto_last_post_at", $now->toIso8601String());
+        if (! BestTime::enabled($uid, $prefix)) {
+            return $windowSlotDue ? ['all'] : [];
+        }
+
+        return array_values(array_filter([
+            $windowSlotDue ? 'dated' : null,
+            BestTime::dueSlot($uid, $prefix, $now) ? 'pool' : null,
+        ]));
+    }
+
+    /** Lane ka "is slot me post ho chuka" wala setting key. */
+    protected function laneKey(string $prefix, string $lane): string
+    {
+        return $lane === 'pool' ? BestTime::lastKey($prefix) : "{$prefix}_auto_last_post_at";
+    }
+
+    protected function recordSuccess(int $uid, string $prefix, Carbon $now, string $lane = 'all'): void
+    {
+        Setting::putFor($uid, $this->laneKey($prefix, $lane), $now->toIso8601String());
         if ($prefix === 'ig') {
             IgTokenAlert::clear($uid);   // post ho gaya = token theek
         }
@@ -182,7 +239,7 @@ trait HandlesAutoPostFailures
         }
     }
 
-    protected function recordFailure(int $uid, string $prefix, PartCard $card, \Throwable $e, Carbon $now): void
+    protected function recordFailure(int $uid, string $prefix, PartCard $card, \Throwable $e, Carbon $now, string $lane = 'all'): void
     {
         // Token cancel / expire → panel me lal chetavni (pehle sirf log me jaata tha)
         if ($prefix === 'ig') {
@@ -190,7 +247,7 @@ trait HandlesAutoPostFailures
         }
 
         // Ye slot use ho gaya — har minute naya card try (aur fail) nahi hoga
-        Setting::putFor($uid, "{$prefix}_auto_last_post_at", $now->toIso8601String());
+        Setting::putFor($uid, $this->laneKey($prefix, $lane), $now->toIso8601String());
 
         if ($this->isDailyLimitError($e)) {
             // Roz ki limit poori — card ki galti nahi. Google ka quota Pacific aadhi-raat ko reset hota hai,

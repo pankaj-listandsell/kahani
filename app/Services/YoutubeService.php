@@ -159,6 +159,38 @@ class YoutubeService
      |  OAUTH
      * =================================================================== */
 
+    /**
+     * Connect karte waqt maangi jaane wali permissions.
+     *  - youtube.upload / youtube.readonly : video upload + views (pehle se)
+     *  - youtube.force-ssl                 : playlist banana / video jodna, comments padhna + reply
+     *  - yt-analytics.readonly             : watch time aur retention (log video kahan chhodte hain)
+     * Purane connection me aakhri do nahi hain — channel dobara connect karne par milti hain.
+     */
+    public const SCOPES = [
+        'https://www.googleapis.com/auth/youtube.upload',
+        'https://www.googleapis.com/auth/youtube.readonly',
+        'https://www.googleapis.com/auth/youtube.force-ssl',
+        'https://www.googleapis.com/auth/yt-analytics.readonly',
+    ];
+
+    /** Is connection ko ye permission mili hai? (jaise 'youtube.force-ssl') */
+    public function hasScope(string $name): bool
+    {
+        return in_array('https://www.googleapis.com/auth/' . $name, preg_split('/\s+/', trim((string) $this->setting('yt_scopes'))) ?: [], true);
+    }
+
+    /** Watch time / retention padh sakte hain? */
+    public function canAnalytics(): bool
+    {
+        return $this->hasScope('yt-analytics.readonly');
+    }
+
+    /** Playlist aur comments sambhal sakte hain? */
+    public function canManage(): bool
+    {
+        return $this->hasScope('youtube.force-ssl') || $this->hasScope('youtube');
+    }
+
     /** Google consent screen ka URL (Connect button). */
     public function authUrl(string $state): string
     {
@@ -166,7 +198,7 @@ class YoutubeService
             'client_id'              => $this->clientId(),
             'redirect_uri'           => $this->redirectUri(),
             'response_type'          => 'code',
-            'scope'                  => 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly',
+            'scope'                  => implode(' ', self::SCOPES),
             'access_type'            => 'offline',
             'include_granted_scopes' => 'true',
             'prompt'                 => 'consent', // hamesha refresh token milta rahe
@@ -202,11 +234,14 @@ class YoutubeService
 
         $this->putSetting('yt_access_token', $res->json('access_token'));
         $this->putSetting('yt_token_expires', (string) (time() + (int) $res->json('expires_in', 3600)));
+        // User ne jo permissions sach me di (consent screen par koi untick bhi kar sakta hai)
+        $this->putSetting('yt_scopes', (string) $res->json('scope', ''));
 
         // Channel naam save karo (dashboard par dikhane ke liye)
         try {
             if ($channel = $this->fetchChannel()) {
                 $this->putSetting('yt_channel_title', $channel['title']);
+                $this->putSetting('yt_channel_id', $channel['id']);
             }
         } catch (\Throwable $e) {
             Log::warning('YT channel fetch failed', ['error' => $e->getMessage()]);
@@ -215,7 +250,7 @@ class YoutubeService
 
     public function disconnect(): void
     {
-        foreach (['yt_refresh_token', 'yt_access_token', 'yt_token_expires', 'yt_channel_title'] as $k) {
+        foreach (['yt_refresh_token', 'yt_access_token', 'yt_token_expires', 'yt_channel_title', 'yt_channel_id', 'yt_scopes'] as $k) {
             $this->putSetting($k, null);
         }
     }
@@ -326,6 +361,241 @@ class YoutubeService
         }
 
         return $out;
+    }
+
+    /* ===================================================================
+     |  WATCH TIME + RETENTION (YouTube Analytics API — yt-analytics.readonly)
+     * =================================================================== */
+
+    /** Pehla set na chale (koi metric is report me na ho) to chhota set. */
+    private const WATCH_METRICS = [
+        'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage',
+        'views,estimatedMinutesWatched,averageViewDuration',
+    ];
+
+    /** YouTube Analytics ka ek report. Google ka error message jaisa hai waisa (API band / permission nahi…). */
+    protected function analyticsReport(array $query): \Illuminate\Http\Client\Response
+    {
+        return Http::withToken($this->accessToken())->timeout(30)
+            ->get('https://youtubeanalytics.googleapis.com/v2/reports', ['ids' => 'channel==MINE'] + $query);
+    }
+
+    /**
+     * Videos ka watch time: log average kitne second aur kitna % dekhte hain.
+     *
+     * @param  list<string>  $videoIds
+     * @return array<string, array{avg_seconds: float, avg_percent: ?float}>
+     */
+    public function videoWatchStats(array $videoIds, \DateTimeInterface $since): array
+    {
+        $out = [];
+        // Ek report me zyada se zyada 200 video (sort + maxResults is report ki shart hai)
+        foreach (array_chunk(array_values(array_unique($videoIds)), 200) as $chunk) {
+            foreach (self::WATCH_METRICS as $metrics) {
+                $res = $this->analyticsReport([
+                    'startDate'  => $since->format('Y-m-d'),
+                    'endDate'    => now()->toDateString(),
+                    'metrics'    => $metrics,
+                    'dimensions' => 'video',
+                    'filters'    => 'video==' . implode(',', $chunk),
+                    'sort'       => '-views',
+                    'maxResults' => 200,
+                ]);
+                if ($res->status() === 400) {
+                    continue; // is metric ke saath report nahi banti — chhota set
+                }
+                if (! $res->successful()) {
+                    throw new \RuntimeException($res->json('error.message') ?? ('YouTube Analytics HTTP ' . $res->status()));
+                }
+
+                $col = array_flip(array_column($res->json('columnHeaders', []), 'name'));
+                foreach ($res->json('rows', []) as $row) {
+                    $out[(string) $row[$col['video']]] = [
+                        'avg_seconds' => (float) ($row[$col['averageViewDuration']] ?? 0),
+                        'avg_percent' => isset($col['averageViewPercentage']) ? (float) $row[$col['averageViewPercentage']] : null,
+                    ];
+                }
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ek video ka retention: video ke har 1% hisse par kitne log dekh rahe the (1.0 = sab, 0.4 = 40%).
+     * 100 point, shuru se ant tak. Video naya ho / views kam hon to khaali.
+     *
+     * @return list<float>
+     */
+    public function videoRetention(string $videoId, \DateTimeInterface $since): array
+    {
+        $res = $this->analyticsReport([
+            'startDate'  => $since->format('Y-m-d'),
+            'endDate'    => now()->toDateString(),
+            'metrics'    => 'audienceWatchRatio',
+            'dimensions' => 'elapsedVideoTimeRatio',
+            'filters'    => 'video==' . $videoId,
+            'sort'       => 'elapsedVideoTimeRatio',
+        ]);
+        if (! $res->successful()) {
+            throw new \RuntimeException($res->json('error.message') ?? ('YouTube Analytics HTTP ' . $res->status()));
+        }
+
+        return array_map(fn (array $row) => round((float) $row[1], 3), $res->json('rows', []));
+    }
+
+    /* ===================================================================
+     |  PLAYLISTS (youtube.force-ssl)
+     * =================================================================== */
+
+    /** Connected channel ki id (pehli baar API se, phir saved). */
+    public function channelId(): ?string
+    {
+        if ($id = $this->setting('yt_channel_id')) {
+            return $id;
+        }
+        if ($id = $this->fetchChannel()['id'] ?? null) {
+            $this->putSetting('yt_channel_id', $id);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Is naam ki playlist ki id — saved ho to wahi, channel par pehle se ho to wahi, warna nayi banao.
+     * $key = hamari apni pehchaan (jaise "rashi-0-gujarati"); id `yt_playlists` setting me yaad rehti hai.
+     */
+    public function ensurePlaylist(string $key, string $title, string $description = '', ?string $language = null): string
+    {
+        $saved = json_decode((string) $this->setting('yt_playlists', '{}'), true) ?: [];
+        if (! empty($saved[$key])) {
+            return $saved[$key];
+        }
+
+        $id = $this->findPlaylist($title) ?? $this->createPlaylist($title, $description, $language);
+        $this->putSetting('yt_playlists', json_encode([$key => $id] + $saved));
+
+        return $id;
+    }
+
+    /** Saved playlist id bhool jao (channel par se delete ho gayi ho). */
+    public function forgetPlaylist(string $key): void
+    {
+        $saved = json_decode((string) $this->setting('yt_playlists', '{}'), true) ?: [];
+        unset($saved[$key]);
+        $this->putSetting('yt_playlists', json_encode($saved));
+    }
+
+    /** Channel par isi naam ki playlist pehle se ho (pehli 200 me) to uski id. */
+    protected function findPlaylist(string $title): ?string
+    {
+        $page = null;
+        for ($i = 0; $i < 4; $i++) {
+            $res = Http::withToken($this->accessToken())->timeout(20)
+                ->get('https://www.googleapis.com/youtube/v3/playlists', array_filter([
+                    'part' => 'snippet', 'mine' => 'true', 'maxResults' => 50, 'pageToken' => $page,
+                ]));
+            if (! $res->successful()) {
+                throw new \RuntimeException($res->json('error.message') ?? ('HTTP ' . $res->status()));
+            }
+            foreach ($res->json('items', []) as $item) {
+                if (trim((string) ($item['snippet']['title'] ?? '')) === $title) {
+                    return $item['id'];
+                }
+            }
+            if (! $page = $res->json('nextPageToken')) {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+    protected function createPlaylist(string $title, string $description, ?string $language): string
+    {
+        $snippet = ['title' => Str::limit($title, 145, ''), 'description' => Str::limit($description, 4900, '')];
+        if ($lang = self::LANGUAGE_CODES[(string) $language] ?? null) {
+            $snippet['defaultLanguage'] = $lang;
+        }
+
+        $res = Http::withToken($this->accessToken())->timeout(20)
+            ->post('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', [
+                'snippet' => $snippet,
+                'status'  => ['privacyStatus' => 'public'],
+            ]);
+        if (! $res->successful() || ! $res->json('id')) {
+            throw new \RuntimeException($res->json('error.message') ?? ('Playlist nahi bani (HTTP ' . $res->status() . ')'));
+        }
+
+        return $res->json('id');
+    }
+
+    /** Video ko playlist me sabse upar jodo (naya video pehle dikhe). */
+    public function addToPlaylist(string $playlistId, string $videoId): void
+    {
+        $res = Http::withToken($this->accessToken())->timeout(20)
+            ->post('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', [
+                'snippet' => [
+                    'playlistId' => $playlistId,
+                    'position'   => 0,
+                    'resourceId' => ['kind' => 'youtube#video', 'videoId' => $videoId],
+                ],
+            ]);
+        if (! $res->successful()) {
+            throw new \RuntimeException(($res->json('error.errors.0.reason') ?? 'error') . ': ' . ($res->json('error.message') ?? ('HTTP ' . $res->status())));
+        }
+    }
+
+    /* ===================================================================
+     |  COMMENTS (youtube.force-ssl)
+     * =================================================================== */
+
+    /**
+     * Channel ke saare videos ke sabse naye comments (naye pehle), ek hi call me.
+     *
+     * @return list<array{id:string, video:string, text:string, author:?string, at:string, replies:int, can_reply:bool}>
+     */
+    public function recentComments(int $max = 50): array
+    {
+        $res = Http::withToken($this->accessToken())->timeout(20)
+            ->get('https://www.googleapis.com/youtube/v3/commentThreads', [
+                'part'                         => 'snippet',
+                'allThreadsRelatedToChannelId' => (string) $this->channelId(),
+                'order'                        => 'time',
+                'textFormat'                   => 'plainText',
+                'maxResults'                   => max(1, min(100, $max)),
+            ]);
+        if (! $res->successful()) {
+            throw new \RuntimeException($res->json('error.message') ?? ('HTTP ' . $res->status()));
+        }
+
+        return array_map(function (array $thread) {
+            $top = $thread['snippet']['topLevelComment'] ?? [];
+            $s = $top['snippet'] ?? [];
+
+            return [
+                'id'        => (string) ($top['id'] ?? $thread['id'] ?? ''),   // reply isi id par jaata hai
+                'video'     => (string) ($thread['snippet']['videoId'] ?? ''),
+                'text'      => trim((string) ($s['textOriginal'] ?? $s['textDisplay'] ?? '')),
+                'author'    => $s['authorChannelId']['value'] ?? null,
+                'at'        => (string) ($s['publishedAt'] ?? ''),
+                'replies'   => (int) ($thread['snippet']['totalReplyCount'] ?? 0),
+                'can_reply' => (bool) ($thread['snippet']['canReply'] ?? true),
+            ];
+        }, $res->json('items', []));
+    }
+
+    /** Comment ka jawab do. */
+    public function replyToComment(string $commentId, string $text): void
+    {
+        $res = Http::withToken($this->accessToken())->timeout(20)
+            ->post('https://www.googleapis.com/youtube/v3/comments?part=snippet', [
+                'snippet' => ['parentId' => $commentId, 'textOriginal' => Str::limit($text, 9000, '')],
+            ]);
+        if (! $res->successful()) {
+            throw new \RuntimeException($res->json('error.message') ?? ('HTTP ' . $res->status()));
+        }
     }
 
     /** Connection test — channel naam laao. @return array{ok:bool,message:string} */

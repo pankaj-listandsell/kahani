@@ -98,6 +98,7 @@ class FacebookController extends Controller
         Setting::put('fb_auto_enabled', $request->boolean('fb_auto_enabled') ? '1' : '0');
         Setting::put('fb_post_type', $data['fb_post_type'] ?? 'image');
         Setting::put('fb_auto_windows', json_encode($windows));
+        \App\Support\BestTime::saveFromRequest($request, auth()->id(), 'fb'); // 🎯 best time par post
 
         return back()->with('success', 'Facebook auto-post settings saved.');
     }

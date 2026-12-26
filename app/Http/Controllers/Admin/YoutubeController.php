@@ -37,6 +37,11 @@ class YoutubeController extends Controller
             'tts_audio_mode'   => Setting::get('tts_audio_mode', 'music'),
             'tts_voice'        => Setting::get('tts_voice', 'Kore'),
             'tts_configured'   => \App\Support\GeminiClient::hasKeys(),
+            // 📚 Playlist + 💬 comment reply (channel me nayi permission ho tab chalte hain)
+            'yt_playlists_enabled'  => Setting::get('yt_playlists_enabled', '1'),
+            'yt_auto_reply_enabled' => Setting::get('yt_auto_reply_enabled', '0'),
+            'yt_playlist_status'    => Cache::get('yt_playlist_status.' . auth()->id()),
+            'yt_auto_reply_status'  => Cache::get('yt_auto_reply_status.' . auth()->id()),
         ];
 
         $storiesQuery = Story::with(['parts.cards'])->latest();
@@ -50,6 +55,8 @@ class YoutubeController extends Controller
             'configured'    => $this->youtube->isConfigured(),
             'appConfigured' => $this->youtube->appConfigured(),
             'diag'          => $this->autoPostDiagnosis(),
+            'canManage'     => $this->youtube->canManage(),
+            'canAnalytics'  => $this->youtube->canAnalytics(),
             'tokenFailed'   => $this->tokenFailedCards()->count(),
         ]);
     }
@@ -83,6 +90,17 @@ class YoutubeController extends Controller
         $rows[] = [$this->youtube->isConfigured(), 'YouTube connected', $this->youtube->isConfigured()
             ? 'Channel juda hua hai.' : 'Channel connect nahi — upar "Connect YouTube" dabao.'];
 
+        // 🆕 Watch time / playlist / comment reply ki permission — purane connection me nahi hoti
+        if ($this->youtube->isConfigured()) {
+            $missing = array_keys(array_filter([
+                'watch time'               => ! $this->youtube->canAnalytics(),
+                'playlist + comment reply' => ! $this->youtube->canManage(),
+            ]));
+            $rows[] = [$missing ? null : true, 'Naye features ki permission', $missing
+                ? 'Abhi nahi hai: ' . implode(', ', $missing) . '. Settings tab me "🔁 Nayi permission do" dabao — channel dobara connect hoga, baaki settings wahi rahengi.'
+                : 'Watch time, playlist aur comment reply — sabki permission hai.'];
+        }
+
         $enabled = Setting::getFor($uid, 'yt_auto_enabled', '0') === '1';
         $rows[] = [$enabled, 'Auto Post ON', $enabled ? 'Chalu hai.' : 'Band hai — Settings me "Auto Post" ON karke Save karo.'];
 
@@ -94,9 +112,17 @@ class YoutubeController extends Controller
             return $s !== null && $e !== null && $mins >= $s && $mins <= $e;
         });
         $list = collect($windows)->map(fn ($w) => ($w['start'] ?? '?') . '–' . ($w['end'] ?? '?') . ' (har ' . ($w['interval'] ?? 60) . ' min)')->implode(', ');
-        $rows[] = [$windows ? ($inWindow ? true : null) : false, 'Time window', ! $windows
-            ? 'Koi time window nahi — Settings me kam se kam ek window jodo.'
+        // 🎯 Best time ON ho to pool content best ghanto par jaata hai — tab window na hona galti nahi
+        $best = \App\Support\BestTime::enabled($uid, 'yt');
+        $rows[] = [$windows ? ($inWindow ? true : null) : ($best ? null : false), 'Time window', ! $windows
+            ? ($best ? 'Koi time window nahi — rashifal / panchang ke liye window chahiye; baaki video best time par jaate hain.'
+                : 'Koi time window nahi — Settings me kam se kam ek window jodo.')
             : ($inWindow ? "Abhi window chalu hai: {$list}." : "Abhi ({$now->format('H:i')}) koi window nahi chal rahi. Windows: {$list}.")];
+        if ($best) {
+            $bt = \App\Support\BestTime::summary($uid, 'yt');
+            $rows[] = [null, '🎯 Best time', "ON — roz {$bt['per_day']} video in ghanto par: " . implode(', ', $bt['hours'])
+                . '. Time window ab sirf rashifal / panchang ke liye hai.'];
+        }
 
         $until = Setting::getFor($uid, 'yt_auto_cooldown_until');
         $cool = $until && Carbon::parse($until)->greaterThan($now);
@@ -355,6 +381,15 @@ class YoutubeController extends Controller
         Setting::put('yt_cover_seconds', (string) ($data['yt_cover_seconds'] ?? 2));
         Setting::put('yt_title_suffix', $data['yt_title_suffix'] ?? null);
         Setting::put('yt_auto_windows', json_encode($windows));
+        \App\Support\BestTime::saveFromRequest($request, auth()->id(), 'yt'); // 🎯 best time par post
+
+        // 📚 Playlist + 💬 comment auto-reply. Reply OFF→ON par "since" = abhi (purane comments par dher saare reply na jaayein)
+        Setting::put('yt_playlists_enabled', $request->boolean('yt_playlists_enabled') ? '1' : '0');
+        $replyOn = $request->boolean('yt_auto_reply_enabled');
+        if ($replyOn && Setting::get('yt_auto_reply_enabled', '0') !== '1') {
+            Setting::put('yt_auto_reply_since', now()->toIso8601String());
+        }
+        Setting::put('yt_auto_reply_enabled', $replyOn ? '1' : '0');
 
         // Voice-over (shared IG + YouTube ke beech)
         $prevVoice = Setting::get('tts_voice');

@@ -46,6 +46,12 @@ Schedule::command('media:prune')->dailyAt('03:30')->withoutOverlapping(30);
 // Facebook Page comments par auto-reply (Instagram wale templates) — webhook ki jagah har 10 min polling
 Schedule::command('facebook:auto-reply')->everyTenMinutes()->withoutOverlapping(15)->runInBackground();
 
+// 💬 YouTube comments par auto-reply (Instagram wale templates) — har 10 min. Ek reply = 50 quota units, command me roz ki seema hai.
+Schedule::command('youtube:auto-reply')->everyTenMinutes()->withoutOverlapping(15)->runInBackground();
+
+// 📚 Upload ho chuke YouTube videos ko rashi / vishay ki playlist me jodo — har 30 min (purane videos bhi dheere-dheere)
+Schedule::command('youtube:sync-playlists')->everyThirtyMinutes()->withoutOverlapping(30)->runInBackground();
+
 // Instagram Login (IGAA) token 60 din me expire hota hai — refresh karne par naya 60 din.
 // Har ghante check hota hai, par command khud sirf 48 ghante me ek baar API call karta hai.
 // Pehle ye fix 13:00 baje tha — us waqt scheduler band ho to refresh chhoot jaata tha.
