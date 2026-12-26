@@ -563,6 +563,19 @@
         ['do', '✅ Karo', 1], ['dont', '❌ Na karo', 1], ['upay', '🙏 Upay', 2],
         ['lucky_number', 'Shubh ank', 1], ['lucky_color', 'Shubh rang', 1],
     ];
+    // 🇮🇳 Hindi video ki apni lines (rashifal/_hindi_engine) — sirf video me jaati hain, card par nahi. [key, naam, rows, khaali ho to kya]
+    const VIDEO_FIELDS = [
+        ['hook', '🎣 Video ka hook — pehli line', 2, 'khaali = AI ki chhoti line (short) chalegi'],
+        ['grah', '🌙 Video: Chandra kahan hai', 2, 'khaali = ye drishya nahi banega'],
+        ['money', '💰 Video: paisa', 2, 'khaali = ye drishya nahi banega'],
+        ['warning', '⚠️ Video: saavdhani', 2, 'khaali = "Na karo" wali line chalegi'],
+    ];
+    const hindiVideo = () => itemsLang === 'hindi' && !!window.RashifalVideoHindi;
+    /** Video ki pehli line jo sach me screen par aayegi (hook khaali ho to engine ki apni pasand) + kya wo AI ka hook hai. */
+    function videoHook(item) {
+        const V = window.RashifalVideoHindi, info = videoInfo(item);
+        return { text: V.script(item, info, V.serial(info.dateIso, info.idx))[0].text, own: !!K.str(item.hook).trim() };
+    }
 
     function renderAllPreviews() {
         el('emptyState').classList.add('hidden');
@@ -575,11 +588,21 @@
             box.className = 'bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col';
             box.innerHTML = `
                 <div class="p-2 bg-indigo-50 border-b border-indigo-100 text-xs font-bold text-indigo-900">${SYMBOLS[item._idx]} ${K.esc(tr().names[item._idx])}</div>
+                <div class="hook-line hidden px-2 py-1.5 bg-amber-50 border-b border-amber-100 text-[11px] leading-snug text-amber-900"></div>
                 <div class="p-2 canvas-slot"></div>
                 <details class="border-t border-slate-100 text-xs">
-                    <summary class="px-3 py-2 cursor-pointer font-semibold text-slate-600 hover:bg-slate-50">✏️ Edit</summary>
+                    <summary class="px-3 py-2 cursor-pointer font-semibold text-slate-600 hover:bg-slate-50">✏️ Edit${hindiVideo() ? ' <span class="font-normal text-slate-400">(card + video ki lines)</span>' : ''}</summary>
                     <div class="p-3 space-y-2 fields"></div>
                 </details>`;
+            // 🎣 Hindi: is rashi ke video ki pehli line card ke upar hi dikhe (Edit me badal sakte ho)
+            const hookLine = box.querySelector('.hook-line');
+            const showHook = () => {
+                if (!hindiVideo()) return;
+                const h = videoHook(item);
+                hookLine.classList.remove('hidden');
+                hookLine.innerHTML = `<b>🎣 Hook:</b> ${K.esc(h.text)}` + (h.own ? '' : ' <span class="text-amber-600">(AI ka hook nahi aaya — ye line chalegi)</span>');
+            };
+            showHook();
 
             const canvas = document.createElement('canvas');
             canvas.width = W; canvas.height = H;
@@ -592,14 +615,14 @@
             });
 
             const fields = box.querySelector('.fields');
-            FIELDS.forEach(([key, label, rows]) => {
+            (hindiVideo() ? [...VIDEO_FIELDS, ...FIELDS] : FIELDS).forEach(([key, label, rows, hint]) => {
                 const wrap = document.createElement('label');
                 wrap.className = 'block';
-                wrap.innerHTML = `<span class="font-semibold text-slate-500">${label}</span>
-                    <textarea rows="${rows}" class="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-xs"></textarea>`;
+                wrap.innerHTML = `<span class="font-semibold ${hint ? 'text-amber-700' : 'text-slate-500'}">${label}</span>${hint ? ` <span class="text-slate-400">(${hint})</span>` : ''}
+                    <textarea rows="${rows}" class="mt-0.5 w-full rounded border ${hint ? 'border-amber-300 bg-amber-50/40' : 'border-slate-300'} px-2 py-1 text-xs"></textarea>`;
                 const ta = wrap.querySelector('textarea');
                 ta.value = K.str(item[key]);
-                ta.addEventListener('input', () => { item[key] = ta.value; drawRashi(canvas, item); });
+                ta.addEventListener('input', () => { item[key] = ta.value; drawRashi(canvas, item); showHook(); });
                 fields.appendChild(wrap);
             });
             grid.appendChild(box);

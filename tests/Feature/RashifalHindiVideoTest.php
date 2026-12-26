@@ -266,6 +266,12 @@ class RashifalHindiVideoTest extends TestCase
         $res->assertSee("(lang === 'hindi' && window.RashifalVideoHindi) || window.RashifalVideo", false);
         $res->assertSee('id="hindiLookHint"', false);
         $res->assertSee('dateIso: itemsDate, panchang: itemsPanchang', false);
+        // 🎣 Hindi: hook card ke upar dikhta hai aur video ki 4 lines "Edit" me badli ja sakti hain
+        $res->assertSee('class="hook-line hidden', false);
+        foreach (["['hook', '🎣 Video ka hook — pehli line'", "['grah', '🌙 Video: Chandra kahan hai'", "['money', '💰 Video: paisa'", "['warning', '⚠️ Video: saavdhani'"] as $field) {
+            $res->assertSee($field, false);
+        }
+        $res->assertSee('(hindiVideo() ? [...VIDEO_FIELDS, ...FIELDS] : FIELDS)', false);   // baaki bhasha me Edit pehle jaisa
         // Page ke kisi bhi <script> me Blade ka adhoora tag na reh jaye
         $this->assertStringNotContainsString('@include(', $res->getContent());
     }
